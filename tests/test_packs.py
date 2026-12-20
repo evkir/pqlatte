@@ -1,0 +1,69 @@
+from importlib.metadata import EntryPoint
+
+import pytest
+from pydantic import ValidationError
+
+from pqlatte.engine import aggregate
+from pqlatte.packs import ENTRY_POINT_GROUP, PackInfo, RunContext, Surface, load_packs
+from pqlatte.verdict import Verdict
+
+MOD = "tests.fixtures.fake_packs"
+
+
+def ep(name: str, attr: str, module: str = MOD) -> EntryPoint:
+    return EntryPoint(name=name, value=f"{module}:{attr}", group=ENTRY_POINT_GROUP)
+
+
+def test_loads_valid_pack_and_runs_it() -> None:
+    reg = load_packs([ep("good", "GoodPack")])
+    assert reg.errors == {}
+    pack = reg.packs["good"]()
+    ctx = RunContext(target="t:443", peer_profiles=("chrome", "curl"))
+    tv = aggregate(pack.run(ctx))
+    assert tv.floor is Verdict.SUPPORTED
+    assert set(tv.per_peer) == {"chrome", "curl"}
+
+
+@pytest.mark.parametrize(
+    ("entry", "expected"),
+    [
+        (ep("noinfo", "NoInfoPack"), "info"),
+        (ep("notpack", "NotAPack"), "not an AttackPack"),
+        (ep("missing", "Nope"), "import failed"),
+        (ep("nomod", "X", "tests.fixtures.does_not_exist"), "import failed"),
+        (ep("other-name", "GoodPack"), "info.name"),
+    ],
+)
+def test_bad_packs_are_isolated(entry: EntryPoint, expected: str) -> None:
+    reg = load_packs([entry, ep("good", "GoodPack")])
+    assert "good" in reg.packs
+    assert expected in reg.errors[entry.name]
+
+
+def test_duplicate_names() -> None:
+    reg = load_packs([ep("good", "GoodPack"), ep("good", "GoodPack")])
+    assert list(reg.packs) == ["good"]
+    assert reg.errors["good"] == "duplicate pack name"
+
+
+def test_default_discovery_does_not_crash() -> None:
+    reg = load_packs()
+    assert isinstance(reg.packs, dict)
+
+
+@pytest.mark.parametrize("name", ["A", "x", "has_underscore", "-lead", "a" * 64])
+def test_pack_name_must_be_slug(name: str) -> None:
+    with pytest.raises(ValidationError):
+        PackInfo(name=name, version="1", summary="s", surfaces=frozenset({Surface.KEM}))
+
+
+def test_pack_needs_a_surface() -> None:
+    with pytest.raises(ValidationError):
+        PackInfo(name="ok", version="1", summary="s", surfaces=frozenset())
+
+
+def test_run_context_validation() -> None:
+    with pytest.raises(ValidationError):
+        RunContext(target="t", peer_profiles=())
+    with pytest.raises(ValidationError):
+        RunContext(target="t", peer_profiles=("a",), timeout_s=0)

@@ -1,2 +1,89 @@
-# pqlatte
-Offensive PQC verification framework: implementation attack packs + evidence-backed verdicts (Absent / Supported / Negotiated / Verified / Inconclusive).
+# PQLatte
+
+**Offensive post-quantum cryptography verification framework.**
+Implementation attack packs plus evidence-backed verdicts, so that "we support
+ML-KEM" becomes a claim you can prove or disprove on the wire and in the code.
+
+> Status: **pre-alpha (0.0.x)**. The verdict model and plugin API are in place;
+> attack packs and engines are being built. Interfaces may change.
+
+Background research: [Supported, Not Negotiated](https://maseclab.com/research/supported-not-negotiated/).
+
+## Why
+
+Most PQC tooling answers *"is post-quantum offered?"*. That is the wrong question.
+A server can list `X25519MLKEM768` and still fall back to classical key exchange
+for half of its real clients, or ship an ML-KEM implementation that leaks its
+secret key. PQLatte asks two harder questions:
+
+1. **Was PQ actually negotiated** for each realistic client profile?
+2. **Does the implementation behind it hold up** under known attack classes?
+
+## Verdicts
+
+Every finding is one target, seen by one peer profile, with evidence attached.
+The model refuses claims stronger than the evidence.
+
+| Verdict | Meaning | Minimum evidence |
+|---|---|---|
+| `absent` | Peer offered PQ, target never accepted it | any |
+| `supported` | Target accepts PQ only when it is the sole option | any |
+| `negotiated` | Target selects PQ under a realistic peer offer | handshake transcript or selected group |
+| `verified` | Negotiated, and implementation checks passed | wire proof + KAT / differential / rejection test |
+| `inconclusive` | No claim possible | a stated reason |
+
+Across peer profiles a target is reported as a range: **floor** (what every
+observed client got), **ceiling** (what the best client got) and whether the
+run was **complete**.
+
+## Architecture
+
+```
+targets ─► attack packs ─► engines ─► evidence ─► findings ─► verdict engine ─► report
+             (plugins)     (OpenSSL 3.5, TLS-Attacker,      (per peer)   (floor/ceiling)
+                            tlsfuzzer, pyca, liboqs)
+```
+
+- **Attack packs** are plugins discovered via the `pqlatte.packs` entry point.
+- **Engines** are existing, proven tools that PQLatte orchestrates rather than
+  re-implements. The core has no hard dependency on liboqs.
+- **Verdict engine** aggregates findings across peer profiles.
+
+## Install (dev)
+
+```bash
+git clone https://github.com/evkir/pqlatte && cd pqlatte
+uv venv && . .venv/bin/activate
+uv pip install -e ".[dev]"
+git config core.hooksPath .githooks   # commit gate: ruff, mypy, pytest
+pqlatte --version
+pqlatte packs list
+```
+
+## Writing a pack
+
+```toml
+[project.entry-points."pqlatte.packs"]
+my-pack = "my_pkg.pack:MyPack"
+```
+
+```python
+from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
+
+
+class MyPack(AttackPack):
+    info = PackInfo(
+        name="my-pack", version="0.1.0", summary="What it tests", surfaces=frozenset({Surface.TLS})
+    )
+
+    def run(self, ctx: RunContext): ...  # yield pqlatte.evidence.Finding objects
+```
+
+## Legal use
+
+PQLatte is for testing systems you own or are explicitly authorized to test.
+See [SECURITY.md](SECURITY.md) for reporting vulnerabilities in PQLatte itself.
+
+## License
+
+Apache-2.0. Built by [MASec Lab](https://maseclab.com).
