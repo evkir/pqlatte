@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Commit gate: nothing lands unless format, lint, types and tests pass.
+# Enable once per clone:  git config core.hooksPath .githooks
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+echo "[gate] ruff format"; ruff format --check . >/dev/null
+echo "[gate] ruff check";  ruff check . --quiet
+echo "[gate] mypy";        mypy --no-error-summary
+echo "[gate] pytest";      pytest -q --no-header -p no:cacheprovider
+echo "[gate] OK"
