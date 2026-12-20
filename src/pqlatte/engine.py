@@ -29,7 +29,8 @@ class TargetVerdict(BaseModel):
 
 def _rank(v: Verdict) -> int:
     r = v.rank
-    assert r is not None
+    if r is None:
+        raise ValueError(f"{v} has no rank")
     return r
 
 

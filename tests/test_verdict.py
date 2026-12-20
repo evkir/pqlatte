@@ -17,7 +17,8 @@ def test_values_are_stable_strings() -> None:
 
 
 def test_ranks_strictly_increase() -> None:
-    ranks = [v.rank for v in ORDERED]
+    ranks = [r for v in ORDERED if (r := v.rank) is not None]
+    assert len(ranks) == len(ORDERED)
     assert ranks == sorted(ranks)
     assert len(set(ranks)) == len(ranks)
 
@@ -43,5 +44,5 @@ def test_inconclusive_never_compares(v: Verdict) -> None:
 
 def test_parse_from_string() -> None:
     assert Verdict("negotiated") is Verdict.NEGOTIATED
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="pq-ready"):
         Verdict("pq-ready")

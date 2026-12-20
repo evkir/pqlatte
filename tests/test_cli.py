@@ -1,10 +1,12 @@
 import subprocess
 import sys
 
+import pytest
 from typer.testing import CliRunner
 
-from pqlatte import __version__
+from pqlatte import __version__, packs
 from pqlatte.cli import app
+from tests.fixtures.fake_packs import GoodPack
 
 runner = CliRunner()
 
@@ -31,19 +33,14 @@ def test_module_entrypoint() -> None:
     assert out.stdout.strip() == f"pqlatte {__version__}"
 
 
-def test_packs_list_empty(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from pqlatte import packs
-
-    monkeypatch.setattr(packs, "load_packs", lambda: packs.Registry())
+def test_packs_list_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(packs, "load_packs", packs.Registry)
     result = runner.invoke(app, ["packs", "list"])
     assert result.exit_code == 0
     assert "no attack packs installed" in result.output
 
 
-def test_packs_list_shows_packs_and_errors(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from pqlatte import packs
-    from tests.fixtures.fake_packs import GoodPack
-
+def test_packs_list_shows_packs_and_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     reg = packs.Registry(packs={"good": GoodPack}, errors={"bad": "import failed: boom"})
     monkeypatch.setattr(packs, "load_packs", lambda: reg)
     result = runner.invoke(app, ["packs", "list"])

@@ -4,7 +4,7 @@ from typing import Annotated
 
 import typer
 
-from pqlatte import __version__
+from pqlatte import __version__, packs
 
 app = typer.Typer(
     name="pqlatte",
@@ -43,9 +43,7 @@ app.add_typer(packs_app, name="packs")
 @packs_app.command("list")
 def packs_list() -> None:
     """List discovered attack packs and any that failed to load."""
-    from pqlatte.packs import load_packs
-
-    reg = load_packs()
+    reg = packs.load_packs()
     if not reg.packs and not reg.errors:
         typer.echo("no attack packs installed")
         return

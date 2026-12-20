@@ -40,7 +40,9 @@ def test_evidence_requires_aware_timestamp() -> None:
 def test_evidence_normalizes_to_utc() -> None:
     cet = timezone(timedelta(hours=1))
     e = Evidence(
-        kind=EvidenceKind.KAT, engine="t", summary="s",
+        kind=EvidenceKind.KAT,
+        engine="t",
+        summary="s",
         observed_at=datetime(2026, 12, 20, 19, 0, tzinfo=cet),
     )
     assert e.observed_at == datetime(2026, 12, 20, 18, 0, tzinfo=UTC)
@@ -59,7 +61,9 @@ def test_inconclusive_needs_reason() -> None:
     assert finding(Verdict.INCONCLUSIVE, reason="connection reset").reason
 
 
-@pytest.mark.parametrize("v", [Verdict.ABSENT, Verdict.SUPPORTED, Verdict.NEGOTIATED, Verdict.VERIFIED])
+@pytest.mark.parametrize(
+    "v", [Verdict.ABSENT, Verdict.SUPPORTED, Verdict.NEGOTIATED, Verdict.VERIFIED]
+)
 def test_conclusive_needs_evidence(v: Verdict) -> None:
     with pytest.raises(ValidationError, match="needs evidence"):
         finding(v)
