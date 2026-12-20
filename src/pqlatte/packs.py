@@ -1,0 +1,97 @@
+"""Attack pack plugin API.
+
+A pack is a class that subclasses ``AttackPack`` and is exposed through the
+``pqlatte.packs`` entry-point group, so third parties ship packs as normal
+Python distributions:
+
+    [project.entry-points."pqlatte.packs"]
+    fo-tail = "my_pkg.fo_tail:FoTailPack"
+"""
+
+import re
+from abc import ABC, abstractmethod
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from enum import StrEnum
+from importlib.metadata import EntryPoint, entry_points
+from typing import ClassVar
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from pqlatte.evidence import Finding
+
+ENTRY_POINT_GROUP = "pqlatte.packs"
+_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
+
+
+class Surface(StrEnum):
+    TLS = "tls"
+    SSH = "ssh"
+    KEM = "kem"
+    SIGNATURE = "signature"
+    WEB3 = "web3"  # reserved for v0.2
+
+
+class PackInfo(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    version: str = Field(min_length=1)
+    summary: str = Field(min_length=1)
+    surfaces: frozenset[Surface] = Field(min_length=1)
+    references: tuple[str, ...] = ()
+
+    @field_validator("name")
+    @classmethod
+    def _slug(cls, v: str) -> str:
+        if not _SLUG.fullmatch(v):
+            raise ValueError("name must be a lowercase slug: [a-z0-9-], 2-63 chars")
+        return v
+
+
+class RunContext(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    target: str = Field(min_length=1)
+    peer_profiles: tuple[str, ...] = Field(min_length=1)
+    timeout_s: float = Field(default=10.0, gt=0)
+
+
+class AttackPack(ABC):
+    info: ClassVar[PackInfo]
+
+    @abstractmethod
+    def run(self, ctx: RunContext) -> Iterable[Finding]:
+        """Run the pack against ``ctx.target`` and yield findings."""
+
+
+@dataclass
+class Registry:
+    packs: dict[str, type[AttackPack]] = field(default_factory=dict)
+    errors: dict[str, str] = field(default_factory=dict)
+
+
+def load_packs(eps: Iterable[EntryPoint] | None = None) -> Registry:
+    """Discover packs. A broken third-party pack is recorded, not raised."""
+    reg = Registry()
+    for ep in entry_points(group=ENTRY_POINT_GROUP) if eps is None else eps:
+        try:
+            obj = ep.load()
+        except Exception as exc:  # noqa: BLE001 - plugin isolation
+            reg.errors[ep.name] = f"import failed: {exc!r}"
+            continue
+        if not (isinstance(obj, type) and issubclass(obj, AttackPack)):
+            reg.errors[ep.name] = "not an AttackPack subclass"
+            continue
+        info = getattr(obj, "info", None)
+        if not isinstance(info, PackInfo):
+            reg.errors[ep.name] = "missing or invalid `info: PackInfo`"
+            continue
+        if info.name != ep.name:
+            reg.errors[ep.name] = f"entry point name != info.name ({info.name!r})"
+            continue
+        if info.name in reg.packs:
+            reg.errors[ep.name] = "duplicate pack name"
+            continue
+        reg.packs[info.name] = obj
+    return reg
