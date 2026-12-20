@@ -49,6 +49,12 @@ targets ─► attack packs ─► engines ─► evidence ─► findings ─�
   re-implements. The core has no hard dependency on liboqs.
 - **Verdict engine** aggregates findings across peer profiles.
 
+## Ground-truth lab
+
+`lab/` holds Docker targets with known correct answers, including the
+supported-but-not-negotiated case and CVE-2026-2673 (OpenSSL 3.5.5 vs 3.5.10).
+CI verifies PQLatte's verdicts against them. See [lab/README.md](lab/README.md).
+
 ## Install (dev)
 
 ```bash
