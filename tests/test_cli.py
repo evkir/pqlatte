@@ -29,3 +29,24 @@ def test_module_entrypoint() -> None:
         check=True,
     )
     assert out.stdout.strip() == f"pqlatte {__version__}"
+
+
+def test_packs_list_empty(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from pqlatte import packs
+
+    monkeypatch.setattr(packs, "load_packs", lambda: packs.Registry())
+    result = runner.invoke(app, ["packs", "list"])
+    assert result.exit_code == 0
+    assert "no attack packs installed" in result.output
+
+
+def test_packs_list_shows_packs_and_errors(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from pqlatte import packs
+    from tests.fixtures.fake_packs import GoodPack
+
+    reg = packs.Registry(packs={"good": GoodPack}, errors={"bad": "import failed: boom"})
+    monkeypatch.setattr(packs, "load_packs", lambda: reg)
+    result = runner.invoke(app, ["packs", "list"])
+    assert result.exit_code == 1
+    assert "good\t0.1.0\ttls\tok" in result.output
+    assert "bad\tERROR\timport failed: boom" in result.output
