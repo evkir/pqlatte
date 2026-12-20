@@ -1,0 +1,74 @@
+import pytest
+
+from pqlatte.evidence import EvidenceKind
+from pqlatte.tls import PQ_GROUPS, Observation, classify, parse_probe
+from pqlatte.verdict import Verdict
+
+PQ_FIRST = ("X25519MLKEM768", "X25519")
+CLASSICAL_FIRST = ("X25519", "X25519MLKEM768")
+CONTROL = ("X25519", "secp256r1")
+
+
+def obs(offered: tuple[str, ...], ok: bool, group: str | None, hrr: bool = False) -> Observation:
+    return Observation(peer_profile="p", offered=offered, ok=ok, group=group, hrr=hrr)
+
+
+@pytest.mark.parametrize(
+    ("line", "ok", "group", "hrr"),
+    [
+        ("ok=1 group=X25519MLKEM768 hrr=0", True, "X25519MLKEM768", False),
+        ("ok=1 group=X25519 hrr=1\n", True, "X25519", True),
+        ("ok=0 group=- hrr=0", False, None, False),
+    ],
+)
+def test_parse_probe(line: str, ok: bool, group: str | None, hrr: bool) -> None:
+    o = parse_probe(line, "p", PQ_FIRST)
+    assert (o.ok, o.group, o.hrr) == (ok, group, hrr)
+
+
+@pytest.mark.parametrize("line", ["", "ok=2 group=x hrr=0", "ok=1 group= hrr=0", "junk"])
+def test_parse_probe_rejects_garbage(line: str) -> None:
+    with pytest.raises(ValueError, match="unparseable"):
+        parse_probe(line, "p", PQ_FIRST)
+
+
+def test_pq_groups_contain_hybrids() -> None:
+    assert {"X25519MLKEM768", "SecP256r1MLKEM768"} <= PQ_GROUPS
+    assert "X25519" not in PQ_GROUPS
+
+
+def test_negotiated_with_and_without_hrr() -> None:
+    f = classify("t", obs(PQ_FIRST, True, "X25519MLKEM768"), pq_capable=True)
+    assert f.verdict is Verdict.NEGOTIATED
+    assert f.evidence[0].kind is EvidenceKind.SELECTED_GROUP
+    f = classify("t", obs(CLASSICAL_FIRST, True, "X25519MLKEM768", hrr=True), pq_capable=None)
+    assert f.verdict is Verdict.NEGOTIATED
+    assert "after HRR" in f.evidence[0].summary
+
+
+def test_supported_not_negotiated() -> None:
+    # The core gap: target can do PQ but accepts the classical keyshare.
+    f = classify("t", obs(CLASSICAL_FIRST, True, "X25519"), pq_capable=True)
+    assert f.verdict is Verdict.SUPPORTED
+
+
+def test_absent() -> None:
+    f = classify("t", obs(PQ_FIRST, True, "X25519", hrr=True), pq_capable=False)
+    assert f.verdict is Verdict.ABSENT
+
+
+def test_unknown_capability_is_inconclusive() -> None:
+    f = classify("t", obs(CLASSICAL_FIRST, True, "X25519"), pq_capable=None)
+    assert f.verdict is Verdict.INCONCLUSIVE
+    assert f.reason is not None
+
+
+def test_failed_handshake_is_inconclusive() -> None:
+    f = classify("t", obs(PQ_FIRST, False, None), pq_capable=True)
+    assert f.verdict is Verdict.INCONCLUSIVE
+    assert f.evidence == ()
+
+
+def test_control_profile_is_rejected() -> None:
+    with pytest.raises(ValueError, match="control"):
+        classify("t", obs(CONTROL, True, "X25519"), pq_capable=True)

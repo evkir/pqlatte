@@ -1,0 +1,47 @@
+name: lab
+
+on:
+  pull_request:
+    paths:
+      - "lab/**"
+      - "src/pqlatte/**"
+      - ".github/workflows/lab.yml"
+  push:
+    branches: [main]
+    paths:
+      - "lab/**"
+      - "src/pqlatte/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ground-truth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          activate-environment: true
+      - run: uv pip install -e .
+      - name: Build targets
+        run: docker compose -f lab/compose.yaml build
+      - name: Start targets
+        run: docker compose -f lab/compose.yaml up -d --wait --wait-timeout 120
+      - name: Verify against ground truth
+        run: python lab/verify.py
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f lab/compose.yaml logs --no-color --tail 50
+      - name: Tear down
+        if: always()
+        run: docker compose -f lab/compose.yaml down -v --remove-orphans

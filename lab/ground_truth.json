@@ -1,0 +1,64 @@
+{
+  "profiles": {
+    "pq-first":        { "groups": "X25519MLKEM768:X25519", "role": "realistic" },
+    "classical-first": { "groups": "X25519:X25519MLKEM768", "role": "realistic" },
+    "pq-only":         { "groups": "X25519MLKEM768",        "role": "forced" },
+    "classical-only":  { "groups": "X25519:secp256r1",      "role": "control" }
+  },
+  "targets": {
+    "tls-pq-only": {
+      "expect": {
+        "pq-first":        "ok=1 group=X25519MLKEM768 hrr=0",
+        "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
+        "pq-only":         "ok=1 group=X25519MLKEM768 hrr=0",
+        "classical-only":  "ok=0 group=- hrr=0"
+      },
+      "verdict": { "floor": "negotiated", "ceiling": "negotiated" }
+    },
+    "tls-pq-tiered": {
+      "expect": {
+        "pq-first":        "ok=1 group=X25519MLKEM768 hrr=0",
+        "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
+        "pq-only":         "ok=1 group=X25519MLKEM768 hrr=0",
+        "classical-only":  "ok=1 group=X25519 hrr=0"
+      },
+      "verdict": { "floor": "negotiated", "ceiling": "negotiated" }
+    },
+    "tls-pq-flat": {
+      "expect": {
+        "pq-first":        "ok=1 group=X25519MLKEM768 hrr=0",
+        "classical-first": "ok=1 group=X25519 hrr=0",
+        "pq-only":         "ok=1 group=X25519MLKEM768 hrr=0",
+        "classical-only":  "ok=1 group=X25519 hrr=0"
+      },
+      "verdict": { "floor": "supported", "ceiling": "negotiated" }
+    },
+    "tls-classical": {
+      "expect": {
+        "pq-first":        "ok=1 group=X25519 hrr=1",
+        "classical-first": "ok=1 group=X25519 hrr=0",
+        "pq-only":         "ok=0 group=- hrr=0",
+        "classical-only":  "ok=1 group=X25519 hrr=0"
+      },
+      "verdict": { "floor": "absent", "ceiling": "absent" }
+    },
+    "tls-cve-2026-2673": {
+      "expect": {
+        "pq-first":        "ok=1 group=X25519MLKEM768 hrr=0",
+        "classical-first": "ok=1 group=X25519 hrr=0",
+        "pq-only":         "ok=1 group=X25519MLKEM768 hrr=0",
+        "classical-only":  "ok=1 group=X25519 hrr=0"
+      },
+      "verdict": { "floor": "supported", "ceiling": "negotiated" }
+    },
+    "tls-cve-2026-2673-fixed": {
+      "expect": {
+        "pq-first":        "ok=1 group=X25519MLKEM768 hrr=0",
+        "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
+        "pq-only":         "ok=1 group=X25519MLKEM768 hrr=0",
+        "classical-only":  "ok=1 group=X25519 hrr=0"
+      },
+      "verdict": { "floor": "negotiated", "ceiling": "negotiated" }
+    }
+  }
+}
