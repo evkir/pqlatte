@@ -4,32 +4,42 @@
 
 name: pqlatte-lab
 
-x-openssl-3510: &openssl-3510
-  image: pqlatte-lab/openssl:3.5.10
-  build:
-    context: ./tls-openssl
-    args:
-      OPENSSL_VERSION: "3.5.10"
-      OPENSSL_SHA256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+x-hardening: &hardening
   read_only: true
   tmpfs: ["/srv/tls:uid=10001,mode=0700"]
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
   networks: [lab]
 
+# Each image is built by exactly one service (tls-pq-only, tls-cve-2026-2673);
+# the others only reference the tag, so each tarball is fetched and compiled once.
+x-build-3510: &build-3510
+  context: ./tls-openssl
+  args:
+    OPENSSL_VERSION: "3.5.10"
+    OPENSSL_SHA256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+
+x-build-355: &build-355
+  context: ./tls-openssl
+  args:
+    OPENSSL_VERSION: "3.5.5"
+    OPENSSL_SHA256: b28c91532a8b65a1f983b4c28b7488174e4a01008e29ce8e69bd789f28bc2a89
+
+x-openssl-3510: &openssl-3510
+  <<: *hardening
+  image: pqlatte-lab/openssl:3.5.10
+  pull_policy: never
+
 x-openssl-355: &openssl-355
-  <<: *openssl-3510
+  <<: *hardening
   image: pqlatte-lab/openssl:3.5.5
-  build:
-    context: ./tls-openssl
-    args:
-      OPENSSL_VERSION: "3.5.5"
-      OPENSSL_SHA256: b28c91532a8b65a1f983b4c28b7488174e4a01008e29ce8e69bd789f28bc2a89
+  pull_policy: never
 
 services:
   # Accepts only the hybrid group.
   tls-pq-only:
     <<: *openssl-3510
+    build: *build-3510
     environment: { TLS_GROUPS: "X25519MLKEM768" }
     ports: ["127.0.0.1:14431:4433"]
 
@@ -55,6 +65,7 @@ services:
   # CVE-2026-2673: DEFAULT-derived list loses its tiers on 3.5.0-3.5.5, so no HRR to PQ.
   tls-cve-2026-2673:
     <<: *openssl-355
+    build: *build-355
     environment: { TLS_GROUPS: "DEFAULT:-X448" }
     ports: ["127.0.0.1:14435:4433"]
 

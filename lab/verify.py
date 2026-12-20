@@ -21,13 +21,29 @@ from pqlatte.verdict import Verdict
 
 LAB = Path(__file__).resolve().parent
 PORT = "4433"
+COMPOSE = ["docker", "compose", "-f", str(LAB / "compose.yaml")]
+
+
+def running_services() -> set[str]:
+    out = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [*COMPOSE, "ps", "--status", "running", "--services"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    return set(out.stdout.split())
 
 
 def probe(target: str, groups: str) -> str:
-    cmd = ["docker", "compose", "-f", str(LAB / "compose.yaml"), "run", "--rm", "-q", "client"]
-    out = subprocess.run(  # noqa: S603 - fixed argv, no shell
-        [*cmd, target, PORT, groups], capture_output=True, text=True, timeout=60, check=False
-    )
+    # --no-deps and pull_policy=never: a probe must never trigger a build or pull.
+    cmd = [*COMPOSE, "run", "--rm", "-q", "--no-deps", "client", target, PORT, groups]
+    try:
+        out = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            cmd, capture_output=True, text=True, timeout=30, check=False
+        )
+    except subprocess.TimeoutExpired:
+        return "<probe timed out after 30s>"
     lines = out.stdout.strip().splitlines()
     return lines[-1] if lines else f"<no output, rc={out.returncode}: {out.stderr.strip()[:200]}>"
 
@@ -38,6 +54,14 @@ def main() -> int:
     forced = [p for p, v in profiles.items() if v["role"] == "forced"]
     if len(forced) != 1:
         print("ground_truth.json must declare exactly one forced profile", file=sys.stderr)
+        return 2
+    missing = sorted(set(truth["targets"]) - running_services())
+    if missing:
+        print(f"lab not running: {', '.join(missing)}", file=sys.stderr)
+        print(
+            "start it with: docker compose -f lab/compose.yaml up -d --build --wait",
+            file=sys.stderr,
+        )
         return 2
     failures = 0
 
