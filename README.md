@@ -49,6 +49,16 @@ targets ─► attack packs ─► engines ─► evidence ─► findings ─�
   re-implements. The core has no hard dependency on liboqs.
 - **Verdict engine** aggregates findings across peer profiles.
 
+## Built-in packs
+
+| Pack | Surface | Engine | Question |
+|---|---|---|---|
+| `tls-pq-negotiation` | TLS 1.3 | OpenSSL 3.5+ `s_client` | Is ML-KEM selected for both PQ-first and classical-first clients, or only supported? |
+
+The OpenSSL engine uses `$PQLATTE_OPENSSL` or `openssl` on `PATH` and refuses
+anything older than 3.5. `make engine` copies the lab's static 3.5.10 build to
+`.lab/bin/openssl`.
+
 ## Ground-truth lab
 
 `lab/` holds Docker targets with known correct answers, including the
