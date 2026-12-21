@@ -7,10 +7,12 @@ in classification shows up as a failed build, not as a wrong report.
 ## Run
 
 ```bash
-docker compose -f lab/compose.yaml up -d --build --wait
-python lab/verify.py          # needs `pip install -e .` in the active venv
-docker compose -f lab/compose.yaml down -v
+make up      # doctor + build all images + start + verify against ground truth
+make verify  # re-run the checks on a running lab
+make down
 ```
+
+`make doctor` alone checks the docker daemon, buildx, the venv and the package.
 
 Manual probe from the host (ports bind to 127.0.0.1 only):
 
@@ -70,6 +72,24 @@ policy compliance (FIPS 203, CNSA 2.0) is a separate check.
 
 Manual probe: `ssh -vv -p 12223 -o KexAlgorithms=sntrup761x25519-sha512@openssh.com,curve25519-sha256 x@127.0.0.1 2>&1 | grep "kex: algorithm"`
 
+## ML-KEM implementation targets (wolfSSL, one-shot)
+
+`mlkem_tail.c` keygens and encapsulates from fixed seeds, flips one bit in
+every ciphertext byte and decapsulates. FIPS 203 implicit rejection means
+no mutation may return the original shared secret.
+
+| Service | wolfSSL | Path | ML-KEM-1024 mutations accepted | Implicit rejection |
+|---|---|---|---|---|
+| `kem-wolfssl-5.9.1-avx2` | 5.9.1 | AVX2 (`--enable-intelasm`) | **23, bytes 1537-1567** | **broken** (CVE-2026-10097) |
+| `kem-wolfssl-5.9.1-c` | 5.9.1 | generic C | 0 | ok |
+| `kem-wolfssl-5.9.2-avx2` | 5.9.2 | AVX2 | 0 | ok |
+
+The AVX2 compare in 5.7.0-5.9.1 checks 1536 of 1568 ciphertext bytes. Tail
+mutations that leave the decrypted message unchanged are accepted (23 of 32
+with these seeds); the others are caught by re-encryption of the compared
+part. The same release is safe on the C path: version alone does not decide
+exposure, the build and the CPU do. The ground truth requires an AVX2 host.
+
 ## Adding a target
 
 1. Add a service to `compose.yaml` with a fixed image version and config,
@@ -79,5 +99,6 @@ Manual probe: `ssh -vv -p 12223 -o KexAlgorithms=sntrup761x25519-sha512@openssh.
 3. `python lab/verify.py` must pass; then try breaking one expectation and
    confirm it fails.
 
-Images: OpenSSL and OpenSSH built from release tarballs pinned by sha256; base images
+Images: OpenSSL and OpenSSH built from release tarballs pinned by sha256,
+wolfSSL from git pinned by commit; base images
 pinned by digest; containers read-only, no capabilities, non-root.
