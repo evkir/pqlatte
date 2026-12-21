@@ -5,12 +5,15 @@ on:
     paths:
       - "lab/**"
       - "src/pqlatte/**"
+      - "tests/test_lab_*.py"
+      - "Makefile"
       - ".github/workflows/lab.yml"
   push:
     branches: [main]
     paths:
       - "lab/**"
       - "src/pqlatte/**"
+      - "tests/test_lab_*.py"
   workflow_dispatch:
 
 permissions:
@@ -32,13 +35,15 @@ jobs:
         with:
           python-version: "3.12"
           activate-environment: true
-      - run: uv pip install -e .
+      - run: uv pip install -e ".[dev]"
       - name: Build targets
         run: docker compose -f lab/compose.yaml --profile kem --profile tools build
       - name: Start targets
         run: docker compose -f lab/compose.yaml up -d --wait --wait-timeout 120
       - name: Verify against ground truth
         run: python lab/verify.py
+      - name: Attack packs against the lab
+        run: make lab-test
       - name: Logs on failure
         if: failure()
         run: docker compose -f lab/compose.yaml logs --no-color --tail 50
