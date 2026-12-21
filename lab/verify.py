@@ -87,7 +87,9 @@ def verify_oneshot(suite: dict[str, Any]) -> int:
             hint = "" if got == exp else f"  want {exp}"
             print(f"{'ok ' if got == exp else 'BAD'} {target:<26} {got}{hint}")
         try:
-            outcome = "ok" if all(kem.parse_line(b).passed for b in body) else "broken"
+            results = [kem.parse_line(b) for b in body]
+            vuln = kem.find_vulnerability(target, results, engine=target)
+            outcome = "ok" if vuln is None else "broken"
         except ValueError as exc:
             outcome = f"unparseable ({exc})"
         good = outcome == spec["implicit_rejection"]
