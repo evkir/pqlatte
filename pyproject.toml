@@ -38,6 +38,9 @@ dev = [
 [project.scripts]
 pqlatte = "pqlatte.cli:app"
 
+[project.entry-points."pqlatte.packs"]
+tls-pq-negotiation = "pqlatte.builtin_packs.tls_negotiation:TlsPqNegotiationPack"
+
 [project.urls]
 Homepage = "https://maseclab.com/research/supported-not-negotiated/"
 Source = "https://github.com/evkir/pqlatte"

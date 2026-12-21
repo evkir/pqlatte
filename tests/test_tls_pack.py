@@ -14,7 +14,7 @@ from pqlatte.builtin_packs.tls_negotiation import (
 from pqlatte.engine import aggregate
 from pqlatte.engines.openssl import Handshake
 from pqlatte.evidence import EvidenceKind
-from pqlatte.packs import RunContext
+from pqlatte.packs import RunContext, load_packs
 from pqlatte.verdict import Verdict
 
 PQ = "X25519MLKEM768"
@@ -153,3 +153,8 @@ def test_parse_target(target: str, parsed: tuple[str, int]) -> None:
 def test_parse_target_rejects(target: str) -> None:
     with pytest.raises(ValueError, match="bad"):
         parse_target(target)
+
+
+def test_pack_is_registered_as_entry_point() -> None:
+    reg = load_packs()
+    assert reg.packs.get("tls-pq-negotiation") is TlsPqNegotiationPack
