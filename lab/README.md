@@ -7,10 +7,12 @@ in classification shows up as a failed build, not as a wrong report.
 ## Run
 
 ```bash
-docker compose -f lab/compose.yaml up -d --build --wait
-python lab/verify.py          # needs `pip install -e .` in the active venv
-docker compose -f lab/compose.yaml down -v
+make up      # doctor + build all images + start + verify against ground truth
+make verify  # re-run the checks on a running lab
+make down
 ```
+
+`make doctor` alone checks the docker daemon, buildx, the venv and the package.
 
 Manual probe from the host (ports bind to 127.0.0.1 only):
 
@@ -50,13 +52,53 @@ already sent; across tiers it sends a HelloRetryRequest for the better group.
 
 The target verdict is the floor..ceiling range over realistic profiles.
 
+## SSH targets (OpenSSH `sshd`, authentication disabled)
+
+In SSH the **client's** `KexAlgorithms` order decides; the server only filters.
+So the SSH gap is a mismatch of PQ sets: a server that dropped sntrup761 (it is
+not a NIST algorithm) and a client that predates ML-KEM fall back to classical.
+
+| Service | Port | OpenSSH | Server KEX | Expected verdict |
+|---|---|---|---|---|
+| `ssh-openssh-9.6` | 12221 | 9.6p1 | release default (sntrup761x25519) | negotiated..negotiated |
+| `ssh-openssh-10.6` | 12222 | 10.6p2 | release default (mlkem768x25519 first) | negotiated..negotiated |
+| `ssh-mlkem-only` | 12223 | 10.6p2 | `mlkem768x25519-sha256,curve25519-sha256` | **supported..negotiated** |
+| `ssh-classical` | 12224 | 10.6p2 | `curve25519-sha256` | absent..absent |
+
+SSH profiles: `mlkem-first` (OpenSSH 10 order) and `sntrup-first` (OpenSSH
+9.0-9.8 order) are realistic, `pq-only` offers every PQ KEX (forced),
+`classical-only` is the control. sntrup761 counts as PQ for the verdict;
+policy compliance (FIPS 203, CNSA 2.0) is a separate check.
+
+Manual probe: `ssh -vv -p 12223 -o KexAlgorithms=sntrup761x25519-sha512@openssh.com,curve25519-sha256 x@127.0.0.1 2>&1 | grep "kex: algorithm"`
+
+## ML-KEM implementation targets (wolfSSL, one-shot)
+
+`mlkem_tail.c` keygens and encapsulates from fixed seeds, flips one bit in
+every ciphertext byte and decapsulates. FIPS 203 implicit rejection means
+no mutation may return the original shared secret.
+
+| Service | wolfSSL | Path | ML-KEM-1024 mutations accepted | Implicit rejection |
+|---|---|---|---|---|
+| `kem-wolfssl-5.9.1-avx2` | 5.9.1 | AVX2 (`--enable-intelasm`) | **23, bytes 1537-1567** | **broken** (CVE-2026-10097) |
+| `kem-wolfssl-5.9.1-c` | 5.9.1 | generic C | 0 | ok |
+| `kem-wolfssl-5.9.2-avx2` | 5.9.2 | AVX2 | 0 | ok |
+
+The AVX2 compare in 5.7.0-5.9.1 checks 1536 of 1568 ciphertext bytes. Tail
+mutations that leave the decrypted message unchanged are accepted (23 of 32
+with these seeds); the others are caught by re-encryption of the compared
+part. The same release is safe on the C path: version alone does not decide
+exposure, the build and the CPU do. The ground truth requires an AVX2 host.
+
 ## Adding a target
 
-1. Add a service to `compose.yaml` with a fixed image version and config.
+1. Add a service to `compose.yaml` with a fixed image version and config,
+   under the right suite in `ground_truth.json`.
 2. Run the four probes and record the exact lines in `ground_truth.json`,
    with the verdict range you expect **and why** (comment in compose).
 3. `python lab/verify.py` must pass; then try breaking one expectation and
    confirm it fails.
 
-Images: OpenSSL built from the release tarball pinned by sha256; base images
+Images: OpenSSL and OpenSSH built from release tarballs pinned by sha256,
+wolfSSL from git pinned by commit; base images
 pinned by digest; containers read-only, no capabilities, non-root.

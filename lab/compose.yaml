@@ -6,7 +6,6 @@ name: pqlatte-lab
 
 x-hardening: &hardening
   read_only: true
-  tmpfs: ["/srv/tls:uid=10001,mode=0700"]
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
   networks: [lab]
@@ -27,12 +26,38 @@ x-build-355: &build-355
 
 x-openssl-3510: &openssl-3510
   <<: *hardening
+  tmpfs: ["/srv/tls:uid=10001,mode=0700"]
   image: pqlatte-lab/openssl:3.5.10
   pull_policy: never
 
 x-openssl-355: &openssl-355
   <<: *hardening
+  tmpfs: ["/srv/tls:uid=10001,mode=0700"]
   image: pqlatte-lab/openssl:3.5.5
+  pull_policy: never
+
+x-build-ssh-1062: &build-ssh-1062
+  context: ./ssh-openssh
+  args:
+    OPENSSH_VERSION: "10.6p2"
+    OPENSSH_SHA256: 9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
+
+x-build-ssh-961: &build-ssh-961
+  context: ./ssh-openssh
+  args:
+    OPENSSH_VERSION: "9.6p1"
+    OPENSSH_SHA256: 910211c07255a8c5ad654391b40ee59800710dd8119dd5362de09385aa7a777c
+
+x-openssh-1062: &openssh-1062
+  <<: *hardening
+  tmpfs: ["/srv/ssh:uid=10001,mode=0700"]
+  image: pqlatte-lab/openssh:10.6p2
+  pull_policy: never
+
+x-openssh-961: &openssh-961
+  <<: *hardening
+  tmpfs: ["/srv/ssh:uid=10001,mode=0700"]
+  image: pqlatte-lab/openssh:9.6p1
   pull_policy: never
 
 services:
@@ -75,7 +100,80 @@ services:
     environment: { TLS_GROUPS: "DEFAULT:-X448" }
     ports: ["127.0.0.1:14436:4433"]
 
-  # Client used by verify.py; idle until `docker compose run`.
+  # --- SSH: the client's KexAlgorithms order decides, the server only filters.
+
+  # OpenSSH 9.6 defaults: sntrup761x25519 (PQ, not NIST), no ML-KEM yet.
+  ssh-openssh-9.6:
+    <<: *openssh-961
+    build: *build-ssh-961
+    environment: { SSH_KEX: "default" }
+    ports: ["127.0.0.1:12221:2222"]
+
+  # OpenSSH 10.6 defaults: mlkem768x25519-sha256 first.
+  ssh-openssh-10.6:
+    <<: *openssh-1062
+    build: *build-ssh-1062
+    environment: { SSH_KEX: "default" }
+    ports: ["127.0.0.1:12222:2222"]
+
+  # ML-KEM only plus classical fallback, e.g. sntrup dropped for FIPS reasons.
+  # Clients that know sntrup but not ML-KEM (OpenSSH 9.0-9.8) fall back to curve25519.
+  ssh-mlkem-only:
+    <<: *openssh-1062
+    environment: { SSH_KEX: "mlkem768x25519-sha256,curve25519-sha256" }
+    ports: ["127.0.0.1:12223:2222"]
+
+  # No PQ key exchange.
+  ssh-classical:
+    <<: *openssh-1062
+    environment: { SSH_KEX: "curve25519-sha256" }
+    ports: ["127.0.0.1:12224:2222"]
+
+  # --- ML-KEM implementations: one-shot probes (profile "kem"), run by verify.py.
+  # CVE-2026-10097: wolfSSL 5.7.0-5.9.1 AVX2 compare skips the last 32 bytes of
+  # ML-KEM-1024 ciphertexts, so tail mutations bypass implicit rejection.
+
+  kem-wolfssl-5.9.1-avx2:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/wolfssl:5.9.1-avx2
+    build:
+      context: ./kem-wolfssl
+      args:
+        WOLFSSL_REF: v5.9.1-stable
+        WOLFSSL_COMMIT: 1d363f3adceba9d1478230ede476a37b0dcdef24
+        WOLFSSL_CONFIGURE: --enable-intelasm
+
+  # Same release, generic C compare: not affected. The bug is in one code path.
+  kem-wolfssl-5.9.1-c:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/wolfssl:5.9.1-c
+    build:
+      context: ./kem-wolfssl
+      args:
+        WOLFSSL_REF: v5.9.1-stable
+        WOLFSSL_COMMIT: 1d363f3adceba9d1478230ede476a37b0dcdef24
+        WOLFSSL_CONFIGURE: ""
+
+  kem-wolfssl-5.9.2-avx2:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/wolfssl:5.9.2-avx2
+    build:
+      context: ./kem-wolfssl
+      args:
+        WOLFSSL_REF: v5.9.2-stable
+        WOLFSSL_COMMIT: ac01707f552c611fbd135cc723b2682b3e7f80f2
+        WOLFSSL_CONFIGURE: --enable-intelasm
+
+  # Clients used by verify.py; idle until `docker compose run`.
+  ssh-client:
+    <<: *openssh-1062
+    profiles: [tools]
+    entrypoint: ["pqlab-ssh-probe"]
+    ports: []
+
   client:
     <<: *openssl-3510
     profiles: [tools]
