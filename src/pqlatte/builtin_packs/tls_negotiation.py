@@ -86,6 +86,7 @@ class TlsPqNegotiationPack(AttackPack):
         ),
     )
     profiles: ClassVar[dict[str, tuple[str, ...]]] = PROFILES
+    default_profiles: ClassVar[tuple[str, ...]] = tuple(PROFILES)
 
     def __init__(self, engine_factory: Callable[[], TlsEngine] = OpenSSLEngine) -> None:
         self._engine_factory = engine_factory

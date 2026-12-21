@@ -59,6 +59,8 @@ class RunContext(BaseModel):
 
 class AttackPack(ABC):
     info: ClassVar[PackInfo]
+    # Peer profiles run when the caller does not pick any.
+    default_profiles: ClassVar[tuple[str, ...]] = ("default",)
 
     @abstractmethod
     def run(self, ctx: RunContext) -> Iterable[Finding]:
