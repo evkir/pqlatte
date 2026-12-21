@@ -1,0 +1,9 @@
+"""Engines: wrappers around external tools that do the actual protocol work.
+
+Packs talk to engines through small typed interfaces, so a test can inject a
+fake and a real run can swap OpenSSL for another implementation.
+"""
+
+
+class EngineUnavailable(RuntimeError):
+    """The engine's binary is missing or too old to do the job."""
