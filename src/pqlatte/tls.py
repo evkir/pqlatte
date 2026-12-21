@@ -66,12 +66,19 @@ def parse_probe(line: str, peer_profile: str, offered: tuple[str, ...]) -> Obser
     )
 
 
-def classify(target: str, obs: Observation, pq_capable: bool | None) -> Finding:
+def classify(
+    target: str,
+    obs: Observation,
+    pq_capable: bool | None,
+    capability_evidence: Evidence | None = None,
+) -> Finding:
     """Verdict for one realistic peer.
 
     ``pq_capable`` is the result of the forced probe: True if the target
     completed a handshake with PQ as the only offered group, False if it
     refused, None if that probe was not run or was inconclusive.
+    ``capability_evidence`` records that probe; it is attached to SUPPORTED
+    and ABSENT findings, the two verdicts that rest on it.
     """
     if not obs.offers_pq:
         raise ValueError(f"peer {obs.peer_profile!r} offers no PQ group; it is a control")
@@ -84,7 +91,9 @@ def classify(target: str, obs: Observation, pq_capable: bool | None) -> Finding:
     )
 
     def finding(verdict: Verdict, reason: str | None = None) -> Finding:
-        evidence = () if verdict is Verdict.INCONCLUSIVE else (ev,)
+        evidence: tuple[Evidence, ...] = () if verdict is Verdict.INCONCLUSIVE else (ev,)
+        if capability_evidence is not None and verdict in {Verdict.SUPPORTED, Verdict.ABSENT}:
+            evidence += (capability_evidence,)
         return Finding(
             target=target,
             peer_profile=obs.peer_profile,
