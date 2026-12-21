@@ -1,0 +1,110 @@
+"""OpenSSL ``s_client`` as a TLS 1.3 handshake engine.
+
+Needs OpenSSL 3.5 or newer (first release with ML-KEM groups). The binary is
+taken from ``$PQLATTE_OPENSSL`` or, failing that, ``openssl`` on ``PATH``.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass
+from typing import Protocol
+
+from pqlatte.engines import EngineUnavailable
+
+ENV_BINARY = "PQLATTE_OPENSSL"
+MIN_VERSION = (3, 5, 0)
+
+_VERSION = re.compile(r"^OpenSSL (\d+)\.(\d+)\.(\d+)\b")
+_GROUP = re.compile(r"^Negotiated TLS1\.3 group: (\S+)$", re.MULTILINE)
+_TEMP_KEY = re.compile(r"^(?:Peer|Server) Temp Key: ([^,\s]+)", re.MULTILINE)
+_SERVER_HELLO = re.compile(r"^<<< .*, ServerHello$", re.MULTILINE)
+_PEER_ALERT = re.compile(r"^<<< .*Alert \[length [0-9a-f]+\], fatal (\S+)$", re.MULTILINE)
+_COMPLETED = re.compile(r"^New, TLSv1\.3, Cipher is \S+$", re.MULTILINE)
+
+
+@dataclass(frozen=True)
+class Handshake:
+    """What one ``s_client`` run saw."""
+
+    ok: bool
+    group: str | None
+    hrr: bool
+    # Fatal alert sent by the server, e.g. "handshake_failure"; None if the
+    # server never answered with one (connect error, timeout, success).
+    peer_alert: str | None
+    transcript: str
+
+
+class TlsEngine(Protocol):
+    name: str
+
+    def handshake(
+        self, host: str, port: int, groups: tuple[str, ...], timeout_s: float
+    ) -> Handshake: ...
+
+
+def parse_version(text: str) -> tuple[int, int, int]:
+    m = _VERSION.match(text.strip())
+    if m is None:
+        raise EngineUnavailable(f"not an OpenSSL version string: {text.strip()!r}")
+    return int(m[1]), int(m[2]), int(m[3])
+
+
+def parse_s_client(output: str) -> Handshake:
+    """Parse ``s_client -msg`` output. Pure, so it is tested on saved transcripts."""
+    ok = _COMPLETED.search(output) is not None
+    # 3.5 prints the negotiated group; older builds only the peer's temp key.
+    found = (m[1] for rx in (_GROUP, _TEMP_KEY) if (m := rx.search(output)) is not None)
+    group = next((g for g in found if g != "<NULL>"), None)
+    # A HelloRetryRequest is a ServerHello on the wire, so -msg logs two.
+    hrr = len(_SERVER_HELLO.findall(output)) >= 2
+    alert = _PEER_ALERT.search(output)
+    return Handshake(
+        ok=ok,
+        group=group if ok else None,
+        hrr=hrr,
+        peer_alert=alert[1] if alert else None,
+        transcript=output,
+    )
+
+
+def _host_port(host: str, port: int) -> str:
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+
+class OpenSSLEngine:
+    name = "openssl-s_client"
+
+    def __init__(self, binary: str | None = None) -> None:
+        path = binary or os.environ.get(ENV_BINARY) or shutil.which("openssl")
+        if not path or not os.access(path, os.X_OK):
+            raise EngineUnavailable(f"openssl not found (set {ENV_BINARY})")
+        self.binary = path
+        out = self._run(["version"], timeout_s=10).stdout
+        self.version = parse_version(out)
+        if self.version < MIN_VERSION:
+            have = ".".join(map(str, self.version))
+            raise EngineUnavailable(f"OpenSSL {have} has no ML-KEM; need 3.5+ (set {ENV_BINARY})")
+
+    def _run(self, args: list[str], timeout_s: float) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # noqa: S603 - fixed argv, no shell
+            [self.binary, *args],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            check=False,
+        )
+
+    def handshake(
+        self, host: str, port: int, groups: tuple[str, ...], timeout_s: float
+    ) -> Handshake:
+        args = ["s_client", "-connect", _host_port(host, port), "-tls1_3"]
+        args += ["-groups", ":".join(groups), "-msg"]
+        try:
+            proc = self._run(args, timeout_s=timeout_s)
+        except subprocess.TimeoutExpired:
+            return Handshake(ok=False, group=None, hrr=False, peer_alert=None, transcript="")
+        return parse_s_client(proc.stdout + proc.stderr)

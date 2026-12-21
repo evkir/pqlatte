@@ -1,6 +1,6 @@
 import pytest
 
-from pqlatte.evidence import EvidenceKind
+from pqlatte.evidence import Evidence, EvidenceKind
 from pqlatte.tls import PQ_GROUPS, Observation, classify, parse_probe
 from pqlatte.verdict import Verdict
 
@@ -72,3 +72,17 @@ def test_failed_handshake_is_inconclusive() -> None:
 def test_control_profile_is_rejected() -> None:
     with pytest.raises(ValueError, match="control"):
         classify("t", obs(CONTROL, True, "X25519"), pq_capable=True)
+
+
+def test_capability_evidence_backs_supported_and_absent_only() -> None:
+    probe = Evidence(kind=EvidenceKind.SELECTED_GROUP, engine="e", summary="forced ok")
+    f = classify(
+        "t", obs(CLASSICAL_FIRST, True, "X25519"), pq_capable=True, capability_evidence=probe
+    )
+    assert f.evidence[-1] is probe
+    f = classify("t", obs(PQ_FIRST, True, "X25519"), pq_capable=False, capability_evidence=probe)
+    assert f.evidence[-1] is probe
+    f = classify(
+        "t", obs(PQ_FIRST, True, "X25519MLKEM768"), pq_capable=True, capability_evidence=probe
+    )
+    assert probe not in f.evidence
