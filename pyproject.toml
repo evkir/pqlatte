@@ -41,6 +41,7 @@ dev = [
 pqlatte = "pqlatte.cli:app"
 
 [project.entry-points."pqlatte.packs"]
+ssh-pq-kex = "pqlatte.builtin_packs.ssh_negotiation:SshPqKexPack"
 tls-pq-negotiation = "pqlatte.builtin_packs.tls_negotiation:TlsPqNegotiationPack"
 
 [project.urls]

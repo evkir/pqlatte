@@ -12,7 +12,7 @@ from pqlatte.builtin_packs.ssh_negotiation import (
 from pqlatte.engine import aggregate
 from pqlatte.engines.openssh import KexResult
 from pqlatte.evidence import EvidenceKind
-from pqlatte.packs import RunContext
+from pqlatte.packs import RunContext, load_packs
 from pqlatte.verdict import Verdict
 
 MLKEM = "mlkem768x25519-sha256"
@@ -125,3 +125,7 @@ def test_profiles_offer_pq() -> None:
     assert PROFILES["mlkem-first"][0] == MLKEM
     assert PROFILES["sntrup-first"][0] == SNTRUP
     assert SshPqKexPack.default_profiles == ("mlkem-first", "sntrup-first")
+
+
+def test_pack_is_registered_as_entry_point() -> None:
+    assert load_packs().packs.get("ssh-pq-kex") is SshPqKexPack
