@@ -1,64 +1,174 @@
 {
-  "profiles": {
-    "pq-first":        { "groups": "X25519MLKEM768:X25519", "role": "realistic" },
-    "classical-first": { "groups": "X25519:X25519MLKEM768", "role": "realistic" },
-    "pq-only":         { "groups": "X25519MLKEM768",        "role": "forced" },
-    "classical-only":  { "groups": "X25519:secp256r1",      "role": "control" }
-  },
-  "targets": {
-    "tls-pq-only": {
-      "expect": {
-        "pq-first":        "ok=1 group=X25519MLKEM768 hrr=0",
-        "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
-        "pq-only":         "ok=1 group=X25519MLKEM768 hrr=0",
-        "classical-only":  "ok=0 group=- hrr=0"
+  "suites": {
+    "tls": {
+      "client": "client",
+      "port": "4433",
+      "separator": ":",
+      "profiles": {
+        "pq-first": {
+          "groups": "X25519MLKEM768:X25519",
+          "role": "realistic"
+        },
+        "classical-first": {
+          "groups": "X25519:X25519MLKEM768",
+          "role": "realistic"
+        },
+        "pq-only": {
+          "groups": "X25519MLKEM768",
+          "role": "forced"
+        },
+        "classical-only": {
+          "groups": "X25519:secp256r1",
+          "role": "control"
+        }
       },
-      "verdict": { "floor": "negotiated", "ceiling": "negotiated" }
+      "targets": {
+        "tls-pq-only": {
+          "expect": {
+            "pq-first": "ok=1 group=X25519MLKEM768 hrr=0",
+            "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
+            "pq-only": "ok=1 group=X25519MLKEM768 hrr=0",
+            "classical-only": "ok=0 group=- hrr=0"
+          },
+          "verdict": {
+            "floor": "negotiated",
+            "ceiling": "negotiated"
+          }
+        },
+        "tls-pq-tiered": {
+          "expect": {
+            "pq-first": "ok=1 group=X25519MLKEM768 hrr=0",
+            "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
+            "pq-only": "ok=1 group=X25519MLKEM768 hrr=0",
+            "classical-only": "ok=1 group=X25519 hrr=0"
+          },
+          "verdict": {
+            "floor": "negotiated",
+            "ceiling": "negotiated"
+          }
+        },
+        "tls-pq-flat": {
+          "expect": {
+            "pq-first": "ok=1 group=X25519MLKEM768 hrr=0",
+            "classical-first": "ok=1 group=X25519 hrr=0",
+            "pq-only": "ok=1 group=X25519MLKEM768 hrr=0",
+            "classical-only": "ok=1 group=X25519 hrr=0"
+          },
+          "verdict": {
+            "floor": "supported",
+            "ceiling": "negotiated"
+          }
+        },
+        "tls-classical": {
+          "expect": {
+            "pq-first": "ok=1 group=X25519 hrr=1",
+            "classical-first": "ok=1 group=X25519 hrr=0",
+            "pq-only": "ok=0 group=- hrr=0",
+            "classical-only": "ok=1 group=X25519 hrr=0"
+          },
+          "verdict": {
+            "floor": "absent",
+            "ceiling": "absent"
+          }
+        },
+        "tls-cve-2026-2673": {
+          "expect": {
+            "pq-first": "ok=1 group=X25519MLKEM768 hrr=0",
+            "classical-first": "ok=1 group=X25519 hrr=0",
+            "pq-only": "ok=1 group=X25519MLKEM768 hrr=0",
+            "classical-only": "ok=1 group=X25519 hrr=0"
+          },
+          "verdict": {
+            "floor": "supported",
+            "ceiling": "negotiated"
+          }
+        },
+        "tls-cve-2026-2673-fixed": {
+          "expect": {
+            "pq-first": "ok=1 group=X25519MLKEM768 hrr=0",
+            "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
+            "pq-only": "ok=1 group=X25519MLKEM768 hrr=0",
+            "classical-only": "ok=1 group=X25519 hrr=0"
+          },
+          "verdict": {
+            "floor": "negotiated",
+            "ceiling": "negotiated"
+          }
+        }
+      }
     },
-    "tls-pq-tiered": {
-      "expect": {
-        "pq-first":        "ok=1 group=X25519MLKEM768 hrr=0",
-        "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
-        "pq-only":         "ok=1 group=X25519MLKEM768 hrr=0",
-        "classical-only":  "ok=1 group=X25519 hrr=0"
+    "ssh": {
+      "client": "ssh-client",
+      "port": "2222",
+      "separator": ",",
+      "profiles": {
+        "mlkem-first": {
+          "groups": "mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256",
+          "role": "realistic"
+        },
+        "sntrup-first": {
+          "groups": "sntrup761x25519-sha512@openssh.com,curve25519-sha256",
+          "role": "realistic"
+        },
+        "pq-only": {
+          "groups": "mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com",
+          "role": "forced"
+        },
+        "classical-only": {
+          "groups": "curve25519-sha256",
+          "role": "control"
+        }
       },
-      "verdict": { "floor": "negotiated", "ceiling": "negotiated" }
-    },
-    "tls-pq-flat": {
-      "expect": {
-        "pq-first":        "ok=1 group=X25519MLKEM768 hrr=0",
-        "classical-first": "ok=1 group=X25519 hrr=0",
-        "pq-only":         "ok=1 group=X25519MLKEM768 hrr=0",
-        "classical-only":  "ok=1 group=X25519 hrr=0"
-      },
-      "verdict": { "floor": "supported", "ceiling": "negotiated" }
-    },
-    "tls-classical": {
-      "expect": {
-        "pq-first":        "ok=1 group=X25519 hrr=1",
-        "classical-first": "ok=1 group=X25519 hrr=0",
-        "pq-only":         "ok=0 group=- hrr=0",
-        "classical-only":  "ok=1 group=X25519 hrr=0"
-      },
-      "verdict": { "floor": "absent", "ceiling": "absent" }
-    },
-    "tls-cve-2026-2673": {
-      "expect": {
-        "pq-first":        "ok=1 group=X25519MLKEM768 hrr=0",
-        "classical-first": "ok=1 group=X25519 hrr=0",
-        "pq-only":         "ok=1 group=X25519MLKEM768 hrr=0",
-        "classical-only":  "ok=1 group=X25519 hrr=0"
-      },
-      "verdict": { "floor": "supported", "ceiling": "negotiated" }
-    },
-    "tls-cve-2026-2673-fixed": {
-      "expect": {
-        "pq-first":        "ok=1 group=X25519MLKEM768 hrr=0",
-        "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
-        "pq-only":         "ok=1 group=X25519MLKEM768 hrr=0",
-        "classical-only":  "ok=1 group=X25519 hrr=0"
-      },
-      "verdict": { "floor": "negotiated", "ceiling": "negotiated" }
+      "targets": {
+        "ssh-openssh-9.6": {
+          "expect": {
+            "mlkem-first": "ok=1 kex=sntrup761x25519-sha512@openssh.com",
+            "sntrup-first": "ok=1 kex=sntrup761x25519-sha512@openssh.com",
+            "pq-only": "ok=1 kex=sntrup761x25519-sha512@openssh.com",
+            "classical-only": "ok=1 kex=curve25519-sha256"
+          },
+          "verdict": {
+            "floor": "negotiated",
+            "ceiling": "negotiated"
+          }
+        },
+        "ssh-openssh-10.6": {
+          "expect": {
+            "mlkem-first": "ok=1 kex=mlkem768x25519-sha256",
+            "sntrup-first": "ok=1 kex=sntrup761x25519-sha512@openssh.com",
+            "pq-only": "ok=1 kex=mlkem768x25519-sha256",
+            "classical-only": "ok=1 kex=curve25519-sha256"
+          },
+          "verdict": {
+            "floor": "negotiated",
+            "ceiling": "negotiated"
+          }
+        },
+        "ssh-mlkem-only": {
+          "expect": {
+            "mlkem-first": "ok=1 kex=mlkem768x25519-sha256",
+            "sntrup-first": "ok=1 kex=curve25519-sha256",
+            "pq-only": "ok=1 kex=mlkem768x25519-sha256",
+            "classical-only": "ok=1 kex=curve25519-sha256"
+          },
+          "verdict": {
+            "floor": "supported",
+            "ceiling": "negotiated"
+          }
+        },
+        "ssh-classical": {
+          "expect": {
+            "mlkem-first": "ok=1 kex=curve25519-sha256",
+            "sntrup-first": "ok=1 kex=curve25519-sha256",
+            "pq-only": "ok=0 kex=-",
+            "classical-only": "ok=1 kex=curve25519-sha256"
+          },
+          "verdict": {
+            "floor": "absent",
+            "ceiling": "absent"
+          }
+        }
+      }
     }
   }
 }

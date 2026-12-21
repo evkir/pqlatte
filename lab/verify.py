@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Check the lab against its ground truth.
 
-For every target and peer profile, run one handshake through the lab
-client, compare the raw observation with ground_truth.json, then build
-verdicts with pqlatte's own classifier and engine and compare those too.
-Exit code 0 only if everything matches.
+For every suite (tls, ssh), target and peer profile, run one handshake
+through the suite's lab client, compare the raw observation with
+ground_truth.json, then build verdicts with pqlatte's own classifier and
+engine and compare those too. Exit 0 only if everything matches; exit 2
+if the lab is not running.
 
 Usage (from the repo root, lab running):  python lab/verify.py
 """
@@ -12,16 +13,22 @@ Usage (from the repo root, lab running):  python lab/verify.py
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
+from pqlatte import ssh, tls
 from pqlatte.engine import aggregate
 from pqlatte.evidence import Finding
-from pqlatte.tls import Observation, classify, parse_probe
+from pqlatte.tls import Observation, classify
 from pqlatte.verdict import Verdict
 
 LAB = Path(__file__).resolve().parent
-PORT = "4433"
 COMPOSE = ["docker", "compose", "-f", str(LAB / "compose.yaml")]
+PARSERS: dict[str, Callable[[str, str, tuple[str, ...]], Observation]] = {
+    "tls": tls.parse_probe,
+    "ssh": ssh.parse_probe,
+}
 
 
 def running_services() -> set[str]:
@@ -35,9 +42,9 @@ def running_services() -> set[str]:
     return set(out.stdout.split())
 
 
-def probe(target: str, groups: str) -> str:
+def probe(client: str, target: str, port: str, offer: str) -> str:
     # --no-deps and pull_policy=never: a probe must never trigger a build or pull.
-    cmd = [*COMPOSE, "run", "--rm", "-q", "--no-deps", "client", target, PORT, groups]
+    cmd = [*COMPOSE, "run", "--rm", "-q", "--no-deps", client, target, port, offer]
     try:
         out = subprocess.run(  # noqa: S603 - fixed argv, no shell
             cmd, capture_output=True, text=True, timeout=30, check=False
@@ -48,34 +55,26 @@ def probe(target: str, groups: str) -> str:
     return lines[-1] if lines else f"<no output, rc={out.returncode}: {out.stderr.strip()[:200]}>"
 
 
-def main() -> int:
-    truth = json.loads((LAB / "ground_truth.json").read_text())
-    profiles: dict[str, dict[str, str]] = truth["profiles"]
+def verify_suite(name: str, suite: dict[str, Any]) -> int:
+    parse = PARSERS[name]
+    profiles: dict[str, dict[str, str]] = suite["profiles"]
     forced = [p for p, v in profiles.items() if v["role"] == "forced"]
     if len(forced) != 1:
-        print("ground_truth.json must declare exactly one forced profile", file=sys.stderr)
-        return 2
-    missing = sorted(set(truth["targets"]) - running_services())
-    if missing:
-        print(f"lab not running: {', '.join(missing)}", file=sys.stderr)
-        print(
-            "start it with: docker compose -f lab/compose.yaml up -d --build --wait",
-            file=sys.stderr,
-        )
-        return 2
+        print(f"{name}: exactly one forced profile required", file=sys.stderr)
+        return 1
     failures = 0
-
-    for target, spec in truth["targets"].items():
+    for target, spec in suite["targets"].items():
         obs: dict[str, Observation] = {}
-        for name, prof in profiles.items():
-            line = probe(target, prof["groups"])
-            want = spec["expect"][name]
-            mark = "ok " if line == want else "BAD"
+        for prof_name, prof in profiles.items():
+            line = probe(suite["client"], target, suite["port"], prof["groups"])
+            want = spec["expect"][prof_name]
             failures += line != want
             hint = "" if line == want else f"  want {want}"
-            print(f"{mark} {target:<26} {name:<16} {line}{hint}")
+            mark = "ok " if line == want else "BAD"
+            print(f"{mark} {target:<26} {prof_name:<16} {line}{hint}")
             if line.startswith("ok="):
-                obs[name] = parse_probe(line, name, tuple(prof["groups"].split(":")))
+                offered = tuple(prof["groups"].split(suite["separator"]))
+                obs[prof_name] = parse(line, prof_name, offered)
 
         f_obs = obs.get(forced[0])
         pq_capable = None if f_obs is None else f_obs.pq_selected
@@ -84,16 +83,37 @@ def main() -> int:
             for n, p in profiles.items()
             if p["role"] == "realistic" and n in obs
         ]
+        if not findings:
+            print(f"BAD {target:<26} verdict: no realistic observations")
+            failures += 1
+            continue
         tv = aggregate(findings)
         want_floor = Verdict(spec["verdict"]["floor"])
         want_ceiling = Verdict(spec["verdict"]["ceiling"])
         good = tv.floor is want_floor and tv.ceiling is want_ceiling and tv.complete
         failures += not good
-        print(
-            f"{'ok ' if good else 'BAD'} {target:<26} verdict {tv.floor}..{tv.ceiling}"
-            + ("" if good else f"  want {want_floor}..{want_ceiling} complete=True")
-        )
+        hint = "" if good else f"  want {want_floor}..{want_ceiling} complete=True"
+        print(f"{'ok ' if good else 'BAD'} {target:<26} verdict {tv.floor}..{tv.ceiling}{hint}")
+    return failures
 
+
+def main() -> int:
+    truth = json.loads((LAB / "ground_truth.json").read_text())
+    suites: dict[str, dict[str, Any]] = truth["suites"]
+    unknown = sorted(set(suites) - set(PARSERS))
+    if unknown:
+        print(f"no parser for suite(s): {', '.join(unknown)}", file=sys.stderr)
+        return 2
+    wanted = {t for s in suites.values() for t in s["targets"]}
+    missing = sorted(wanted - running_services())
+    if missing:
+        print(f"lab not running: {', '.join(missing)}", file=sys.stderr)
+        print(
+            "start it with: docker compose -f lab/compose.yaml up -d --build --wait",
+            file=sys.stderr,
+        )
+        return 2
+    failures = sum(verify_suite(name, suite) for name, suite in suites.items())
     print(f"\n{'PASS' if failures == 0 else 'FAIL'}: {failures} mismatch(es)")
     return 0 if failures == 0 else 1
 
