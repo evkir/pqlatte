@@ -7,9 +7,12 @@ import json
 import os
 from pathlib import Path
 
+import jsonschema
 import pytest
+from typer.testing import CliRunner
 
 from pqlatte.builtin_packs.tls_negotiation import PROFILES, TlsPqNegotiationPack
+from pqlatte.cli import EXIT_BELOW_THRESHOLD, app
 from pqlatte.engine import aggregate
 from pqlatte.packs import RunContext
 from pqlatte.verdict import Verdict
@@ -17,6 +20,7 @@ from pqlatte.verdict import Verdict
 needs_lab = pytest.mark.skipif(os.environ.get("PQLATTE_LAB") != "1", reason="set PQLATTE_LAB=1")
 
 GROUND_TRUTH = Path(__file__).parents[1] / "lab" / "ground_truth.json"
+SARIF_SCHEMA = Path(__file__).parent / "fixtures" / "sarif-schema-2.1.0.json"
 # Host ports published in lab/compose.yaml.
 PORTS = {
     "tls-pq-only": 14431,
@@ -49,3 +53,19 @@ def test_pack_matches_ground_truth(name: str) -> None:
         Verdict(expected["floor"]),
         Verdict(expected["ceiling"]),
     )
+
+
+LEVEL = {"absent": "error", "supported": "warning", "negotiated": "none"}
+
+
+@pytest.mark.lab
+@needs_lab
+def test_scan_cli_sarif_matches_ground_truth() -> None:
+    targets = [f"127.0.0.1:{PORTS[n]}" for n in sorted(PORTS)]
+    args = ["scan", *targets, "-p", "tls-pq-negotiation", "-f", "sarif"]
+    result = CliRunner().invoke(app, [*args, "--fail-under", "negotiated"])
+    assert result.exit_code == EXIT_BELOW_THRESHOLD  # flat, classical and CVE targets
+    doc = json.loads(result.stdout)
+    jsonschema.Draft4Validator(json.loads(SARIF_SCHEMA.read_text())).validate(doc)
+    levels = [r["level"] for r in doc["runs"][0]["results"]]
+    assert levels == [LEVEL[tls_targets()[n]["floor"]] for n in sorted(PORTS)]

@@ -1,10 +1,20 @@
 """Command-line entry point."""
 
+import json
+from enum import StrEnum
+from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from pqlatte import __version__, packs
+from pqlatte.report import Report, to_sarif
+from pqlatte.scan import run_scan
+from pqlatte.verdict import Verdict
+
+# Exit codes of `pqlatte scan`.
+EXIT_PACK_ERROR = 2
+EXIT_BELOW_THRESHOLD = 3
 
 app = typer.Typer(
     name="pqlatte",
@@ -55,3 +65,82 @@ def packs_list() -> None:
         typer.echo(f"{name}\tERROR\t{err}", err=True)
     if reg.errors:
         raise typer.Exit(code=1)
+
+
+class Format(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+    SARIF = "sarif"
+
+
+def _text(report: Report) -> str:
+    lines = []
+    for r in report.runs:
+        if r.verdict is None:
+            lines.append(f"{r.target}\t{r.pack}\tERROR\t{r.error}")
+            continue
+        v = r.verdict
+        span = f"{v.floor.value}..{v.ceiling.value}" + ("" if v.complete else " (incomplete)")
+        peers = ",".join(f"{p}={x.value}" for p, x in sorted(v.per_peer.items()))
+        lines.append(f"{r.target}\t{r.pack}\t{span}\t{peers}")
+    return "\n".join(lines) + "\n"
+
+
+def _render(report: Report, fmt: Format, summaries: dict[str, str]) -> str:
+    if fmt is Format.JSON:
+        return report.to_json()
+    if fmt is Format.SARIF:
+        return json.dumps(to_sarif(report, summaries), indent=2) + "\n"
+    return _text(report)
+
+
+@app.command()
+def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
+    targets: Annotated[list[str], typer.Argument(help="host, host:port or [v6]:port")],
+    pack: Annotated[
+        list[str] | None, typer.Option("--pack", "-p", help="Pack to run (repeat); default all.")
+    ] = None,
+    peer: Annotated[
+        list[str] | None,
+        typer.Option("--peer", help="Peer profile (repeat); default the pack's own set."),
+    ] = None,
+    timeout: Annotated[float, typer.Option(min=0.1, help="Per-handshake timeout, s.")] = 10.0,
+    fmt: Annotated[Format, typer.Option("--format", "-f")] = Format.TEXT,
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="Write the report here, not stdout.")
+    ] = None,
+    fail_under: Annotated[
+        Verdict | None,
+        typer.Option(help="Exit 3 if any target's floor is below this or incomplete."),
+    ] = None,
+) -> None:
+    """Run attack packs against targets and report evidence-backed verdicts.
+
+    Exit codes: 0 ok, 2 a pack failed, 3 a target is below --fail-under.
+    """
+    if fail_under is Verdict.INCONCLUSIVE:
+        raise typer.BadParameter("inconclusive is not a threshold", param_hint="--fail-under")
+    reg = packs.load_packs()
+    names = pack or sorted(reg.packs)
+    for name in names:
+        if name not in reg.packs:
+            why = reg.errors.get(name, "not installed")
+            raise typer.BadParameter(f"{name}: {why}", param_hint="--pack")
+    if not names:
+        raise typer.BadParameter("no attack packs installed", param_hint="--pack")
+    selected = {n: reg.packs[n] for n in names}
+
+    report = run_scan(targets, selected, peer, timeout)
+    summaries = {n: c.info.summary for n, c in selected.items()}
+    rendered = _render(report, fmt, summaries)
+    if output is None:
+        typer.echo(rendered, nl=False)
+    else:
+        output.write_text(rendered, encoding="utf-8")
+        if fmt is not Format.TEXT:
+            typer.echo(_text(report), nl=False, err=True)
+
+    if report.errors:
+        raise typer.Exit(code=EXIT_PACK_ERROR)
+    if fail_under is not None and any(r.below(fail_under) for r in report.runs):
+        raise typer.Exit(code=EXIT_BELOW_THRESHOLD)

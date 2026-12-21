@@ -158,3 +158,7 @@ def test_parse_target_rejects(target: str) -> None:
 def test_pack_is_registered_as_entry_point() -> None:
     reg = load_packs()
     assert reg.packs.get("tls-pq-negotiation") is TlsPqNegotiationPack
+
+
+def test_default_profiles_are_the_realistic_orders() -> None:
+    assert TlsPqNegotiationPack.default_profiles == ("pq-first", "classical-first")

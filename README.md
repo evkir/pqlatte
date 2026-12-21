@@ -59,6 +59,24 @@ The OpenSSL engine uses `$PQLATTE_OPENSSL` or `openssl` on `PATH` and refuses
 anything older than 3.5. `make engine` copies the lab's static 3.5.10 build to
 `.lab/bin/openssl`.
 
+## Scan
+
+```bash
+pqlatte scan example.com 10.0.0.5:8443 '[2001:db8::1]:443'
+pqlatte scan example.com -p tls-pq-negotiation -f sarif -o pqlatte.sarif --fail-under negotiated
+```
+
+Text output is one line per target and pack: `target  pack  floor..ceiling  peer=verdict,...`.
+`-f json` writes the full report with every finding and its evidence; `-f sarif`
+writes SARIF 2.1.0 where an ABSENT floor is an error, SUPPORTED a warning,
+NEGOTIATED and above a pass, and inconclusive or crashed runs stay open.
+
+| Exit | Meaning |
+|---|---|
+| 0 | scan ran; no threshold given or every target met it |
+| 2 | bad arguments, or a pack failed on some target (see the report) |
+| 3 | a target's floor is below `--fail-under`, or some peer was inconclusive |
+
 ## Ground-truth lab
 
 `lab/` holds Docker targets with known correct answers, including the
