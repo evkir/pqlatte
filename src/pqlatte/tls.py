@@ -1,8 +1,8 @@
 """TLS 1.3 handshake observations and their verdicts.
 
 An observation is what one peer profile saw in one handshake: whether it
-completed, which group was selected and whether the server sent a
-HelloRetryRequest. Classification turns one observation into a Finding,
+completed, which group (or, for SSH, key exchange) was selected and whether
+the server sent a HelloRetryRequest. Classification turns one observation into a Finding,
 using a separate forced probe (PQ as the only offered group) to tell
 SUPPORTED apart from ABSENT.
 """
@@ -38,14 +38,17 @@ class Observation(BaseModel):
     group: str | None = None
     hrr: bool = False
     engine: str = "openssl-s_client"
+    # Names that count as post-quantum for this protocol (TLS groups by default;
+    # pqlatte.ssh passes its KEX names).
+    pq_names: frozenset[str] = PQ_GROUPS
 
     @property
     def offers_pq(self) -> bool:
-        return any(g in PQ_GROUPS for g in self.offered)
+        return any(g in self.pq_names for g in self.offered)
 
     @property
     def pq_selected(self) -> bool:
-        return self.ok and self.group in PQ_GROUPS
+        return self.ok and self.group in self.pq_names
 
 
 def parse_probe(line: str, peer_profile: str, offered: tuple[str, ...]) -> Observation:
