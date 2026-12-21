@@ -8,7 +8,7 @@ pack is visible in the report rather than silently missing.
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
-from typing import Self
+from typing import Any, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -79,3 +79,99 @@ class Report(BaseModel):
 
     def to_json(self) -> str:
         return self.model_dump_json(indent=2) + "\n"
+
+
+# --- SARIF 2.1.0 -------------------------------------------------------------
+
+SARIF_SCHEMA = (
+    "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json"
+)
+INFORMATION_URI = "https://github.com/evkir/pqlatte"
+
+
+def _utc(ts: datetime) -> str:
+    return ts.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def _sarif_result(run: PackRun) -> dict[str, Any]:
+    """One SARIF result per pack run, judged by the weakest peer (the floor).
+
+    ABSENT is an error and SUPPORTED a warning: PQ is available but a real
+    client still ends up classical. NEGOTIATED and above pass. Inconclusive
+    or crashed runs are left open for review.
+    """
+    base: dict[str, Any] = {
+        "ruleId": run.pack,
+        "locations": [
+            {"logicalLocations": [{"name": run.target, "kind": "resource"}]},
+        ],
+    }
+    v = run.verdict
+    if v is None:
+        return base | {
+            "kind": "open",
+            "level": "none",
+            "message": {"text": f"{run.target}: {run.pack} failed: {run.error}"},
+        }
+    peers = ", ".join(f"{p}={x.value}" for p, x in sorted(v.per_peer.items()))
+    text = f"{run.target}: {v.floor.value}..{v.ceiling.value} ({peers})"
+    props = {
+        "floor": v.floor.value,
+        "ceiling": v.ceiling.value,
+        "complete": v.complete,
+        "perPeer": {p: x.value for p, x in v.per_peer.items()},
+    }
+    if v.floor is Verdict.ABSENT:
+        kind, level = "fail", "error"
+    elif v.floor is Verdict.SUPPORTED:
+        kind, level = "fail", "warning"
+    elif v.floor.is_conclusive and v.complete:
+        kind, level = "pass", "none"
+    else:
+        kind, level = "open", "none"
+    return base | {
+        "kind": kind,
+        "level": level,
+        "message": {"text": text},
+        "properties": props,
+    }
+
+
+def to_sarif(report: Report, pack_summaries: dict[str, str] | None = None) -> dict[str, Any]:
+    summaries = pack_summaries or {}
+    versions: dict[str, str] = {}
+    for r in report.runs:
+        versions.setdefault(r.pack, r.pack_version)
+    rules = [
+        {
+            "id": name,
+            "name": name,
+            "shortDescription": {"text": summaries.get(name, name)},
+            "properties": {"packVersion": version},
+        }
+        for name, version in sorted(versions.items())
+    ]
+    return {
+        "$schema": SARIF_SCHEMA,
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": report.tool,
+                        "version": report.tool_version,
+                        "informationUri": INFORMATION_URI,
+                        "rules": rules,
+                    }
+                },
+                "invocations": [
+                    {
+                        "executionSuccessful": not report.errors,
+                        "startTimeUtc": _utc(report.started_at),
+                        "endTimeUtc": _utc(report.finished_at),
+                    }
+                ],
+                "results": [_sarif_result(r) for r in report.runs],
+            }
+        ],
+    }
