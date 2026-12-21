@@ -50,13 +50,34 @@ already sent; across tiers it sends a HelloRetryRequest for the better group.
 
 The target verdict is the floor..ceiling range over realistic profiles.
 
+## SSH targets (OpenSSH `sshd`, authentication disabled)
+
+In SSH the **client's** `KexAlgorithms` order decides; the server only filters.
+So the SSH gap is a mismatch of PQ sets: a server that dropped sntrup761 (it is
+not a NIST algorithm) and a client that predates ML-KEM fall back to classical.
+
+| Service | Port | OpenSSH | Server KEX | Expected verdict |
+|---|---|---|---|---|
+| `ssh-openssh-9.6` | 12221 | 9.6p1 | release default (sntrup761x25519) | negotiated..negotiated |
+| `ssh-openssh-10.6` | 12222 | 10.6p2 | release default (mlkem768x25519 first) | negotiated..negotiated |
+| `ssh-mlkem-only` | 12223 | 10.6p2 | `mlkem768x25519-sha256,curve25519-sha256` | **supported..negotiated** |
+| `ssh-classical` | 12224 | 10.6p2 | `curve25519-sha256` | absent..absent |
+
+SSH profiles: `mlkem-first` (OpenSSH 10 order) and `sntrup-first` (OpenSSH
+9.0-9.8 order) are realistic, `pq-only` offers every PQ KEX (forced),
+`classical-only` is the control. sntrup761 counts as PQ for the verdict;
+policy compliance (FIPS 203, CNSA 2.0) is a separate check.
+
+Manual probe: `ssh -vv -p 12223 -o KexAlgorithms=sntrup761x25519-sha512@openssh.com,curve25519-sha256 x@127.0.0.1 2>&1 | grep "kex: algorithm"`
+
 ## Adding a target
 
-1. Add a service to `compose.yaml` with a fixed image version and config.
+1. Add a service to `compose.yaml` with a fixed image version and config,
+   under the right suite in `ground_truth.json`.
 2. Run the four probes and record the exact lines in `ground_truth.json`,
    with the verdict range you expect **and why** (comment in compose).
 3. `python lab/verify.py` must pass; then try breaking one expectation and
    confirm it fails.
 
-Images: OpenSSL built from the release tarball pinned by sha256; base images
+Images: OpenSSL and OpenSSH built from release tarballs pinned by sha256; base images
 pinned by digest; containers read-only, no capabilities, non-root.
