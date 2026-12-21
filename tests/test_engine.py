@@ -1,11 +1,13 @@
 import pytest
 
 from pqlatte.engine import aggregate, aggregate_all
-from pqlatte.evidence import Evidence, EvidenceKind, Finding
+from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
 from pqlatte.verdict import Verdict
 
 WIRE = Evidence(kind=EvidenceKind.SELECTED_GROUP, engine="t", summary="X25519MLKEM768")
-IMPL = Evidence(kind=EvidenceKind.REJECTION, engine="t", summary="FO reject ok")
+IMPL = Evidence(
+    kind=EvidenceKind.REJECTION, engine="t", summary="FO reject ok", outcome=Outcome.PASSED
+)
 LOG = Evidence(kind=EvidenceKind.ENGINE_LOG, engine="t", summary="log")
 
 

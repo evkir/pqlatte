@@ -3,12 +3,15 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 from pydantic import ValidationError
 
-from pqlatte.evidence import Evidence, EvidenceKind, Finding
+from pqlatte.evidence import IMPL_PROOF, Evidence, EvidenceKind, Finding, Outcome
 from pqlatte.verdict import Verdict
 
 
-def ev(kind: EvidenceKind) -> Evidence:
-    return Evidence(kind=kind, engine="test", summary=kind.value)
+def ev(kind: EvidenceKind, outcome: Outcome | None = None) -> Evidence:
+    # Implementation checks default to a pass; everything else is an observation.
+    if outcome is None:
+        outcome = Outcome.PASSED if kind in IMPL_PROOF else Outcome.OBSERVED
+    return Evidence(kind=kind, engine="test", summary=kind.value, outcome=outcome)
 
 
 def finding(verdict: Verdict, *kinds: EvidenceKind, reason: str | None = None) -> Finding:
@@ -84,7 +87,7 @@ def test_negotiated_needs_wire_proof() -> None:
 def test_verified_needs_wire_and_impl_proof() -> None:
     with pytest.raises(ValidationError, match="wire proof"):
         finding(Verdict.VERIFIED, EvidenceKind.KAT)
-    with pytest.raises(ValidationError, match="implementation proof"):
+    with pytest.raises(ValidationError, match="passed implementation check"):
         finding(Verdict.VERIFIED, EvidenceKind.SELECTED_GROUP)
     assert finding(Verdict.VERIFIED, EvidenceKind.SELECTED_GROUP, EvidenceKind.REJECTION)
 
@@ -98,3 +101,38 @@ def test_hello_retry_alone_is_not_wire_proof() -> None:
 def test_finding_roundtrips_json() -> None:
     f = finding(Verdict.VERIFIED, EvidenceKind.SELECTED_GROUP, EvidenceKind.KAT)
     assert Finding.model_validate_json(f.model_dump_json()) == f
+
+
+def test_default_outcome_is_observed() -> None:
+    assert Evidence(kind=EvidenceKind.KAT, engine="t", summary="s").outcome is Outcome.OBSERVED
+
+
+def test_observed_impl_evidence_is_not_proof() -> None:
+    # A KAT that was merely run, with no pass/fail, cannot back VERIFIED.
+    with pytest.raises(ValidationError, match="passed implementation check"):
+        Finding(
+            target="t",
+            peer_profile="p",
+            verdict=Verdict.VERIFIED,
+            evidence=(ev(EvidenceKind.SELECTED_GROUP), ev(EvidenceKind.KAT, Outcome.OBSERVED)),
+        )
+
+
+def test_failed_check_blocks_verified() -> None:
+    # The wolfSSL CVE-2026-10097 case: wire proof plus a passing KAT, but
+    # the rejection check failed. That must never be VERIFIED.
+    evidence = (
+        ev(EvidenceKind.SELECTED_GROUP),
+        ev(EvidenceKind.KAT),
+        ev(EvidenceKind.REJECTION, Outcome.FAILED),
+    )
+    with pytest.raises(ValidationError, match="failed check"):
+        Finding(target="t", peer_profile="p", verdict=Verdict.VERIFIED, evidence=evidence)
+    ok = Finding(target="t", peer_profile="p", verdict=Verdict.NEGOTIATED, evidence=evidence)
+    assert ok.verdict is Verdict.NEGOTIATED
+
+
+def test_failed_evidence_is_not_wire_proof() -> None:
+    evidence = (ev(EvidenceKind.SELECTED_GROUP, Outcome.FAILED),)
+    with pytest.raises(ValidationError, match="wire proof"):
+        Finding(target="t", peer_profile="p", verdict=Verdict.NEGOTIATED, evidence=evidence)
