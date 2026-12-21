@@ -1,7 +1,8 @@
 import pytest
 
-from pqlatte.evidence import EvidenceKind
-from pqlatte.kem import CIPHERTEXT_BYTES, parse_line, to_evidence
+from pqlatte.evidence import EvidenceKind, Outcome
+from pqlatte.kem import CIPHERTEXT_BYTES, find_vulnerability, parse_line, to_evidence
+from pqlatte.vuln import Severity
 
 VULN = "kem=1024 ct=1568 roundtrip=1 accepted=23 first=1537 last=1567"
 CLEAN = "kem=768 ct=1088 roundtrip=1 accepted=0 first=- last=-"
@@ -49,6 +50,21 @@ def test_parse_rejects_bad_lines(line: str) -> None:
 def test_evidence_records_outcome() -> None:
     e = to_evidence(parse_line(VULN), "wolfssl-5.9.1")
     assert e.kind is EvidenceKind.REJECTION
-    assert e.data["passed"] is False
+    assert e.outcome is Outcome.FAILED
     assert "implicit rejection broken" in e.summary
-    assert to_evidence(parse_line(CLEAN), "x").data["passed"] is True
+    assert to_evidence(parse_line(CLEAN), "x").outcome is Outcome.PASSED
+
+
+def test_find_vulnerability() -> None:
+    results = [parse_line(CLEAN), parse_line(VULN)]
+    v = find_vulnerability("kem-wolfssl-5.9.1-avx2", results, "wolfssl-5.9.1")
+    assert v is not None
+    assert v.id == "mlkem-implicit-rejection"
+    assert v.severity is Severity.HIGH
+    assert "ML-KEM-1024" in v.title
+    assert len(v.evidence) == 1
+    assert v.evidence[0].outcome is Outcome.FAILED
+
+
+def test_no_vulnerability_when_all_pass() -> None:
+    assert find_vulnerability("t", [parse_line(CLEAN)], "x") is None
