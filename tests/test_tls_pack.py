@@ -1,0 +1,155 @@
+from dataclasses import dataclass, field
+
+import pytest
+
+from pqlatte.builtin_packs.tls_negotiation import (
+    DEFAULT_PORT,
+    FORCED,
+    PROFILES,
+    TlsPqNegotiationPack,
+    capability_evidence,
+    parse_target,
+    pq_capability,
+)
+from pqlatte.engine import aggregate
+from pqlatte.engines.openssl import Handshake
+from pqlatte.evidence import EvidenceKind
+from pqlatte.packs import RunContext
+from pqlatte.verdict import Verdict
+
+PQ = "X25519MLKEM768"
+
+
+def hs(
+    ok: bool, group: str | None = None, hrr: bool = False, alert: str | None = None
+) -> Handshake:
+    return Handshake(ok=ok, group=group, hrr=hrr, peer_alert=alert, transcript="")
+
+
+@dataclass
+class FakeEngine:
+    """Answers by offered group list; records every call."""
+
+    answers: dict[tuple[str, ...], Handshake]
+    name: str = "fake-tls"
+    calls: list[tuple[str, int, tuple[str, ...], float]] = field(default_factory=list)
+
+    def handshake(
+        self, host: str, port: int, groups: tuple[str, ...], timeout_s: float
+    ) -> Handshake:
+        self.calls.append((host, port, groups, timeout_s))
+        return self.answers[groups]
+
+
+def run(engine: FakeEngine, target: str = "example.test:8443") -> dict[str, Verdict]:
+    pack = TlsPqNegotiationPack(lambda: engine)
+    ctx = RunContext(target=target, peer_profiles=tuple(PROFILES), timeout_s=3)
+    return {f.peer_profile: f.verdict for f in pack.run(ctx)}
+
+
+def server(forced: Handshake, pq_first: Handshake, classical_first: Handshake) -> FakeEngine:
+    return FakeEngine(
+        {
+            FORCED: forced,
+            PROFILES["pq-first"]: pq_first,
+            PROFILES["classical-first"]: classical_first,
+        }
+    )
+
+
+def test_pq_preferring_server_is_negotiated_for_both_orders() -> None:
+    engine = server(hs(True, PQ), hs(True, PQ), hs(True, PQ, hrr=True))
+    assert run(engine) == {"pq-first": Verdict.NEGOTIATED, "classical-first": Verdict.NEGOTIATED}
+    assert engine.calls[0] == ("example.test", 8443, FORCED, 3)
+
+
+def test_flat_preference_is_supported_not_negotiated() -> None:
+    engine = server(hs(True, PQ), hs(True, PQ), hs(True, "X25519"))
+    verdicts = run(engine)
+    assert verdicts == {"pq-first": Verdict.NEGOTIATED, "classical-first": Verdict.SUPPORTED}
+
+
+def test_supported_finding_carries_the_forced_probe() -> None:
+    engine = server(hs(True, PQ), hs(True, PQ), hs(True, "X25519"))
+    pack = TlsPqNegotiationPack(lambda: engine)
+    ctx = RunContext(target="h", peer_profiles=("classical-first",))
+    (finding,) = pack.run(ctx)
+    assert finding.verdict is Verdict.SUPPORTED
+    assert [e.data["group"] for e in finding.evidence] == ["X25519", PQ]
+
+
+def test_classical_server_is_absent() -> None:
+    refused = hs(False, alert="handshake_failure")
+    engine = server(refused, hs(True, "X25519", hrr=True), hs(True, "X25519"))
+    assert set(run(engine).values()) == {Verdict.ABSENT}
+
+
+def test_unreachable_target_is_inconclusive_not_absent() -> None:
+    down = hs(False)
+    engine = server(down, down, down)
+    findings = list(
+        TlsPqNegotiationPack(lambda: engine).run(
+            RunContext(target="h", peer_profiles=tuple(PROFILES))
+        )
+    )
+    assert {f.verdict for f in findings} == {Verdict.INCONCLUSIVE}
+    assert not aggregate(findings).complete
+
+
+def test_unknown_capability_with_classical_selection_is_inconclusive() -> None:
+    engine = server(hs(False, alert="internal_error"), hs(True, PQ), hs(True, "X25519"))
+    verdicts = run(engine)
+    assert verdicts["classical-first"] is Verdict.INCONCLUSIVE
+
+
+def test_unknown_profile_is_rejected_before_any_handshake() -> None:
+    engine = server(hs(True, PQ), hs(True, PQ), hs(True, PQ))
+    pack = TlsPqNegotiationPack(lambda: engine)
+    with pytest.raises(ValueError, match="unknown peer profiles: nope"):
+        list(pack.run(RunContext(target="h", peer_profiles=("pq-first", "nope"))))
+    assert engine.calls == []
+
+
+@pytest.mark.parametrize(
+    ("hs_", "capable"),
+    [
+        (hs(True, PQ), True),
+        (hs(False, alert="handshake_failure"), False),
+        (hs(False, alert="insufficient_security"), False),
+        (hs(False, alert="internal_error"), None),
+        (hs(False), None),
+    ],
+)
+def test_pq_capability(hs_: Handshake, capable: bool | None) -> None:
+    assert pq_capability(hs_) is capable
+
+
+def test_capability_evidence_kinds() -> None:
+    ok = capability_evidence(hs(True, PQ), "e")
+    refused = capability_evidence(hs(False, alert="handshake_failure"), "e")
+    assert ok.kind is EvidenceKind.SELECTED_GROUP
+    assert refused.kind is EvidenceKind.ERROR
+    assert "handshake_failure" in refused.summary
+
+
+@pytest.mark.parametrize(
+    ("target", "parsed"),
+    [
+        ("example.com", ("example.com", DEFAULT_PORT)),
+        ("example.com:8443", ("example.com", 8443)),
+        ("10.0.0.1:443", ("10.0.0.1", 443)),
+        ("[::1]:4433", ("::1", 4433)),
+        ("[::1]", ("::1", DEFAULT_PORT)),
+        ("2001:db8::1", ("2001:db8::1", DEFAULT_PORT)),
+    ],
+)
+def test_parse_target(target: str, parsed: tuple[str, int]) -> None:
+    assert parse_target(target) == parsed
+
+
+@pytest.mark.parametrize(
+    "target", [":443", "h:0", "h:65536", "h:x", "[::1", "[::1]x", "[]:1", "2001:db8::zz"]
+)
+def test_parse_target_rejects(target: str) -> None:
+    with pytest.raises(ValueError, match="bad"):
+        parse_target(target)
