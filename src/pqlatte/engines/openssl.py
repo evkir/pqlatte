@@ -1,13 +1,20 @@
 """OpenSSL ``s_client`` as a TLS 1.3 handshake engine.
 
-Parsing lives apart from execution so it can be tested on saved transcripts.
+Needs OpenSSL 3.5 or newer (first release with ML-KEM groups). The binary is
+taken from ``$PQLATTE_OPENSSL`` or, failing that, ``openssl`` on ``PATH``.
 """
 
+import os
 import re
+import shutil
+import subprocess
 from dataclasses import dataclass
 from typing import Protocol
 
 from pqlatte.engines import EngineUnavailable
+
+ENV_BINARY = "PQLATTE_OPENSSL"
+MIN_VERSION = (3, 5, 0)
 
 _VERSION = re.compile(r"^OpenSSL (\d+)\.(\d+)\.(\d+)\b")
 _GROUP = re.compile(r"^Negotiated TLS1\.3 group: (\S+)$", re.MULTILINE)
@@ -61,3 +68,43 @@ def parse_s_client(output: str) -> Handshake:
         peer_alert=alert[1] if alert else None,
         transcript=output,
     )
+
+
+def _host_port(host: str, port: int) -> str:
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+
+class OpenSSLEngine:
+    name = "openssl-s_client"
+
+    def __init__(self, binary: str | None = None) -> None:
+        path = binary or os.environ.get(ENV_BINARY) or shutil.which("openssl")
+        if not path or not os.access(path, os.X_OK):
+            raise EngineUnavailable(f"openssl not found (set {ENV_BINARY})")
+        self.binary = path
+        out = self._run(["version"], timeout_s=10).stdout
+        self.version = parse_version(out)
+        if self.version < MIN_VERSION:
+            have = ".".join(map(str, self.version))
+            raise EngineUnavailable(f"OpenSSL {have} has no ML-KEM; need 3.5+ (set {ENV_BINARY})")
+
+    def _run(self, args: list[str], timeout_s: float) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # noqa: S603 - fixed argv, no shell
+            [self.binary, *args],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            check=False,
+        )
+
+    def handshake(
+        self, host: str, port: int, groups: tuple[str, ...], timeout_s: float
+    ) -> Handshake:
+        args = ["s_client", "-connect", _host_port(host, port), "-tls1_3"]
+        args += ["-groups", ":".join(groups), "-msg"]
+        try:
+            proc = self._run(args, timeout_s=timeout_s)
+        except subprocess.TimeoutExpired:
+            return Handshake(ok=False, group=None, hrr=False, peer_alert=None, transcript="")
+        return parse_s_client(proc.stdout + proc.stderr)
