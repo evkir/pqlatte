@@ -55,6 +55,7 @@ packages = ["src/pqlatte"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
+markers = ["lab: needs the docker lab running and PQLATTE_LAB=1"]
 xfail_strict = true
 
 [tool.ruff]
