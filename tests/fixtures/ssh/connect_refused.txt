@@ -1,0 +1,8 @@
+command-line line 0: Unsupported option "gssapiauthentication"
+debug1: OpenSSH_10.6p2, without OpenSSL
+debug2: resolve_canonicalize: hostname 127.0.0.1 is address
+debug1: Authenticator provider $SSH_SK_PROVIDER did not resolve; disabling
+debug1: Connecting to 127.0.0.1 [127.0.0.1] port 12299.
+debug2: fd 3 setting O_NONBLOCK
+debug1: connect to address 127.0.0.1 port 12299: Connection refused
+ssh: connect to host 127.0.0.1 port 12299: Connection refused
