@@ -7,8 +7,9 @@ in classification shows up as a failed build, not as a wrong report.
 ## Run
 
 ```bash
-make up      # doctor + build all images + start + verify against ground truth
-make verify  # re-run the checks on a running lab
+make up        # doctor + build all images + start + verify against ground truth
+make verify    # re-run the checks on a running lab
+make lab-test  # run the attack packs against the running lab (also part of make up)
 make down
 ```
 

@@ -2,12 +2,13 @@
 
 PY      ?= python
 COMPOSE := docker compose -f lab/compose.yaml
+OPENSSL := .lab/bin/openssl
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor check lint test build up verify down
+.PHONY: help doctor check lint test build up verify engine lab-test down
 
 help: ## List targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-9s %s\n", $$1, $$2}'
 
 doctor: ## Check docker, buildx, venv and the package import
 	@docker info >/dev/null 2>&1 && echo "ok   docker daemon" || { echo "FAIL docker daemon: sudo systemctl start docker"; exit 1; }
@@ -31,9 +32,18 @@ build: ## Build all lab images (targets, KEM probes, clients)
 up: doctor build ## Build and start the lab, then verify it against ground truth
 	$(COMPOSE) up -d --wait
 	$(PY) lab/verify.py
+	@$(MAKE) --no-print-directory lab-test
 
 verify: ## Verify a running lab against ground truth
 	$(PY) lab/verify.py
+
+engine: ## Copy the lab's static OpenSSL 3.5.10 to .lab/bin for the TLS pack
+	@mkdir -p $(dir $(OPENSSL))
+	docker run --rm --entrypoint cat pqlatte-lab/openssl:3.5.10 /opt/openssl/bin/openssl > $(OPENSSL)
+	@chmod 0755 $(OPENSSL) && $(OPENSSL) version
+
+lab-test: engine ## Run the attack packs against the running lab
+	PQLATTE_LAB=1 PQLATTE_OPENSSL=$(OPENSSL) $(PY) -m pytest -m lab -q --no-header -p no:cacheprovider
 
 down: ## Stop the lab and remove its network
 	$(COMPOSE) down -v --remove-orphans
