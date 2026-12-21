@@ -54,10 +54,19 @@ targets ─► attack packs ─► engines ─► evidence ─► findings ─�
 | Pack | Surface | Engine | Question |
 |---|---|---|---|
 | `tls-pq-negotiation` | TLS 1.3 | OpenSSL 3.5+ `s_client` | Is ML-KEM selected for both PQ-first and classical-first clients, or only supported? |
+| `ssh-pq-kex` | SSH | OpenSSH 9.9+ `ssh -vv` | Do ML-KEM-first and sntrup-first clients both end up on a PQ hybrid key exchange? |
 
 The OpenSSL engine uses `$PQLATTE_OPENSSL` or `openssl` on `PATH` and refuses
-anything older than 3.5. `make engine` copies the lab's static 3.5.10 build to
-`.lab/bin/openssl`.
+anything older than 3.5; the OpenSSH engine uses `$PQLATTE_SSH` or `ssh` and
+refuses anything older than 9.9. The SSH probe never authenticates: user
+config, keys, agent and all auth methods are off. `make engine` copies the
+lab's OpenSSL 3.5.10 and OpenSSH 10.6 clients to `.lab/bin/`. The lab ssh is
+built without OpenSSL, so against real servers that only have RSA or ECDSA
+host keys use a full OpenSSH 9.9+ build; otherwise the result is inconclusive,
+never a false ABSENT.
+
+Packs run against every target given, so pick them with `-p` when a scan mixes
+TLS and SSH ports.
 
 ## Scan
 
