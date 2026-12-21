@@ -11,7 +11,8 @@ import re
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from pqlatte.evidence import Evidence, EvidenceKind
+from pqlatte.evidence import Evidence, EvidenceKind, Outcome
+from pqlatte.vuln import Severity, Vulnerability
 
 # Ciphertext sizes from FIPS 203, Table 3.
 CIPHERTEXT_BYTES = {512: 768, 768: 1088, 1024: 1568}
@@ -72,5 +73,28 @@ def to_evidence(result: RejectionResult, engine: str) -> Evidence:
         kind=EvidenceKind.REJECTION,
         engine=engine,
         summary=summary,
-        data=result.model_dump(mode="json") | {"passed": result.passed},
+        outcome=Outcome.PASSED if result.passed else Outcome.FAILED,
+        data=result.model_dump(mode="json"),
+    )
+
+
+def find_vulnerability(
+    target: str, results: list[RejectionResult], engine: str
+) -> Vulnerability | None:
+    """Turn failed rejection results into one vulnerability, or None if all passed.
+
+    The probe cannot tell which CVE it reproduced, so no CVE id is attached
+    here; callers that know the affected product and version add it.
+    """
+    failed = [to_evidence(r, engine) for r in results if not r.passed]
+    if not failed:
+        return None
+    levels = ", ".join(f"ML-KEM-{r.kem}" for r in results if not r.passed)
+    return Vulnerability(
+        id="mlkem-implicit-rejection",
+        title=f"ML-KEM implicit rejection bypass ({levels})",
+        target=target,
+        severity=Severity.HIGH,
+        evidence=tuple(failed),
+        references=("https://csrc.nist.gov/pubs/fips/203/final",),
     )
