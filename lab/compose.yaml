@@ -129,6 +129,44 @@ services:
     environment: { SSH_KEX: "curve25519-sha256" }
     ports: ["127.0.0.1:12224:2222"]
 
+  # --- ML-KEM implementations: one-shot probes (profile "kem"), run by verify.py.
+  # CVE-2026-10097: wolfSSL 5.7.0-5.9.1 AVX2 compare skips the last 32 bytes of
+  # ML-KEM-1024 ciphertexts, so tail mutations bypass implicit rejection.
+
+  kem-wolfssl-5.9.1-avx2:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/wolfssl:5.9.1-avx2
+    build:
+      context: ./kem-wolfssl
+      args:
+        WOLFSSL_REF: v5.9.1-stable
+        WOLFSSL_COMMIT: 1d363f3adceba9d1478230ede476a37b0dcdef24
+        WOLFSSL_CONFIGURE: --enable-intelasm
+
+  # Same release, generic C compare: not affected. The bug is in one code path.
+  kem-wolfssl-5.9.1-c:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/wolfssl:5.9.1-c
+    build:
+      context: ./kem-wolfssl
+      args:
+        WOLFSSL_REF: v5.9.1-stable
+        WOLFSSL_COMMIT: 1d363f3adceba9d1478230ede476a37b0dcdef24
+        WOLFSSL_CONFIGURE: ""
+
+  kem-wolfssl-5.9.2-avx2:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/wolfssl:5.9.2-avx2
+    build:
+      context: ./kem-wolfssl
+      args:
+        WOLFSSL_REF: v5.9.2-stable
+        WOLFSSL_COMMIT: ac01707f552c611fbd135cc723b2682b3e7f80f2
+        WOLFSSL_CONFIGURE: --enable-intelasm
+
   # Clients used by verify.py; idle until `docker compose run`.
   ssh-client:
     <<: *openssh-1062
