@@ -15,6 +15,7 @@ from pqlatte.engine import aggregate
 from pqlatte.engines.openssl import Handshake
 from pqlatte.evidence import EvidenceKind
 from pqlatte.packs import RunContext, load_packs
+from pqlatte.tls import PQ_GROUPS
 from pqlatte.verdict import Verdict
 
 PQ = "X25519MLKEM768"
@@ -76,6 +77,20 @@ def test_supported_finding_carries_the_forced_probe() -> None:
     (finding,) = pack.run(ctx)
     assert finding.verdict is Verdict.SUPPORTED
     assert [e.data["group"] for e in finding.evidence] == ["X25519", PQ]
+
+
+def test_forced_probe_offers_every_pq_group() -> None:
+    assert set(FORCED) == PQ_GROUPS
+    assert len(FORCED) == len(PQ_GROUPS)
+
+
+def test_nist_hybrid_only_server_is_not_absent() -> None:
+    # Regression: SecP256r1MLKEM768:P-256:X25519 was reported ABSENT when the
+    # forced probe offered X25519MLKEM768 alone.
+    engine = server(
+        hs(True, "SecP256r1MLKEM768", hrr=True), hs(True, "X25519", hrr=True), hs(True, "X25519")
+    )
+    assert set(run(engine).values()) == {Verdict.SUPPORTED}
 
 
 def test_classical_server_is_absent() -> None:

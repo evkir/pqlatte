@@ -15,7 +15,16 @@ from pqlatte.evidence import Evidence, EvidenceKind, Finding
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
 
 DEFAULT_PORT = 443
-FORCED: tuple[str, ...] = ("X25519MLKEM768",)
+# Every PQ group OpenSSL 3.5 knows, hybrids first. Offering only X25519MLKEM768
+# here once made a server with SecP256r1MLKEM768 alone look ABSENT.
+FORCED: tuple[str, ...] = (
+    "X25519MLKEM768",
+    "SecP256r1MLKEM768",
+    "SecP384r1MLKEM1024",
+    "MLKEM768",
+    "MLKEM1024",
+    "MLKEM512",
+)
 # Fatal alerts that mean "no common group" rather than a broken peer.
 REFUSALS = frozenset({"handshake_failure", "insufficient_security"})
 
@@ -43,9 +52,9 @@ def pq_capability(hs: Handshake) -> bool | None:
 def capability_evidence(hs: Handshake, engine: str) -> Evidence:
     """Evidence of the forced probe, attached to the verdicts that rest on it."""
     if hs.ok:
-        summary = f"forced probe {':'.join(FORCED)}: selected {hs.group}"
+        summary = f"forced probe (all PQ groups): selected {hs.group}"
     else:
-        summary = f"forced probe {':'.join(FORCED)}: refused ({hs.peer_alert or 'no alert'})"
+        summary = f"forced probe (all PQ groups): refused ({hs.peer_alert or 'no alert'})"
     return Evidence(
         kind=EvidenceKind.SELECTED_GROUP if hs.ok else EvidenceKind.ERROR,
         engine=engine,
