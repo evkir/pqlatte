@@ -1,11 +1,13 @@
 # PQLatte
 
 **Offensive post-quantum cryptography verification framework.**
-Implementation attack packs plus evidence-backed verdicts, so that "we support
-ML-KEM" becomes a claim you can prove or disprove on the wire and in the code.
+A framework for security researchers and auditors: test packs, engines and
+evidence-backed verdicts, so that "we support ML-KEM" becomes a claim you can
+prove or disprove on the wire and in the code.
 
-> Status: **pre-alpha (0.0.x)**. The verdict model and plugin API are in place;
-> attack packs and engines are being built. Interfaces may change.
+> Status: **pre-alpha (0.0.x)**. The verdict model, the plugin API, five packs
+> and the JSON, SARIF and CBOM reports work. See [Not built yet](#not-built-yet)
+> for the planned parts that do not exist. Interfaces may change.
 
 Background research: [Supported, Not Negotiated](https://maseclab.com/research/supported-not-negotiated/).
 
@@ -40,14 +42,24 @@ run was **complete**.
 
 ```
 targets ─► attack packs ─► engines ─► evidence ─► findings ─► verdict engine ─► report
-             (plugins)     (OpenSSL 3.5, TLS-Attacker,      (per peer)   (floor/ceiling)
-                            tlsfuzzer, pyca, liboqs)
+             (plugins)     (OpenSSL 3.5, OpenSSH,           (per peer)   (floor/ceiling)
+                            tlsfuzzer, KEM harness)
 ```
 
 - **Attack packs** are plugins discovered via the `pqlatte.packs` entry point.
 - **Engines** are existing, proven tools that PQLatte orchestrates rather than
   re-implements. The core has no hard dependency on liboqs.
 - **Verdict engine** aggregates findings across peer profiles.
+
+### Not built yet
+
+Part of the v0.1.0 plan, absent from the code today:
+
+- scope enforcement: an explicit list of authorized targets, rate limits and an
+  audit log. Until it exists, the operator alone decides what is tested;
+- X.509 and PKI inspection, and an inventory of classical RSA/ECC use;
+- ML-DSA and SLH-DSA checks;
+- a liboqs adapter, HTML reports and benchmarks.
 
 ## Built-in packs
 
