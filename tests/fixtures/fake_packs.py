@@ -1,8 +1,9 @@
 from collections.abc import Iterable
 
-from pqlatte.evidence import Evidence, EvidenceKind, Finding
-from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
+from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
+from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
 from pqlatte.verdict import Verdict
+from pqlatte.vuln import Severity, Vulnerability
 
 
 class GoodPack(AttackPack):
@@ -52,3 +53,26 @@ class AbsentPack(AttackPack):
                 verdict=Verdict.ABSENT,
                 evidence=(Evidence(kind=EvidenceKind.ERROR, engine="fake", summary="refused"),),
             )
+
+
+class KemPack(AttackPack):
+    """Implementation pack: one passed check, or a failed one plus a vulnerability."""
+
+    info = PackInfo(name="kem", version="0.1.0", summary="impl", surfaces=frozenset({Surface.KEM}))
+    default_profiles = ("ok", "broken")
+
+    def run(self, ctx: RunContext) -> Iterable[Result]:
+        for peer in ctx.peer_profiles:
+            outcome = Outcome.FAILED if peer == "broken" else Outcome.PASSED
+            ev = Evidence(
+                kind=EvidenceKind.REJECTION, engine="fake", summary=f"{peer}", outcome=outcome
+            )
+            yield ev
+            if outcome is Outcome.FAILED:
+                yield Vulnerability(
+                    id="mlkem-implicit-rejection",
+                    title="bypass",
+                    target=ctx.target,
+                    severity=Severity.HIGH,
+                    evidence=(ev,),
+                )

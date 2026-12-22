@@ -15,6 +15,7 @@ from pqlatte.verdict import Verdict
 # Exit codes of `pqlatte scan`.
 EXIT_PACK_ERROR = 2
 EXIT_BELOW_THRESHOLD = 3
+EXIT_VULNERABLE = 4
 
 app = typer.Typer(
     name="pqlatte",
@@ -102,13 +103,22 @@ class Format(StrEnum):
 def _text(report: Report) -> str:
     lines = []
     for r in report.runs:
-        if r.verdict is None:
-            lines.append(f"{r.target}\t{r.pack}\tERROR\t{r.error}")
-            continue
         v = r.verdict
-        span = f"{v.floor.value}..{v.ceiling.value}" + ("" if v.complete else " (incomplete)")
-        peers = ",".join(f"{p}={x.value}" for p, x in sorted(v.per_peer.items()))
-        lines.append(f"{r.target}\t{r.pack}\t{span}\t{peers}")
+        if r.error is not None:
+            lines.append(f"{r.target}\t{r.pack}\tERROR\t{r.error}")
+        elif v is not None:
+            span = f"{v.floor.value}..{v.ceiling.value}" + ("" if v.complete else " (incomplete)")
+            peers = ",".join(f"{p}={x.value}" for p, x in sorted(v.per_peer.items()))
+            lines.append(f"{r.target}\t{r.pack}\t{span}\t{peers}")
+        else:
+            state = r.checks_state
+            lines.append(
+                f"{r.target}\t{r.pack}\t{state}\t" + " | ".join(c.summary for c in r.checks)
+            )
+        lines += [
+            f"{r.target}\t{r.pack}\tVULNERABLE\t{x.severity.value}: {x.title}"
+            for x in r.vulnerabilities
+        ]
     return "\n".join(lines) + "\n"
 
 
@@ -142,7 +152,8 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
 ) -> None:
     """Run attack packs against targets and report evidence-backed verdicts.
 
-    Exit codes: 0 ok, 2 a pack failed, 3 a target is below --fail-under.
+    Exit codes: 0 ok, 2 a pack failed, 3 a target is below --fail-under,
+    4 a vulnerability was found. The first that applies wins, in the order 2, 4, 3.
     """
     if fail_under is Verdict.INCONCLUSIVE:
         raise typer.BadParameter("inconclusive is not a threshold", param_hint="--fail-under")
@@ -155,6 +166,12 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     if not names:
         raise typer.BadParameter("no attack packs installed", param_hint="--pack")
     selected = {n: reg.packs[n] for n in names}
+    for target in targets:
+        if not any(c.accepts(target) for c in selected.values()):
+            raise typer.BadParameter(
+                f"no selected pack accepts {target!r} (library packs take harness:<command>)",
+                param_hint="TARGETS",
+            )
 
     report = run_scan(targets, selected, peer, timeout)
     summaries = {n: c.info.summary for n, c in selected.items()}
@@ -168,5 +185,7 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
 
     if report.errors:
         raise typer.Exit(code=EXIT_PACK_ERROR)
+    if report.vulnerabilities:
+        raise typer.Exit(code=EXIT_VULNERABLE)
     if fail_under is not None and any(r.below(fail_under) for r in report.runs):
         raise typer.Exit(code=EXIT_BELOW_THRESHOLD)

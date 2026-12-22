@@ -18,7 +18,7 @@ def run_pack(
             peer_profiles=tuple(peers) if peers else cls.default_profiles,
             timeout_s=timeout_s,
         )
-        return PackRun.from_findings(info.name, info.version, target, cls().run(ctx))
+        return PackRun.from_results(info.name, info.version, target, cls().run(ctx))
     except Exception as exc:  # noqa: BLE001 - one broken pack must not stop the scan
         return PackRun.failed(info.name, info.version, target, f"{type(exc).__name__}: {exc}")
 
@@ -34,5 +34,6 @@ def run_scan(
         run_pack(packs[name], target, peers, timeout_s)
         for target in targets
         for name in sorted(packs)
+        if packs[name].accepts(target)
     ]
     return Report(started_at=started, runs=tuple(runs))

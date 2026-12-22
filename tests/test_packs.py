@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from pqlatte.engine import aggregate
+from pqlatte.evidence import Finding
 from pqlatte.packs import ENTRY_POINT_GROUP, PackInfo, RunContext, Surface, load_packs
 from pqlatte.verdict import Verdict
 
@@ -19,7 +20,7 @@ def test_loads_valid_pack_and_runs_it() -> None:
     assert reg.errors == {}
     pack = reg.packs["good"]()
     ctx = RunContext(target="t:443", peer_profiles=("chrome", "curl"))
-    tv = aggregate(pack.run(ctx))
+    tv = aggregate(r for r in pack.run(ctx) if isinstance(r, Finding))
     assert tv.floor is Verdict.SUPPORTED
     assert set(tv.per_peer) == {"chrome", "curl"}
 

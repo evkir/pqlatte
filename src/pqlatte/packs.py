@@ -18,7 +18,13 @@ from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from pqlatte.evidence import Finding
+from pqlatte import targets
+from pqlatte.evidence import Evidence, Finding
+from pqlatte.vuln import Vulnerability
+
+# What a pack may yield: findings (negotiation verdicts), implementation
+# checks (PASSED/FAILED evidence) and the vulnerabilities failures prove.
+Result = Finding | Evidence | Vulnerability
 
 ENTRY_POINT_GROUP = "pqlatte.packs"
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
@@ -30,6 +36,10 @@ class Surface(StrEnum):
     KEM = "kem"
     SIGNATURE = "signature"
     WEB3 = "web3"  # reserved for v0.2
+
+
+# Surfaces tested through a local harness rather than over the network.
+LIBRARY_SURFACES = frozenset({Surface.KEM, Surface.SIGNATURE})
 
 
 class PackInfo(BaseModel):
@@ -62,9 +72,14 @@ class AttackPack(ABC):
     # Peer profiles run when the caller does not pick any.
     default_profiles: ClassVar[tuple[str, ...]] = ("default",)
 
+    @classmethod
+    def accepts(cls, target: str) -> bool:
+        """Library packs take ``harness:`` targets, the others network targets."""
+        return targets.is_harness(target) == bool(cls.info.surfaces & LIBRARY_SURFACES)
+
     @abstractmethod
-    def run(self, ctx: RunContext) -> Iterable[Finding]:
-        """Run the pack against ``ctx.target`` and yield findings."""
+    def run(self, ctx: RunContext) -> Iterable[Result]:
+        """Run the pack against ``ctx.target`` and yield its results."""
 
 
 @dataclass

@@ -98,6 +98,28 @@ with these seeds); the others are caught by re-encryption of the compared
 part. The same release is safe on the C path: version alone does not decide
 exposure, the build and the CPU do. The ground truth requires an AVX2 host.
 
+## KEM harness targets (mlkem-implicit-rejection pack)
+
+The pack talks `pqlatte-kem-harness/1` to a harness inside each image
+(`docker run -i --network none --read-only ...`, command in
+`ground_truth.json`) and demands the exact rejection key for every mutated
+ciphertext: `J(z‖c)` for ML-KEM, `KDF(z‖H(c))` for Kyber round 3. A level a
+harness cannot do is `unchecked`, never a failure.
+
+| Image | Library | Expected |
+|---|---|---|
+| `wolfssl:5.9.1-avx2` | wolfSSL 5.9.1, AVX2 | 1024: **23 originals returned, bytes 1537..1567**; vulnerable |
+| `wolfssl:5.9.1-c` | wolfSSL 5.9.1, C | all levels pass |
+| `wolfssl:5.9.2-avx2` | wolfSSL 5.9.2, AVX2 | all levels pass |
+| `pqc-kyber:0.7.1-avx2` | pqc_kyber 0.7.1 (Kyber r3), AVX2 | 768: **all 1088 mutations give a key other than the rejection key**; vulnerable (RUSTSEC-2026-0290) |
+| `pqc-kyber:0.7.1-ref` | pqc_kyber 0.7.1, reference | 768 passes; 512/1024 unchecked (one level per build) |
+
+`pqc-kyber:0.7.1-avx2` is the reason the pack checks the rejection key and
+not only the original secret: its `cmov` never copies `z`, so decapsulation
+returns `KDF(K'‖H(c'))`, which differs from the original secret for every
+mutation. Comparing with the original secret (the `mlkem-tail` method) counts
+0 accepted here; the harness suite reports all 1088 positions as broken.
+
 ## Adding a target
 
 1. Add a service to `compose.yaml` with a fixed image version and config,

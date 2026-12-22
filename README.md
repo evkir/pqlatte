@@ -55,6 +55,15 @@ targets ─► attack packs ─► engines ─► evidence ─► findings ─�
 |---|---|---|---|
 | `tls-pq-negotiation` | TLS 1.3 | OpenSSL 3.5+ `s_client` | Is ML-KEM selected for X25519-hybrid, classical-first and NIST-hybrid clients, or only supported? |
 | `ssh-pq-kex` | SSH | OpenSSH 9.9+ `ssh -vv` | Do ML-KEM-first and sntrup-first clients both end up on a PQ hybrid key exchange? |
+| `mlkem-implicit-rejection` | KEM library | `harness:<command>` speaking `pqlatte-kem-harness/1` | Does every mutated ciphertext decapsulate to the FIPS 203 rejection key `J(z‖c)` (Kyber r3: `KDF(z‖H(c))`)? |
+
+The KEM pack compares each answer with the exact rejection key, not just with
+the original secret, so it also catches a rejection step that is skipped
+outright (RUSTSEC-2026-0290 class), not only compares that miss part of the
+ciphertext (CVE-2026-10097 class). It is a library test: over TLS or SSH the
+client decapsulates with ephemeral keys, so this cannot be observed remotely.
+A harness is a small program per library; see
+`src/pqlatte/engines/kem_harness.py` for the protocol.
 
 The OpenSSL engine uses `$PQLATTE_OPENSSL` or `openssl` on `PATH` and refuses
 anything older than 3.5; the OpenSSH engine uses `$PQLATTE_SSH` or `ssh` and
@@ -65,8 +74,10 @@ built without OpenSSL, so against real servers that only have RSA or ECDSA
 host keys use a full OpenSSH 9.9+ build; otherwise the result is inconclusive,
 never a false ABSENT.
 
-Packs run against every target given, so pick them with `-p` when a scan mixes
-TLS and SSH ports.
+Network packs run against every network target given, so pick them with `-p`
+when a scan mixes TLS and SSH ports. Library packs (KEM, signatures) only take
+`harness:<command>` targets and network packs never do; a target that no
+selected pack accepts is a usage error.
 
 ## Scan
 
@@ -85,6 +96,9 @@ NEGOTIATED and above a pass, and inconclusive or crashed runs stay open.
 | 0 | scan ran; no threshold given or every target met it |
 | 2 | bad arguments, or a pack failed on some target (see the report) |
 | 3 | a target's floor is below `--fail-under`, or some peer was inconclusive |
+| 4 | a pack proved a vulnerability (one SARIF `fail` result per vulnerability) |
+
+Codes are checked in the order 2, 4, 3; the first that applies is returned.
 
 ## Ground-truth lab
 
