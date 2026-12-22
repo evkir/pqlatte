@@ -3,18 +3,47 @@ import subprocess
 import sys
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
 
 from pqlatte import __version__, packs
-from pqlatte.cli import EXIT_BELOW_THRESHOLD, EXIT_PACK_ERROR, EXIT_VULNERABLE, app
+from pqlatte.cli import (
+    EXIT_BELOW_THRESHOLD,
+    EXIT_PACK_ERROR,
+    EXIT_UNASSESSED,
+    EXIT_VULNERABLE,
+    app,
+)
 from pqlatte.evidence import Finding
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
 from pqlatte.report import Report
-from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack, KemPack
+from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack, KemPack, LoudPack, MutePack
 
 runner = CliRunner()
+
+SCOPE = """
+version = 1
+name = "test"
+connections_per_minute = 60000
+[[target]]
+host = "h"
+ports = [1, 443]
+"""
+
+
+@pytest.fixture(autouse=True)
+def scope(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "scope.toml"
+    path.write_text(SCOPE)
+    monkeypatch.setenv("PQLATTE_SCOPE", str(path))
+    return path
+
+
+def audit(scope: Path) -> list[dict[str, Any]]:
+    lines = (scope.parent / "pqlatte-audit.jsonl").read_text().splitlines()
+    return [json.loads(x) for x in lines]
 
 
 def test_version_long_flag() -> None:
@@ -64,6 +93,7 @@ def test_packs_show(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "version: 0.1.0" in result.output
     assert "surfaces: tls" in result.output
     assert "summary: ok" in result.output
+    assert "needs scope permission: discovery, default port 443" in result.output
     assert "default peer profiles: default" in result.output
     assert "references:" not in result.output
 
@@ -234,3 +264,102 @@ def test_target_no_selected_pack_accepts(monkeypatch: pytest.MonkeyPatch) -> Non
     result = runner.invoke(app, ["scan", "h", "harness:x"])
     assert result.exit_code == 2
     assert "no selected pack accepts 'harness:x'" in result.output
+
+
+def flat(text: str) -> str:
+    """Typer wraps errors in a box; undo that."""
+    return " ".join(text.replace("│", " ").split())
+
+
+def test_network_targets_need_a_scope(monkeypatch: pytest.MonkeyPatch) -> None:
+    use_packs(monkeypatch, good=GoodPack, kem=KemPack)
+    monkeypatch.delenv("PQLATTE_SCOPE")
+    result = runner.invoke(app, ["scan", "h"])
+    assert result.exit_code == 2
+    assert "network targets need --scope FILE" in flat(result.output)
+    # A local library is not a network target.
+    assert runner.invoke(app, ["scan", "harness:x", "--peer", "ok"]).exit_code == 0
+
+
+def test_one_unauthorized_target_stops_the_whole_scan(
+    monkeypatch: pytest.MonkeyPatch, scope: Path
+) -> None:
+    use_packs(monkeypatch, good=GoodPack)
+    result = runner.invoke(app, ["scan", "h", "evil.test"])
+    assert result.exit_code == 2
+    assert "not authorized: evil.test: evil.test is not listed" in flat(result.output)
+    assert [(e["event"], e.get("target")) for e in audit(scope)] == [
+        ("scan_requested", None),
+        ("refused", "evil.test"),
+    ]
+
+
+def test_scan_is_audited(monkeypatch: pytest.MonkeyPatch, scope: Path) -> None:
+    use_packs(monkeypatch, good=GoodPack, crash=CrashPack)
+    runner.invoke(app, ["scan", "h:1"])
+    events = audit(scope)
+    assert [e["event"] for e in events] == [
+        "scan_requested",
+        *["run_started", "run_finished"] * 2,
+        "scan_finished",
+    ]
+    assert events[0]["targets"] == ["h:1"]
+    assert events[2]["error"] == "RuntimeError: engine exploded"
+    assert (events[4]["connections"], events[5]["connections"]) == (1, 1)
+    assert len({e["scan"] for e in events}) == 1
+
+
+def test_unusable_scope_or_log(monkeypatch: pytest.MonkeyPatch, scope: Path) -> None:
+    use_packs(monkeypatch, good=GoodPack)
+    scope.write_text("audit_log = '.'" + SCOPE)
+    result = runner.invoke(app, ["scan", "h"])
+    assert result.exit_code == 2
+    assert "cannot write the audit log" in flat(result.output)
+    scope.write_text("nonsense")
+    result = runner.invoke(app, ["scan", "h"])
+    assert result.exit_code == 2
+    assert "bad scope file" in flat(result.output)
+
+
+def test_a_default_pack_out_of_scope_is_shown_as_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
+    use_packs(monkeypatch, good=GoodPack, loud=LoudPack)
+    result = runner.invoke(app, ["scan", "h:1"])
+    assert result.exit_code == 0
+    skipped = "h:1\tloud\tSKIPPED\tactive testing is not allowed for h:1"
+    assert result.output.splitlines()[1] == skipped
+    doc = json.loads(runner.invoke(app, ["scan", "h:1", "-f", "sarif"]).output)
+    notes = doc["runs"][0]["invocations"][0]["toolExecutionNotifications"]
+    assert notes[0]["message"]["text"].startswith("h:1: loud skipped: active testing")
+    # Named, it is a refusal: the caller asked for something not authorized.
+    result = runner.invoke(app, ["scan", "h:1", "-p", "good", "-p", "loud"])
+    assert result.exit_code == 2
+
+
+def test_a_target_nobody_could_assess_is_not_a_success(monkeypatch: pytest.MonkeyPatch) -> None:
+    use_packs(monkeypatch, mute=MutePack)
+    assert runner.invoke(app, ["scan", "h"]).exit_code == EXIT_UNASSESSED
+    partly = ["scan", "h", "--peer", "unclear", "--peer", "x"]
+    assert runner.invoke(app, partly).exit_code == 0
+    # Another pack assessed the target, and nobody asked for this one by name.
+    use_packs(monkeypatch, mute=MutePack, good=GoodPack)
+    assert runner.invoke(app, ["scan", "h"]).exit_code == 0
+    named = runner.invoke(app, ["scan", "h", "-p", "mute", "-p", "good"])
+    assert named.exit_code == EXIT_UNASSESSED
+    below = runner.invoke(app, ["scan", "h", "--fail-under", "absent"])
+    assert below.exit_code == EXIT_BELOW_THRESHOLD
+
+
+def test_scope_check(monkeypatch: pytest.MonkeyPatch, scope: Path) -> None:
+    use_packs(monkeypatch, good=GoodPack, loud=LoudPack)
+    result = runner.invoke(app, ["scope", "check", "h:1", "h"])
+    assert result.exit_code == 0
+    assert result.output.splitlines() == [
+        "h:1\tgood\tallowed",
+        "h\tgood\tallowed",
+        "h:1\tloud\tskipped\tactive testing is not allowed for h:1",
+        "h\tloud\tskipped\tpack loud has no default port, name one",
+    ]
+    result = runner.invoke(app, ["scope", "check", "h:2"])
+    assert result.exit_code == 2
+    assert "h:2\tgood\trefused\tport 2 is not listed for h" in result.output
+    assert not (scope.parent / "pqlatte-audit.jsonl").exists()
