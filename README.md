@@ -85,6 +85,9 @@ NEGOTIATED and above a pass, and inconclusive or crashed runs stay open.
 | 0 | scan ran; no threshold given or every target met it |
 | 2 | bad arguments, or a pack failed on some target (see the report) |
 | 3 | a target's floor is below `--fail-under`, or some peer was inconclusive |
+| 4 | a pack proved a vulnerability (one SARIF `fail` result per vulnerability) |
+
+Codes are checked in the order 2, 4, 3; the first that applies is returned.
 
 ## Ground-truth lab
 

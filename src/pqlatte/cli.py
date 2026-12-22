@@ -15,6 +15,7 @@ from pqlatte.verdict import Verdict
 # Exit codes of `pqlatte scan`.
 EXIT_PACK_ERROR = 2
 EXIT_BELOW_THRESHOLD = 3
+EXIT_VULNERABLE = 4
 
 app = typer.Typer(
     name="pqlatte",
@@ -151,7 +152,8 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
 ) -> None:
     """Run attack packs against targets and report evidence-backed verdicts.
 
-    Exit codes: 0 ok, 2 a pack failed, 3 a target is below --fail-under.
+    Exit codes: 0 ok, 2 a pack failed, 3 a target is below --fail-under,
+    4 a vulnerability was found. The first that applies wins, in the order 2, 4, 3.
     """
     if fail_under is Verdict.INCONCLUSIVE:
         raise typer.BadParameter("inconclusive is not a threshold", param_hint="--fail-under")
@@ -177,5 +179,7 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
 
     if report.errors:
         raise typer.Exit(code=EXIT_PACK_ERROR)
+    if report.vulnerabilities:
+        raise typer.Exit(code=EXIT_VULNERABLE)
     if fail_under is not None and any(r.below(fail_under) for r in report.runs):
         raise typer.Exit(code=EXIT_BELOW_THRESHOLD)

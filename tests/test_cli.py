@@ -8,7 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from pqlatte import __version__, packs
-from pqlatte.cli import EXIT_BELOW_THRESHOLD, EXIT_PACK_ERROR, app
+from pqlatte.cli import EXIT_BELOW_THRESHOLD, EXIT_PACK_ERROR, EXIT_VULNERABLE, app
 from pqlatte.evidence import Finding
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
 from pqlatte.report import Report
@@ -130,8 +130,10 @@ def test_scan_text(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_scan_text_implementation_checks(monkeypatch: pytest.MonkeyPatch) -> None:
     use_packs(monkeypatch, kem=KemPack)
     result = runner.invoke(app, ["scan", "harness:x", "--peer", "ok"])
+    assert result.exit_code == 0
     assert result.output.splitlines() == ["harness:x\tkem\tpassed\tok"]
     result = runner.invoke(app, ["scan", "harness:x"])
+    assert result.exit_code == EXIT_VULNERABLE
     assert result.output.splitlines() == [
         "harness:x\tkem\tfailed\tok | broken",
         "harness:x\tkem\tVULNERABLE\thigh: bypass",
@@ -197,3 +199,11 @@ def test_scan_without_packs(monkeypatch: pytest.MonkeyPatch) -> None:
     result = runner.invoke(app, ["scan", "h"])
     assert result.exit_code == 2
     assert "no attack packs installed" in result.output
+
+
+def test_vulnerability_beats_threshold_but_not_pack_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    use_packs(monkeypatch, absent=AbsentPack, kem=KemPack)
+    result = runner.invoke(app, ["scan", "h", "--fail-under", "negotiated"])
+    assert result.exit_code == EXIT_VULNERABLE
+    use_packs(monkeypatch, crash=CrashPack, kem=KemPack)
+    assert runner.invoke(app, ["scan", "h"]).exit_code == EXIT_PACK_ERROR
