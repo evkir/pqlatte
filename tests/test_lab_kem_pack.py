@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from pqlatte import rejection
+from pqlatte.builtin_packs._harness import level_digests
 from pqlatte.builtin_packs.kem_rejection import KemImplicitRejectionPack
 from pqlatte.scan import run_pack
 
@@ -31,5 +31,5 @@ def test_pack_matches_ground_truth(name: str) -> None:
     spec = SUITE["targets"][name]
     run = run_pack(KemImplicitRejectionPack, f"harness:{spec['harness']}", None, 60)
     assert run.error is None
-    assert rejection.level_digests(run.checks) == spec["expect"]
+    assert level_digests(run.checks) == spec["expect"]
     assert bool(run.vulnerabilities) is spec["vulnerable"]

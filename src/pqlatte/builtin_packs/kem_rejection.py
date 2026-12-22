@@ -13,20 +13,20 @@ Peer profiles pick the parameter sets; a set the harness refuses (``err``)
 is recorded as not checked, not as a failure.
 """
 
-from collections.abc import Callable, Iterator
 from typing import ClassVar
 
-from pqlatte import fo, rejection, targets
-from pqlatte.engines.kem_harness import HarnessRefused, KemHarness
-from pqlatte.evidence import Evidence, EvidenceKind, Outcome
+from pqlatte import rejection
+from pqlatte.builtin_packs._harness import PROFILES, KemHarnessPack
+from pqlatte.engines.kem_harness import KemHarness
+from pqlatte.evidence import Evidence
 from pqlatte.fo import Scheme
-from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
+from pqlatte.packs import PackInfo, Surface
 from pqlatte.vuln import Severity, Vulnerability
 
-PROFILES: dict[str, int] = {"512": 512, "768": 768, "1024": 1024}
+__all__ = ["PROFILES", "KemImplicitRejectionPack"]
 
 
-class KemImplicitRejectionPack(AttackPack):
+class KemImplicitRejectionPack(KemHarnessPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="mlkem-implicit-rejection",
         version="0.1.0",
@@ -38,52 +38,18 @@ class KemImplicitRejectionPack(AttackPack):
             "https://rustsec.org/advisories/RUSTSEC-2026-0290.html",
         ),
     )
-    profiles: ClassVar[dict[str, int]] = PROFILES
-    default_profiles: ClassVar[tuple[str, ...]] = tuple(PROFILES)
 
-    def __init__(
-        self, harness_factory: Callable[[list[str], float], KemHarness] = KemHarness
-    ) -> None:
-        self._harness_factory = harness_factory
+    def check(self, h: KemHarness, scheme: Scheme, level: int, engine: str) -> Evidence:
+        return rejection.to_evidence(rejection.scan(h, scheme, level), engine)
 
-    def run(self, ctx: RunContext) -> Iterator[Result]:
-        unknown = sorted(set(ctx.peer_profiles) - self.profiles.keys())
-        if unknown:
-            raise ValueError(f"unknown peer profiles: {', '.join(unknown)} (use 512, 768, 1024)")
-        argv = targets.harness_argv(ctx.target)
-        failed: list[Evidence] = []
-        names: list[str] = []
-        with self._harness_factory(argv, ctx.timeout_s) as h:
-            hello = h.hello()
-            engine = f"harness:{hello.impl}"
-            for peer in ctx.peer_profiles:
-                level = self.profiles[peer]
-                try:
-                    result = rejection.scan(h, hello.scheme, level)
-                except HarnessRefused as exc:
-                    yield Evidence(
-                        kind=EvidenceKind.ERROR,
-                        engine=engine,
-                        summary=(
-                            f"{fo.display_name(hello.scheme, level)}: not checked,"
-                            f" harness refused: {exc}"
-                        ),
-                        outcome=Outcome.OBSERVED,
-                        data={"scheme": hello.scheme.value, "level": level},
-                    )
-                    continue
-                ev = rejection.to_evidence(result, engine)
-                yield ev
-                if not result.passed:
-                    failed.append(ev)
-                    names.append(result.name)
-        if failed:
-            kind = "ML-KEM" if hello.scheme is Scheme.MLKEM else "Kyber"
-            yield Vulnerability(
-                id="mlkem-implicit-rejection",
-                title=f"{kind} implicit rejection bypass ({', '.join(names)})",
-                target=ctx.target,
-                severity=Severity.HIGH,
-                evidence=tuple(failed),
-                references=self.info.references,
-            )
+    def vulnerability(self, target: str, scheme: Scheme, failed: list[Evidence]) -> Vulnerability:
+        kind = "ML-KEM" if scheme is Scheme.MLKEM else "Kyber"
+        names = ", ".join(e.summary.split(":", 1)[0] for e in failed)
+        return Vulnerability(
+            id="mlkem-implicit-rejection",
+            title=f"{kind} implicit rejection bypass ({names})",
+            target=target,
+            severity=Severity.HIGH,
+            evidence=tuple(failed),
+            references=self.info.references,
+        )

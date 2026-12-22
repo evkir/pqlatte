@@ -20,7 +20,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from pqlatte import kem, rejection, ssh, tls
+from pqlatte import kem, ssh, tls
+from pqlatte.builtin_packs._harness import level_digests
 from pqlatte.engine import aggregate
 from pqlatte.evidence import Finding
 from pqlatte.packs import load_packs
@@ -122,7 +123,7 @@ def verify_harness(suite: dict[str, Any]) -> int:
             print(f"BAD {target:<26} pack error: {run.error}")
             failures += 1
             continue
-        got = rejection.level_digests(run.checks)
+        got = level_digests(run.checks)
         for level, want in spec["expect"].items():
             line = got.get(level, "<missing>")
             failures += line != want

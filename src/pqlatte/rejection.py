@@ -102,18 +102,6 @@ def digest(result: RejectionScan) -> str:
     )
 
 
-def level_digests(checks: Iterable[Evidence]) -> dict[str, str]:
-    """Level -> digest for a pack run's checks; a level not checked is ``unchecked``."""
-    out: dict[str, str] = {}
-    for ev in checks:
-        level = str(ev.data.get("level"))
-        if ev.kind is EvidenceKind.REJECTION:
-            out[level] = digest(RejectionScan.model_validate(ev.data))
-        else:
-            out[level] = "unchecked"
-    return out
-
-
 def _span(positions: tuple[int, ...]) -> str:
     return f"{len(positions)} (bytes {positions[0]}..{positions[-1]})"
 
