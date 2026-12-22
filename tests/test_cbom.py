@@ -105,6 +105,42 @@ def test_endpoint_lists_what_each_peer_got() -> None:
     }
 
 
+def test_endpoint_checks_share_the_asset_with_the_negotiation_run() -> None:
+    failed = Evidence(
+        kind=EvidenceKind.INPUT_VALIDATION,
+        engine="e",
+        summary="bad",
+        outcome=Outcome.FAILED,
+        data={"group": "SecP256r1MLKEM768", "ok": True},
+    )
+    skipped = Evidence(
+        kind=EvidenceKind.ERROR, engine="e", summary="s", data={"group": PQ, "ok": False}
+    )
+    vuln = Vulnerability(
+        id="unchecked", title="t", target="h:443", severity=Severity.LOW, evidence=(failed,)
+    )
+    run = PackRun.from_results("tls", "1", "h:443", [failed, skipped, vuln])
+    for runs in ((run, tls_run(a=PQ)), (tls_run(a=PQ), run)):
+        doc = cbom(*runs)
+        endpoint = component(doc, "protocol:tls:h:443")
+        used = endpoint["cryptoProperties"]["protocolProperties"]["relatedCryptographicAssets"]
+        assert [a["ref"] for a in used] == [
+            "algorithm:SecP256r1MLKEM768",
+            "algorithm:X25519MLKEM768",
+        ]
+        got = props(endpoint)
+        assert got["check:tls:SecP256r1MLKEM768"] == "failed"
+        assert got[f"check:tls:{PQ}"] == "unchecked"
+        assert got["floor"] == "negotiated"
+        assert doc["vulnerabilities"][0]["affects"] == [{"ref": "protocol:tls:h:443"}]
+
+
+def test_endpoint_checks_without_a_handshake_are_not_an_asset() -> None:
+    ev = Evidence(kind=EvidenceKind.ERROR, engine="e", summary="s", data={"group": PQ, "ok": False})
+    doc = cbom(PackRun.from_results("tls", "1", "h:443", [ev]))
+    assert doc["components"] == []
+
+
 def test_hybrid_depends_on_its_parts() -> None:
     doc = cbom(tls_run(a="SecP384r1MLKEM1024"))
     deps = {d["ref"]: d.get("dependsOn") for d in doc["dependencies"]}

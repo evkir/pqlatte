@@ -127,6 +127,16 @@ def test_scan_text(monkeypatch: pytest.MonkeyPatch) -> None:
     ]
 
 
+def test_opt_in_pack_runs_only_when_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Loud(GoodPack):
+        opt_in = True
+
+    use_packs(monkeypatch, good=GoodPack, loud=Loud)
+    assert "loud" not in runner.invoke(app, ["scan", "h:1"]).output
+    assert runner.invoke(app, ["scan", "h:1", "-p", "loud"]).output.startswith("h:1\tgood")
+    assert "opt-in: runs only with --pack" in runner.invoke(app, ["packs", "show", "loud"]).output
+
+
 def test_scan_text_implementation_checks(monkeypatch: pytest.MonkeyPatch) -> None:
     use_packs(monkeypatch, kem=KemPack)
     result = runner.invoke(app, ["scan", "harness:x", "--peer", "ok"])

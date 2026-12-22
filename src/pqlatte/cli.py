@@ -89,6 +89,9 @@ def packs_show(name: str) -> None:
     default_profiles = ",".join(cls.default_profiles)
     typer.echo(f"default peer profiles: {default_profiles}")
 
+    if cls.opt_in:
+        typer.echo("opt-in: runs only with --pack")
+
     if info.references:
         typer.echo("references:")
         for ref in info.references:
@@ -140,7 +143,8 @@ def _render(report: Report, fmt: Format, infos: dict[str, packs.PackInfo]) -> st
 def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     targets: Annotated[list[str], typer.Argument(help="host, host:port or [v6]:port")],
     pack: Annotated[
-        list[str] | None, typer.Option("--pack", "-p", help="Pack to run (repeat); default all.")
+        list[str] | None,
+        typer.Option("--pack", "-p", help="Pack to run (repeat); default all but opt-in."),
     ] = None,
     peer: Annotated[
         list[str] | None,
@@ -164,7 +168,7 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     if fail_under is Verdict.INCONCLUSIVE:
         raise typer.BadParameter("inconclusive is not a threshold", param_hint="--fail-under")
     reg = packs.load_packs()
-    names = pack or sorted(reg.packs)
+    names = pack or sorted(n for n, c in reg.packs.items() if not c.opt_in)
     for name in names:
         if name not in reg.packs:
             why = reg.errors.get(name, "not installed")

@@ -71,6 +71,9 @@ class AttackPack(ABC):
     info: ClassVar[PackInfo]
     # Peer profiles run when the caller does not pick any.
     default_profiles: ClassVar[tuple[str, ...]] = ("default",)
+    # Opt-in packs run only when named with --pack: they send malformed input
+    # or need a tool most installs do not have.
+    opt_in: ClassVar[bool] = False
 
     @classmethod
     def accepts(cls, target: str) -> bool:

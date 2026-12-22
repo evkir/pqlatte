@@ -6,13 +6,16 @@ handshake through the suite's lab client, compare the raw observation with
 ground_truth.json, then build verdicts with pqlatte's own classifier and
 engine and compare those too. Harness
 suites (kem-harness): run the suite's pack against each target's harness
-command and compare every level's digest and the vulnerability flag.
+command and compare every level's digest and the vulnerability flag. Check
+suites (tls-key-share): run the pack against the server's published port and
+compare every group's digest and the vulnerability ids.
 Exit 0 only if everything matches; exit 2 if the lab is not running.
 
 Usage (from the repo root, lab running):  python lab/verify.py
 """
 
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -20,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from pqlatte import ssh, tls
+from pqlatte.builtin_packs import tls_key_share
 from pqlatte.builtin_packs._harness import level_digests
 from pqlatte.engine import aggregate
 from pqlatte.evidence import Finding
@@ -93,9 +97,37 @@ def verify_harness(suite: dict[str, Any]) -> int:
     return failures
 
 
+def verify_checks(suite: dict[str, Any]) -> int:
+    """Suites whose pack tests a running lab server through its published port."""
+    for key, value in suite["env"].items():
+        os.environ.setdefault(key, value)
+    pack = load_packs().packs[suite["pack"]]
+    failures = 0
+    for target, spec in suite["targets"].items():
+        run = run_pack(pack, f"127.0.0.1:{spec['port']}", None, 10)
+        if run.error is not None:
+            print(f"BAD {target:<26} pack error: {run.error}")
+            failures += 1
+            continue
+        got = tls_key_share.digests(run.checks)
+        for group, want in spec["expect"].items():
+            line = got.get(group, "<missing>")
+            failures += line != want
+            hint = "" if line == want else f"  want {want}"
+            print(f"{'ok ' if line == want else 'BAD'} {target:<26} {group:<19} {line}{hint}")
+        ids = [v.id for v in run.vulnerabilities]
+        good = ids == spec["vulnerabilities"]
+        failures += not good
+        hint = "" if good else f"  want {spec['vulnerabilities']}"
+        print(f"{'ok ' if good else 'BAD'} {target:<26} vulnerabilities={ids}{hint}")
+    return failures
+
+
 def verify_suite(name: str, suite: dict[str, Any]) -> int:
     if suite.get("mode") == "harness":
         return verify_harness(suite)
+    if suite.get("mode") == "checks":
+        return verify_checks(suite)
     parse = PARSERS[name]
     profiles: dict[str, dict[str, str]] = suite["profiles"]
     forced = [p for p, v in profiles.items() if v["role"] == "forced"]
@@ -141,12 +173,11 @@ def verify_suite(name: str, suite: dict[str, Any]) -> int:
 def main() -> int:
     truth = json.loads((LAB / "ground_truth.json").read_text())
     suites: dict[str, dict[str, Any]] = truth["suites"]
-    handshake = {n: s for n, s in suites.items() if s.get("mode") != "harness"}
-    unknown = sorted(set(handshake) - set(PARSERS))
+    unknown = sorted(n for n, s in suites.items() if "mode" not in s and n not in PARSERS)
     if unknown:
         print(f"no parser for suite(s): {', '.join(unknown)}", file=sys.stderr)
         return 2
-    wanted = {t for s in handshake.values() for t in s["targets"]}
+    wanted = {t for s in suites.values() if s.get("mode") != "harness" for t in s["targets"]}
     missing = sorted(wanted - running_services())
     if missing:
         print(f"lab not running: {', '.join(missing)}", file=sys.stderr)

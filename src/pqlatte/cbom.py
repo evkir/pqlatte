@@ -185,17 +185,42 @@ class _Bom:
             self.depends_on[alg.ref] = {self.add_algorithm(_algorithm(p)) for p in alg.parts}
         return alg.ref
 
+    def endpoint(self, target: str, surface: Surface, groups: Iterable[str]) -> list[Json]:
+        """List ``groups`` for one endpoint, shared by all packs that reached it.
+
+        Returns the endpoint's properties for the caller to extend.
+        """
+        kind, version, label = _PROTOCOLS[surface]
+        ref = f"protocol:{kind}:{target}"
+        used = self.depends_on.setdefault(ref, set())
+        used |= {self.add_algorithm(_algorithm(g)) for g in groups}
+        component = self.components.setdefault(
+            ref,
+            {
+                "type": "cryptographic-asset",
+                "bom-ref": ref,
+                "name": f"{label} at {target}",
+                "cryptoProperties": {
+                    "assetType": "protocol",
+                    "protocolProperties": {"type": kind, "version": version},
+                },
+                "properties": [_property("target", target)],
+            },
+        )
+        component["cryptoProperties"]["protocolProperties"]["relatedCryptographicAssets"] = [
+            {"type": "algorithm", "ref": a} for a in sorted(used)
+        ]
+        props: list[Json] = component["properties"]
+        return props
+
     def add_endpoint(self, run: PackRun, surface: Surface) -> None:
         selected = _selected(e for f in run.findings for e in f.evidence)
         if not selected or run.verdict is None:
             self.skip(run, "no handshake completed")
             return
-        kind, version, label = _PROTOCOLS[surface]
-        ref = f"protocol:{kind}:{run.target}"
-        algorithms = sorted({self.add_algorithm(_algorithm(g)) for g in selected})
         v = run.verdict
-        props = [
-            _property("target", run.target),
+        props = self.endpoint(run.target, surface, selected)
+        props += [
             _property("floor", v.floor.value),
             _property("ceiling", v.ceiling.value),
             _property("complete", str(v.complete).lower()),
@@ -204,23 +229,20 @@ class _Bom:
             # The first evidence is the peer's own handshake, then the forced probe.
             got = "".join(f", selected {g}" for g in _selected(f.evidence[:1]))
             props.append(_property(f"peer:{f.peer_profile}", f.verdict.value + got))
-        self.components[ref] = {
-            "type": "cryptographic-asset",
-            "bom-ref": ref,
-            "name": f"{label} at {run.target}",
-            "cryptoProperties": {
-                "assetType": "protocol",
-                "protocolProperties": {
-                    "type": kind,
-                    "version": version,
-                    "relatedCryptographicAssets": [
-                        {"type": "algorithm", "ref": a} for a in algorithms
-                    ],
-                },
-            },
-            "properties": props,
-        }
-        self.depends_on[ref] = set(algorithms)
+
+    def add_endpoint_checks(self, run: PackRun, surface: Surface) -> None:
+        """Checks of a live server, by group; needs a completed handshake like add_endpoint."""
+        selected = _selected(run.checks)
+        if not selected:
+            self.skip(run, "no handshake completed")
+            return
+        props = self.endpoint(run.target, surface, selected)
+        for ev in run.checks:
+            state = "unchecked" if ev.outcome is Outcome.OBSERVED else ev.outcome.value
+            subject = ev.data.get("group") or ev.summary
+            props.append(_property(f"check:{run.pack}:{subject}", state))
+        for vuln in run.vulnerabilities:
+            self.add_vulnerability(run, vuln, f"protocol:{_PROTOCOLS[surface][0]}:{run.target}")
 
     def add_library(self, run: PackRun) -> None:
         ref = f"library:{run.target}"
@@ -297,6 +319,8 @@ def to_cbom(report: Report, surfaces: Mapping[str, frozenset[Surface]]) -> Json:
         surface = next((s for s in _PROTOCOLS if s in surfaces.get(run.pack, ())), None)
         if run.error is not None:
             bom.skip(run, f"pack failed: {run.error}")
+        elif run.checks and surface is not None:
+            bom.add_endpoint_checks(run, surface)
         elif run.checks:
             bom.add_library(run)
         elif run.findings and surface is not None:

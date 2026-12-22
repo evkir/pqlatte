@@ -72,6 +72,30 @@ What the real clients show:
 - `tls-pq-p384`: `go-1.26` gets PQ, `go-1.26.12` does not. The newer Go sends a
   P-384 share, the flat list accepts it, and the connection stays classical.
 
+## Key-share targets (tls-key-share-checks pack)
+
+wolfSSL's example server, three releases that all negotiate ML-KEM. The pack
+runs tlsfuzzer from the `pqlatte-lab/tlsfuzzer` image (pinned commit) through
+the published ports. `verify.py` sets `PQLATTE_TLSFUZZER` unless it is set.
+
+| Service | Port | Expected |
+|---|---|---|
+| `tls-wolfssl-5.8.4` | 14441 | **uses ML-KEM keys that fail the modulus check, and off-curve P-256/P-384 points** |
+| `tls-wolfssl-5.9.0` | 14442 | ML-KEM keys refused; **off-curve points still used** |
+| `tls-wolfssl-5.9.6` | 14443 | every probe refused with `illegal_parameter` |
+| `tls-pq-nist-flat`, `tls-pq-p384` | 14437, 14438 | OpenSSL 3.5.10: no invalid key used; accepts the "hybrid" point encoding (remark) |
+| `tls-classical` | 14434 | no ML-KEM group: `unchecked`, not a pass |
+
+The two checks were added separately, which the lab confirms: the ML-KEM check in
+5.9.0 (wolfSSL commit `2a08fbe3e`), the on-curve check for default builds in
+5.9.1 (commit `0fb2d2ec1`, "fix invalid-curve attack"). The point encoding is the
+subject of [openssl#33413](https://github.com/openssl/openssl/pull/33413).
+
+tlsfuzzer's own `sanity` probe is not used as the control: it sends three hybrid
+key shares at once, and wolfSSL 5.8.4 breaks on two (OpenSSL's client fails
+there too), while a handshake with one works. The control is one normal
+handshake per group.
+
 ## SSH targets (OpenSSH `sshd`, authentication disabled)
 
 In SSH the **client's** `KexAlgorithms` order decides; the server only filters.
@@ -141,5 +165,5 @@ level is `unchecked`.
    confirm it fails.
 
 Images: OpenSSL and OpenSSH built from release tarballs pinned by sha256,
-wolfSSL from git pinned by commit; base images
+wolfSSL and tlsfuzzer from git pinned by commit; base images
 pinned by digest; containers read-only, no capabilities, non-root.

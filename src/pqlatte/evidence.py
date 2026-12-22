@@ -21,6 +21,7 @@ class EvidenceKind(StrEnum):
     KAT = "kat"
     DIFFERENTIAL = "differential"
     REJECTION = "rejection"
+    INPUT_VALIDATION = "input_validation"  # not proof of a correct KEM
     TIMING = "timing"
     ENGINE_LOG = "engine_log"
     ERROR = "error"
