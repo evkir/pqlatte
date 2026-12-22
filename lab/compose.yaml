@@ -180,6 +180,27 @@ services:
         WOLFSSL_COMMIT: ac01707f552c611fbd135cc723b2682b3e7f80f2
         WOLFSSL_CONFIGURE: --enable-intelasm
 
+  # RUSTSEC-2026-0290: pqc_kyber 0.7.1 (Kyber round 3, Kyber-768 only), AVX2
+  # backend with a no-op cmov, so no mutated ciphertext is ever rejected.
+  # Harness images: run by the mlkem-implicit-rejection pack via `docker run -i`.
+  kem-pqc-kyber-0.7.1-avx2:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/pqc-kyber:0.7.1-avx2
+    build:
+      context: ./kem-pqc-kyber
+      args:
+        FEATURES: avx2
+
+  kem-pqc-kyber-0.7.1-ref:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/pqc-kyber:0.7.1-ref
+    build:
+      context: ./kem-pqc-kyber
+      args:
+        FEATURES: ""
+
   # Clients used by verify.py; idle until `docker compose run`.
   ssh-client:
     <<: *openssh-1062

@@ -1,0 +1,18 @@
+[package]
+name = "pqlatte-harness-pqc-kyber"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "pqlatte-kem-harness/1 for the pqc_kyber crate (Kyber round 3)"
+license = "Apache-2.0"
+
+[dependencies]
+# 0.7.1 is the last release; the crate is unmaintained (RUSTSEC-2026-0290).
+pqc_kyber = { version = "=0.7.1", default-features = false, features = ["std"] }
+rand_core = { version = "0.6", features = ["std"] }
+
+[features]
+avx2 = ["pqc_kyber/avx2"]
+
+[profile.release]
+opt-level = 2
