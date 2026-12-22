@@ -7,16 +7,23 @@ from typing import Annotated
 
 import typer
 
-from pqlatte import __version__, packs
+from pqlatte import __version__, packs, targets
 from pqlatte.cbom import to_cbom
 from pqlatte.report import Report, to_sarif
-from pqlatte.scan import run_scan
+from pqlatte.scan import plan_scan, run_scan
+from pqlatte.scope import LoadedScope, ScopeError, load_scope
 from pqlatte.verdict import Verdict
 
 # Exit codes of `pqlatte scan`.
 EXIT_PACK_ERROR = 2
 EXIT_BELOW_THRESHOLD = 3
 EXIT_VULNERABLE = 4
+EXIT_UNASSESSED = 5
+
+NO_SCOPE = (
+    "network targets need --scope FILE (or $PQLATTE_SCOPE): a TOML list of what you are "
+    "authorized to test, see the README"
+)
 
 app = typer.Typer(
     name="pqlatte",
@@ -89,6 +96,10 @@ def packs_show(name: str) -> None:
     default_profiles = ",".join(cls.default_profiles)
     typer.echo(f"default peer profiles: {default_profiles}")
 
+    if not info.surfaces <= packs.LIBRARY_SURFACES:
+        port = "" if cls.default_port is None else f", default port {cls.default_port}"
+        typer.echo(f"needs scope permission: {cls.activity.value}{port}")
+
     if cls.opt_in:
         typer.echo("opt-in: runs only with --pack")
 
@@ -124,6 +135,7 @@ def _text(report: Report) -> str:
             f"{r.target}\t{r.pack}\tVULNERABLE\t{x.severity.value}: {x.title}"
             for x in r.vulnerabilities
         ]
+    lines += [f"{x.target}\t{x.pack}\tSKIPPED\t{x.reason}" for x in report.skipped]
     return "\n".join(lines) + "\n"
 
 
@@ -139,13 +151,84 @@ def _render(report: Report, fmt: Format, infos: dict[str, packs.PackInfo]) -> st
     return _text(report)
 
 
+def _select(names: list[str] | None) -> dict[str, type[packs.AttackPack]]:
+    """The named packs, or every installed one that is not opt-in."""
+    reg = packs.load_packs()
+    names = names or sorted(n for n, c in reg.packs.items() if not c.opt_in)
+    for name in names:
+        if name not in reg.packs:
+            why = reg.errors.get(name, "not installed")
+            raise typer.BadParameter(f"{name}: {why}", param_hint="--pack")
+    if not names:
+        raise typer.BadParameter("no attack packs installed", param_hint="--pack")
+    return {n: reg.packs[n] for n in names}
+
+
+def _check_targets(names: list[str], selected: dict[str, type[packs.AttackPack]]) -> None:
+    for target in names:
+        if not any(c.accepts(target) for c in selected.values()):
+            raise typer.BadParameter(
+                f"no selected pack accepts {target!r} (library packs take harness:<command>)",
+                param_hint="TARGETS",
+            )
+
+
+def _load_scope(path: Path | None, names: list[str]) -> LoadedScope | None:
+    if path is None:
+        if not all(targets.is_harness(t) for t in names):
+            raise typer.BadParameter(NO_SCOPE, param_hint="--scope")
+        return None
+    try:
+        return load_scope(path)
+    except ScopeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--scope") from None
+
+
+Targets = Annotated[
+    list[str], typer.Argument(metavar="TARGETS", help="host, host:port or [v6]:port")
+]
+PackOption = Annotated[
+    list[str] | None,
+    typer.Option("--pack", "-p", help="Pack to run (repeat); default all but opt-in."),
+]
+ScopeOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--scope",
+        "-s",
+        envvar="PQLATTE_SCOPE",
+        help="TOML file of authorized targets; required for network targets.",
+    ),
+]
+
+scope_app = typer.Typer(help="Work with scope files.", no_args_is_help=True)
+app.add_typer(scope_app, name="scope")
+
+
+@scope_app.command("check")
+def scope_check(names: Targets, scope: ScopeOption = None, pack: PackOption = None) -> None:
+    """Show what a scan would be allowed to do, without connecting to any target.
+
+    Exit codes: 0 the scan would run, 2 it would be refused.
+    """
+    selected = _select(pack)
+    _check_targets(names, selected)
+    loaded = _load_scope(scope, names)
+    plan = plan_scan(names, selected, loaded.scope if loaded else None, explicit=bool(pack))
+    for target, name in plan.runs:
+        typer.echo(f"{target}\t{name}\tallowed")
+    for state, items in (("skipped", plan.skipped), ("refused", plan.refused)):
+        for x in items:
+            typer.echo(f"{x.target}\t{x.pack}\t{state}\t{x.reason}")
+    if plan.refused:
+        raise typer.Exit(code=2)
+
+
 @app.command()
 def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
-    targets: Annotated[list[str], typer.Argument(help="host, host:port or [v6]:port")],
-    pack: Annotated[
-        list[str] | None,
-        typer.Option("--pack", "-p", help="Pack to run (repeat); default all but opt-in."),
-    ] = None,
+    names: Targets,
+    scope: ScopeOption = None,
+    pack: PackOption = None,
     peer: Annotated[
         list[str] | None,
         typer.Option("--peer", help="Peer profile (repeat); default the pack's own set."),
@@ -162,28 +245,23 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
 ) -> None:
     """Run attack packs against targets and report evidence-backed verdicts.
 
-    Exit codes: 0 ok, 2 a pack failed, 3 a target is below --fail-under,
-    4 a vulnerability was found. The first that applies wins, in the order 2, 4, 3.
+    Exit codes: 0 ok, 2 refused by the scope or a pack failed, 3 a target is
+    below --fail-under, 4 a vulnerability was found, 5 a target could not be
+    assessed at all. The first that applies wins, in the order 2, 4, 3, 5.
     """
     if fail_under is Verdict.INCONCLUSIVE:
         raise typer.BadParameter("inconclusive is not a threshold", param_hint="--fail-under")
-    reg = packs.load_packs()
-    names = pack or sorted(n for n, c in reg.packs.items() if not c.opt_in)
-    for name in names:
-        if name not in reg.packs:
-            why = reg.errors.get(name, "not installed")
-            raise typer.BadParameter(f"{name}: {why}", param_hint="--pack")
-    if not names:
-        raise typer.BadParameter("no attack packs installed", param_hint="--pack")
-    selected = {n: reg.packs[n] for n in names}
-    for target in targets:
-        if not any(c.accepts(target) for c in selected.values()):
-            raise typer.BadParameter(
-                f"no selected pack accepts {target!r} (library packs take harness:<command>)",
-                param_hint="TARGETS",
-            )
-
-    report = run_scan(targets, selected, peer, timeout)
+    selected = _select(pack)
+    _check_targets(names, selected)
+    loaded = _load_scope(scope, names)
+    try:
+        report = run_scan(names, selected, peer, timeout, scope=loaded, explicit=bool(pack))
+    except ScopeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--scope") from None
+    except OSError as exc:  # packs keep their own errors, so this is the audit log
+        raise typer.BadParameter(
+            f"cannot write the audit log: {exc}", param_hint="--scope"
+        ) from None
     rendered = _render(report, fmt, {n: c.info for n, c in selected.items()})
     if output is None:
         typer.echo(rendered, nl=False)
@@ -198,3 +276,5 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
         raise typer.Exit(code=EXIT_VULNERABLE)
     if fail_under is not None and any(r.below(fail_under) for r in report.runs):
         raise typer.Exit(code=EXIT_BELOW_THRESHOLD)
+    if report.unassessed(explicit=bool(pack)):
+        raise typer.Exit(code=EXIT_UNASSESSED)

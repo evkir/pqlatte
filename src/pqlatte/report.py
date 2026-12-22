@@ -117,6 +117,38 @@ class PackRun(BaseModel):
             return "passed"
         return "unchecked"
 
+    @property
+    def unassessed(self) -> bool:
+        """The run finished without one conclusive result, so it says nothing.
+
+        A partly assessed target (some peers or checks unclear) is not
+        unassessed: its verdict is marked incomplete instead.
+        """
+        if self.error is not None:
+            return False
+        if self.verdict is not None and self.verdict.floor.is_conclusive:
+            return False
+        return self.checks_state == "unchecked"
+
+
+class Skipped(BaseModel):
+    """A pack the scope does not allow on a target the scope does list."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    pack: str
+    target: str
+    reason: str
+
+
+class ScopeRef(BaseModel):
+    """The authorization a scan ran under."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    sha256: str  # of the scope file
+
 
 class Report(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -126,11 +158,23 @@ class Report(BaseModel):
     tool_version: str = __version__
     started_at: datetime
     finished_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    scope: ScopeRef | None = None  # None: only local library targets
     runs: tuple[PackRun, ...] = ()
+    skipped: tuple[Skipped, ...] = ()
 
     @property
     def errors(self) -> list[PackRun]:
         return [r for r in self.runs if r.error is not None]
+
+    def unassessed(self, explicit: bool = True) -> list[PackRun]:
+        """Runs without a conclusive result that the caller should hear about.
+
+        ``explicit``: the caller chose the packs, so each one counts.
+        Otherwise a target is fine if any pack assessed it: the SSH pack says
+        nothing about a TLS port, and nobody asked it to.
+        """
+        assessed = {r.target for r in self.runs if r.error is None and not r.unassessed}
+        return [r for r in self.runs if r.unassessed and (explicit or r.target not in assessed)]
 
     @property
     def vulnerabilities(self) -> list[Vulnerability]:
@@ -279,6 +323,13 @@ def to_sarif(report: Report, pack_summaries: dict[str, str] | None = None) -> di
                         "executionSuccessful": not report.errors,
                         "startTimeUtc": _utc(report.started_at),
                         "endTimeUtc": _utc(report.finished_at),
+                        "toolExecutionNotifications": [
+                            {
+                                "level": "note",
+                                "message": {"text": f"{x.target}: {x.pack} skipped: {x.reason}"},
+                            }
+                            for x in report.skipped
+                        ],
                     }
                 ],
                 "results": [x for r in report.runs for x in _sarif_results(r)],

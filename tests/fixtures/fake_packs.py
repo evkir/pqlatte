@@ -1,16 +1,21 @@
 from collections.abc import Iterable
+from typing import ClassVar
 
 from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
 from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
+from pqlatte.scope import Activity
 from pqlatte.verdict import Verdict
 from pqlatte.vuln import Severity, Vulnerability
 
 
 class GoodPack(AttackPack):
     info = PackInfo(name="good", version="0.1.0", summary="ok", surfaces=frozenset({Surface.TLS}))
+    activity = Activity.DISCOVERY
+    default_port: ClassVar[int | None] = 443
 
     def run(self, ctx: RunContext) -> Iterable[Finding]:
         for peer in ctx.peer_profiles:
+            ctx.before_connection()
             yield Finding(
                 target=ctx.target,
                 peer_profile=peer,
@@ -36,6 +41,8 @@ class CrashPack(AttackPack):
     info = PackInfo(
         name="crash", version="0.1.0", summary="dies", surfaces=frozenset({Surface.TLS})
     )
+    activity = Activity.DISCOVERY
+    default_port = 443
 
     def run(self, ctx: RunContext) -> Iterable[Finding]:
         raise RuntimeError("engine exploded")
@@ -44,6 +51,8 @@ class CrashPack(AttackPack):
 class AbsentPack(AttackPack):
     info = PackInfo(name="absent", version="0.2.0", summary="no", surfaces=frozenset({Surface.TLS}))
     default_profiles = ("a", "b")
+    activity = Activity.DISCOVERY
+    default_port = 443
 
     def run(self, ctx: RunContext) -> Iterable[Finding]:
         for peer in ctx.peer_profiles:
@@ -76,3 +85,31 @@ class KemPack(AttackPack):
                     severity=Severity.HIGH,
                     evidence=(ev,),
                 )
+
+
+class LoudPack(GoodPack):
+    """Says nothing about its activity, like a careless third-party pack."""
+
+    info = PackInfo(name="loud", version="0.1.0", summary="x", surfaces=frozenset({Surface.TLS}))
+    activity = AttackPack.activity
+    default_port = AttackPack.default_port
+
+
+class MutePack(AttackPack):
+    """Reaches no conclusion for the peers named ``unclear``."""
+
+    info = PackInfo(name="mute", version="0.1.0", summary="?", surfaces=frozenset({Surface.TLS}))
+    default_profiles = ("unclear",)
+    activity = Activity.DISCOVERY
+    default_port = 443
+
+    def run(self, ctx: RunContext) -> Iterable[Finding]:
+        for peer in ctx.peer_profiles:
+            unclear = peer == "unclear"
+            yield Finding(
+                target=ctx.target,
+                peer_profile=peer,
+                verdict=Verdict.INCONCLUSIVE if unclear else Verdict.SUPPORTED,
+                evidence=(Evidence(kind=EvidenceKind.ERROR, engine="fake", summary="timeout"),),
+                reason="timeout" if unclear else None,
+            )

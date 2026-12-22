@@ -1,6 +1,19 @@
-from pqlatte.scan import run_pack, run_scan
+from pathlib import Path
+
+import pytest
+
+from pqlatte.scan import plan_scan, run_pack, run_scan
+from pqlatte.scope import LoadedScope, Scope, ScopeError
 from pqlatte.verdict import Verdict
-from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack
+from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack, KemPack
+
+
+def loaded(tmp_path: Path, *hosts: str) -> LoadedScope:
+    targets = [{"host": h, "ports": [443]} for h in hosts]
+    raw = {"version": 1, "name": "t", "target": targets, "connections_per_minute": 60_000}
+    return LoadedScope(
+        scope=Scope.model_validate(raw), path=tmp_path / "scope.toml", sha256="0" * 64
+    )
 
 
 def test_default_profiles_come_from_the_pack() -> None:
@@ -27,8 +40,11 @@ def test_bad_context_becomes_an_error() -> None:
     assert r.error.startswith("ValidationError")
 
 
-def test_scan_runs_every_pack_on_every_target_in_order() -> None:
-    rep = run_scan(["t1", "t2"], {"good": GoodPack, "absent": AbsentPack})
+def test_scan_runs_every_pack_on_every_target_in_order(tmp_path: Path) -> None:
+    scope = loaded(tmp_path, "t1", "t2")
+    rep = run_scan(["t1", "t2"], {"good": GoodPack, "absent": AbsentPack}, scope=scope)
+    assert rep.scope is not None
+    assert rep.scope.name == "t"
     assert [(r.target, r.pack) for r in rep.runs] == [
         ("t1", "absent"),
         ("t1", "good"),
@@ -40,3 +56,28 @@ def test_scan_runs_every_pack_on_every_target_in_order() -> None:
     good = rep.runs[1].verdict
     assert good is not None
     assert good.floor is Verdict.SUPPORTED
+
+
+def test_the_library_api_enforces_the_scope_too(tmp_path: Path) -> None:
+    ran = []
+
+    class Spy(GoodPack):
+        def __init__(self) -> None:
+            ran.append(1)
+
+    with pytest.raises(ScopeError, match="t1: network targets need a scope file"):
+        run_scan(["t1"], {"good": Spy})
+    with pytest.raises(ScopeError, match="t2 is not listed"):
+        run_scan(["t1", "t2"], {"good": Spy}, scope=loaded(tmp_path, "t1"))
+    assert ran == []
+
+
+def test_library_targets_run_without_a_scope() -> None:
+    rep = run_scan(["harness:x"], {"kem": KemPack, "good": GoodPack})
+    assert (rep.scope, [r.pack for r in rep.runs]) == (None, ["kem"])
+
+
+def test_a_malformed_target_is_refused_not_run(tmp_path: Path) -> None:
+    plan = plan_scan(["-oX"], {"good": GoodPack}, loaded(tmp_path, "h").scope)
+    assert plan.runs == ()
+    assert plan.refused[0].reason == "bad target: '-oX'"

@@ -15,6 +15,10 @@ make down
 
 `make doctor` alone checks the docker daemon, buildx, the venv and the package.
 
+`lab/scope.toml` authorizes the lab's ports for `pqlatte scan`, for example
+`pqlatte scan 127.0.0.1:14433 -s lab/scope.toml`. Active testing is allowed only
+on the wolfSSL targets. The audit log goes to `.lab/audit.jsonl`.
+
 Manual probe from the host (ports bind to 127.0.0.1 only):
 
 ```bash

@@ -20,6 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from pqlatte import targets
 from pqlatte.evidence import Evidence, Finding
+from pqlatte.limits import RateLimiter
+from pqlatte.scope import Activity
 from pqlatte.vuln import Vulnerability
 
 # What a pack may yield: findings (negotiation verdicts), implementation
@@ -60,11 +62,17 @@ class PackInfo(BaseModel):
 
 
 class RunContext(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
 
     target: str = Field(min_length=1)
     peer_profiles: tuple[str, ...] = Field(min_length=1)
     timeout_s: float = Field(default=10.0, gt=0)
+    limiter: RateLimiter | None = None
+
+    def before_connection(self) -> None:
+        """Call before every connection to the target: waits for the scope's rate limit."""
+        if self.limiter is not None:
+            self.limiter.acquire()
 
 
 class AttackPack(ABC):
@@ -74,6 +82,11 @@ class AttackPack(ABC):
     # Opt-in packs run only when named with --pack: they send malformed input
     # or need a tool most installs do not have.
     opt_in: ClassVar[bool] = False
+    # What a network pack does to its target. A pack that does not say is
+    # treated as active, so it needs the stronger permission.
+    activity: ClassVar[Activity] = Activity.ACTIVE
+    # Port used when a network target names none; None makes the port mandatory.
+    default_port: ClassVar[int | None] = None
 
     @classmethod
     def accepts(cls, target: str) -> bool:

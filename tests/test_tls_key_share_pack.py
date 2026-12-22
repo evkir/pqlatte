@@ -5,6 +5,7 @@ import pytest
 from pqlatte import keyshare
 from pqlatte.builtin_packs.tls_key_share import TlsKeyShareChecksPack, digests
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
+from pqlatte.limits import RateLimiter
 from pqlatte.packs import Result, RunContext, load_packs
 from pqlatte.vuln import Severity, Vulnerability
 
@@ -51,6 +52,15 @@ def test_a_strict_server_passes_between_two_controls() -> None:
     controls = [keyshare.control_name(g) for g in keyshare.GROUPS]
     assert engine.calls[0] == engine.calls[2] == controls
     assert len(engine.calls[1]) == 7 + 10 + 10
+
+
+def test_a_rate_limit_means_one_probe_per_start() -> None:
+    engine, limiter = FakeEngine(), RateLimiter(60_000)
+    ctx = RunContext(target="h", peer_profiles=(X,), limiter=limiter)
+    checks, _ = split(list(TlsKeyShareChecksPack(lambda: engine).run(ctx)))
+    assert [c.outcome for c in checks] == [Outcome.PASSED]
+    assert all(len(c) == 1 for c in engine.calls)
+    assert limiter.count == len(engine.calls) == 1 + 7 + 1
 
 
 def test_used_keys_are_one_vulnerability_per_missing_check() -> None:
