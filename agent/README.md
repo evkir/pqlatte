@@ -45,4 +45,8 @@ sending anything. Nothing secret is mounted, and the repo is public.
 ## Ollama
 
 Ollama recommends a 64k context for Claude Code. Set it in your own drop-in,
-not in the distribution's `override.conf`.
+not in the distribution's `override.conf`. Claude Code does not recognise local
+model IDs and would assume a 1M window, so the runner passes
+`CLAUDE_CODE_MAX_CONTEXT_TOKENS` (default 65536, override with
+`AGENT_CONTEXT_TOKENS`). Keep it equal to `OLLAMA_CONTEXT_LENGTH`: a larger
+value lets Ollama cut the prompt before Claude Code compacts it.

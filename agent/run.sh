@@ -11,6 +11,7 @@
 # 4. writes .agent/out/<id>.mbox for review with git am
 #
 # Env: AGENT_IMAGE (pqlatte-agent:local), AGENT_MAX_TURNS (40),
+#      AGENT_CONTEXT_TOKENS (65536, must match OLLAMA_CONTEXT_LENGTH),
 #      OLLAMA_URL (http://127.0.0.1:11434), AGENT_CMD (override the agent
 #      command, used by the self-test).
 set -euo pipefail
@@ -20,6 +21,10 @@ model=${2:-qwen3-coder:30b}
 image=${AGENT_IMAGE:-pqlatte-agent:local}
 max_turns=${AGENT_MAX_TURNS:-40}
 ollama=${OLLAMA_URL:-http://127.0.0.1:11434}
+# Claude Code does not know local model IDs and would assume a 1M window, so
+# it would never compact before Ollama silently truncates. Match Ollama's
+# OLLAMA_CONTEXT_LENGTH here.
+context=${AGENT_CONTEXT_TOKENS:-65536}
 # Paths an agent may never change; checked on the diff, not trusted to settings.
 protected='^(\.githooks/|\.github/|agent/|Makefile$|pyproject\.toml$|lab/ground_truth\.json$)'
 
@@ -47,6 +52,7 @@ sandbox=(docker run --rm --network host --user "$(id -u):$(id -g)"
   --cap-drop ALL --security-opt no-new-privileges --read-only
   --tmpfs /tmp:exec --tmpfs "/home/agent:uid=$(id -u),gid=$(id -g)"
   -e ANTHROPIC_BASE_URL="$ollama" -e ANTHROPIC_AUTH_TOKEN=ollama -e ANTHROPIC_API_KEY=
+  -e CLAUDE_CODE_MAX_CONTEXT_TOKENS="$context"
   -v "$repo/$work:/work" "$image")
 
 prompt="$(cat "$task_file")

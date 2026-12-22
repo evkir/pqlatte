@@ -52,3 +52,9 @@ def test_image_pins_versions_and_checksums() -> None:
     assert re.search(r"^FROM buildpack-deps:trixie@sha256:[0-9a-f]{64}$", dockerfile, re.MULTILINE)
     assert re.search(r"^ARG CLAUDE_CODE_VERSION=\d+\.\d+\.\d+$", dockerfile, re.MULTILINE)
     assert "ADD --checksum=sha256:${UV_SHA256}" in dockerfile
+
+
+def test_runner_tells_claude_code_the_local_context_size() -> None:
+    script = (AGENT / "run.sh").read_text()
+    assert "context=${AGENT_CONTEXT_TOKENS:-65536}" in script
+    assert '-e CLAUDE_CODE_MAX_CONTEXT_TOKENS="$context"' in script
