@@ -142,7 +142,8 @@ services:
     environment: { SSH_KEX: "curve25519-sha256" }
     ports: ["127.0.0.1:12224:2222"]
 
-  # --- ML-KEM implementations: one-shot probes (profile "kem"), run by verify.py.
+  # --- KEM implementations: harness images (profile "kem"), built but never
+  # started; verify.py and the KEM packs run them with `docker run -i`.
   # CVE-2026-10097: wolfSSL 5.7.0-5.9.1 AVX2 compare skips the last 32 bytes of
   # ML-KEM-1024 ciphertexts, so tail mutations bypass implicit rejection.
 

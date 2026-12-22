@@ -44,6 +44,8 @@ def main() -> None:
                 out = "pqlatte-kem-harness/1 scheme=ml-kem impl=kyber-py-" + mode
             elif w[0] == "keygen":
                 seed = bytes.fromhex(w[2])
+                if len(seed) != 64:
+                    raise ValueError("seed")
                 ek, dk = KEMS[int(w[1])]._keygen_internal(seed[:32], seed[32:])
                 out = f"ok {ek.hex()} {dk.hex()}"
             elif w[0] == "encaps":
@@ -54,6 +56,8 @@ def main() -> None:
                     out = "ok nothex"
                 else:
                     level, dk, c = int(w[1]), bytes.fromhex(w[2]), bytes.fromhex(w[3])
+                    if len(c) != 32 * (KEMS[level].du * KEMS[level].k + KEMS[level].dv):
+                        raise ValueError("ciphertext length")
                     out = f"ok {decaps(mode, level, dk, c).hex()}"
             else:
                 out = f"err unknown op {w[0]}"

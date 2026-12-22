@@ -1,35 +1,45 @@
-"""The KEM pack against the lab's harness images, checked against lab/ground_truth.json.
+"""The KEM packs against the lab's harness images, checked against lab/ground_truth.json.
 
-Runs only with the lab images built and PQLATTE_LAB=1 (see `make lab-test`).
+Every suite with mode "harness" names its pack; each target runs that pack
+once. Runs only with the lab images built and PQLATTE_LAB=1 (`make lab-test`).
 """
 
 import json
 import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from pqlatte import rejection
-from pqlatte.builtin_packs.kem_rejection import KemImplicitRejectionPack
+from pqlatte.builtin_packs._harness import level_digests
+from pqlatte.packs import load_packs
 from pqlatte.scan import run_pack
 
 needs_lab = pytest.mark.skipif(os.environ.get("PQLATTE_LAB") != "1", reason="set PQLATTE_LAB=1")
 
-SUITE = json.loads((Path(__file__).parents[1] / "lab" / "ground_truth.json").read_text())["suites"][
-    "kem-harness"
-]
+SUITES: dict[str, dict[str, Any]] = {
+    name: suite
+    for name, suite in json.loads(
+        (Path(__file__).parents[1] / "lab" / "ground_truth.json").read_text()
+    )["suites"].items()
+    if suite.get("mode") == "harness"
+}
+CASES = sorted((s, t) for s, suite in SUITES.items() for t in suite["targets"])
 
 
-def test_suite_runs_this_pack() -> None:
-    assert SUITE["pack"] == KemImplicitRejectionPack.info.name
+def test_every_harness_suite_names_an_installed_pack() -> None:
+    assert set(SUITES) == {"kem-harness", "kem-wycheproof"}
+    installed = load_packs().packs
+    assert all(suite["pack"] in installed for suite in SUITES.values())
 
 
 @pytest.mark.lab
 @needs_lab
-@pytest.mark.parametrize("name", sorted(SUITE["targets"]))
-def test_pack_matches_ground_truth(name: str) -> None:
-    spec = SUITE["targets"][name]
-    run = run_pack(KemImplicitRejectionPack, f"harness:{spec['harness']}", None, 60)
+@pytest.mark.parametrize(("suite", "name"), CASES)
+def test_pack_matches_ground_truth(suite: str, name: str) -> None:
+    spec = SUITES[suite]["targets"][name]
+    pack = load_packs().packs[SUITES[suite]["pack"]]
+    run = run_pack(pack, f"harness:{spec['harness']}", None, 60)
     assert run.error is None
-    assert rejection.level_digests(run.checks) == spec["expect"]
+    assert level_digests(run.checks) == spec["expect"]
     assert bool(run.vulnerabilities) is spec["vulnerable"]
