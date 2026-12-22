@@ -66,6 +66,7 @@ def test_pack_matches_ground_truth(name: str) -> None:
     )
 
 
+SCOPE = str(Path(__file__).parents[1] / "lab" / "scope.toml")
 LEVEL = {"absent": "error", "supported": "warning", "negotiated": "none"}
 
 
@@ -73,7 +74,7 @@ LEVEL = {"absent": "error", "supported": "warning", "negotiated": "none"}
 @needs_lab
 def test_scan_cli_sarif_matches_ground_truth() -> None:
     targets = [f"127.0.0.1:{PORTS[n]}" for n in sorted(PORTS)]
-    args = ["scan", *targets, "-p", "tls-pq-negotiation", "-f", "sarif"]
+    args = ["scan", *targets, "-s", SCOPE, "-p", "tls-pq-negotiation", "-f", "sarif"]
     result = CliRunner().invoke(app, [*args, "--fail-under", "negotiated"])
     assert result.exit_code == EXIT_BELOW_THRESHOLD  # flat, classical, CVE and NIST targets
     doc = json.loads(result.stdout)
@@ -86,7 +87,8 @@ def test_scan_cli_sarif_matches_ground_truth() -> None:
 @needs_lab
 def test_scan_cli_cbom_lists_the_selected_groups() -> None:
     target = f"127.0.0.1:{PORTS['tls-pq-p384']}"
-    result = CliRunner().invoke(app, ["scan", target, "-p", "tls-pq-negotiation", "-f", "cbom"])
+    args = ["scan", target, "-s", SCOPE, "-p", "tls-pq-negotiation", "-f", "cbom"]
+    result = CliRunner().invoke(app, args)
     assert result.exit_code == 0
     doc = json.loads(result.stdout)
     assert {c["name"] for c in doc["components"]} == {

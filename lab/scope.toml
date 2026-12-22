@@ -1,0 +1,18 @@
+# Authorization for the local lab only: loopback, the ports in compose.yaml.
+version = 1
+name = "PQLatte lab"
+connections_per_minute = 6000
+audit_log = "../.lab/audit.jsonl"
+
+[[target]]
+host = "127.0.0.1"
+ports = [
+  12221, 12222, 12223, 12224,
+  14431, 14432, 14433, 14434, 14435, 14436, 14437, 14438,
+]
+allow = ["discovery"]
+
+[[target]]
+host = "127.0.0.1"
+ports = [14441, 14442, 14443]
+allow = ["discovery", "active"]
