@@ -89,6 +89,31 @@ def scan(
     )
 
 
+def _positions(positions: tuple[int, ...]) -> str:
+    return f"{len(positions)}" + (f"[{positions[0]}..{positions[-1]}]" if positions else "")
+
+
+def digest(result: RejectionScan) -> str:
+    """One stable line per scan, for ground truth: state, counts and spans."""
+    state = "passed" if result.passed else "failed"
+    return (
+        f"{state} roundtrip={int(result.roundtrip)} checked={result.checked}"
+        f" accepted={_positions(result.accepted)} wrong={_positions(result.wrong)}"
+    )
+
+
+def level_digests(checks: Iterable[Evidence]) -> dict[str, str]:
+    """Level -> digest for a pack run's checks; a level not checked is ``unchecked``."""
+    out: dict[str, str] = {}
+    for ev in checks:
+        level = str(ev.data.get("level"))
+        if ev.kind is EvidenceKind.REJECTION:
+            out[level] = digest(RejectionScan.model_validate(ev.data))
+        else:
+            out[level] = "unchecked"
+    return out
+
+
 def _span(positions: tuple[int, ...]) -> str:
     return f"{len(positions)} (bytes {positions[0]}..{positions[-1]})"
 

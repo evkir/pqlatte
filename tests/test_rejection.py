@@ -6,7 +6,7 @@ import pytest
 
 from pqlatte import fo, rejection
 from pqlatte.engines.kem_harness import KemHarness
-from pqlatte.evidence import Outcome
+from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.fo import Scheme
 from pqlatte.rejection import RejectionScan
 
@@ -72,6 +72,25 @@ class ShortKeys:
 def test_wrong_sizes_from_the_harness_are_refused() -> None:
     with pytest.raises(ValueError, match="dk=10 bytes"):
         rejection.scan(ShortKeys(), Scheme.MLKEM, 512)
+
+
+def test_digest() -> None:
+    assert rejection.digest(scan()) == "passed roundtrip=1 checked=1568 accepted=0 wrong=0"
+    assert (
+        rejection.digest(scan(accepted=(1537, 1550, 1567)))
+        == "failed roundtrip=1 checked=1568 accepted=3[1537..1567] wrong=0"
+    )
+
+
+def test_level_digests() -> None:
+    passed = rejection.to_evidence(scan(), "e")
+    refused = Evidence(
+        kind=EvidenceKind.ERROR, engine="e", summary="no", data={"scheme": "ml-kem", "level": 512}
+    )
+    assert rejection.level_digests([refused, passed]) == {
+        "512": "unchecked",
+        "1024": "passed roundtrip=1 checked=1568 accepted=0 wrong=0",
+    }
 
 
 def scan(**kw: object) -> RejectionScan:
