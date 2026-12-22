@@ -18,7 +18,8 @@ MIN_VERSION = (3, 5, 0)
 
 _VERSION = re.compile(r"^OpenSSL (\d+)\.(\d+)\.(\d+)\b")
 _GROUP = re.compile(r"^Negotiated TLS1\.3 group: (\S+)$", re.MULTILINE)
-_TEMP_KEY = re.compile(r"^(?:Peer|Server) Temp Key: ([^,\s]+)", re.MULTILINE)
+# "X25519, 253 bits" or, for NIST curves, "ECDH, secp384r1, 384 bits".
+_TEMP_KEY = re.compile(r"^(?:Peer|Server) Temp Key: (?:ECDH, )?([^,\s]+)", re.MULTILINE)
 _SERVER_HELLO = re.compile(r"^<<< .*, ServerHello$", re.MULTILINE)
 _PEER_ALERT = re.compile(r"^<<< .*Alert \[length [0-9a-f]+\], fatal (\S+)$", re.MULTILINE)
 _COMPLETED = re.compile(r"^New, TLSv1\.3, Cipher is \S+$", re.MULTILINE)

@@ -24,6 +24,8 @@ def transcript(name: str) -> str:
         ("pq_direct", True, "X25519MLKEM768", False, None),
         ("hrr_to_pq", True, "X25519MLKEM768", True, None),
         ("classical", True, "X25519", False, None),
+        ("hrr_to_p256_hybrid", True, "SecP256r1MLKEM768", True, None),
+        ("hrr_to_secp384r1", True, "secp384r1", True, None),
         ("handshake_failure", False, None, False, "handshake_failure"),
         ("connect_refused", False, None, False, None),
     ],
