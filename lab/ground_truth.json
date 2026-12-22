@@ -393,6 +393,74 @@
           "vulnerable": false
         }
       }
+    },
+    "tls-key-share": {
+      "mode": "checks",
+      "pack": "tls-key-share-checks",
+      "env": {
+        "PQLATTE_TLSFUZZER": "docker run --rm --network host --read-only --cap-drop ALL --security-opt no-new-privileges pqlatte-lab/tlsfuzzer:51aad6e"
+      },
+      "targets": {
+        "tls-wolfssl-5.8.4": {
+          "port": 14441,
+          "expect": {
+            "X25519MLKEM768": "other_alert=3 accepted=4 missing=pq",
+            "SecP256r1MLKEM768": "other_alert=5 accepted=5 missing=pq,classical",
+            "SecP384r1MLKEM1024": "other_alert=5 accepted=5 missing=pq,classical"
+          },
+          "vulnerabilities": [
+            "tls-classical-share-unchecked",
+            "tls-mlkem-key-unchecked"
+          ]
+        },
+        "tls-wolfssl-5.9.0": {
+          "port": 14442,
+          "expect": {
+            "X25519MLKEM768": "other_alert=7 missing=none",
+            "SecP256r1MLKEM768": "other_alert=9 accepted=1 missing=classical",
+            "SecP384r1MLKEM1024": "other_alert=9 accepted=1 missing=classical"
+          },
+          "vulnerabilities": [
+            "tls-classical-share-unchecked"
+          ]
+        },
+        "tls-wolfssl-5.9.6": {
+          "port": 14443,
+          "expect": {
+            "X25519MLKEM768": "rejected=7 missing=none",
+            "SecP256r1MLKEM768": "rejected=10 missing=none",
+            "SecP384r1MLKEM1024": "rejected=10 missing=none"
+          },
+          "vulnerabilities": []
+        },
+        "tls-pq-nist-flat": {
+          "port": 14437,
+          "expect": {
+            "X25519MLKEM768": "unchecked",
+            "SecP256r1MLKEM768": "rejected=9 accepted=1 missing=none",
+            "SecP384r1MLKEM1024": "unchecked"
+          },
+          "vulnerabilities": []
+        },
+        "tls-pq-p384": {
+          "port": 14438,
+          "expect": {
+            "X25519MLKEM768": "unchecked",
+            "SecP256r1MLKEM768": "unchecked",
+            "SecP384r1MLKEM1024": "rejected=9 accepted=1 missing=none"
+          },
+          "vulnerabilities": []
+        },
+        "tls-classical": {
+          "port": 14434,
+          "expect": {
+            "X25519MLKEM768": "unchecked",
+            "SecP256r1MLKEM768": "unchecked",
+            "SecP384r1MLKEM1024": "unchecked"
+          },
+          "vulnerabilities": []
+        }
+      }
     }
   }
 }
