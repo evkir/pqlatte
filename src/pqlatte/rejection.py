@@ -50,8 +50,7 @@ class RejectionScan(BaseModel):
 
     @property
     def name(self) -> str:
-        prefix = "ML-KEM" if self.scheme is Scheme.MLKEM else "Kyber"
-        return f"{prefix}-{self.level}"
+        return fo.display_name(self.scheme, self.level)
 
 
 def scan(

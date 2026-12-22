@@ -16,7 +16,7 @@ is recorded as not checked, not as a failure.
 from collections.abc import Callable, Iterator
 from typing import ClassVar
 
-from pqlatte import rejection, targets
+from pqlatte import fo, rejection, targets
 from pqlatte.engines.kem_harness import HarnessRefused, KemHarness
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.fo import Scheme
@@ -64,7 +64,10 @@ class KemImplicitRejectionPack(AttackPack):
                     yield Evidence(
                         kind=EvidenceKind.ERROR,
                         engine=engine,
-                        summary=f"{hello.scheme}-{level}: not checked, harness refused: {exc}",
+                        summary=(
+                            f"{fo.display_name(hello.scheme, level)}: not checked,"
+                            f" harness refused: {exc}"
+                        ),
                         outcome=Outcome.OBSERVED,
                         data={"scheme": hello.scheme.value, "level": level},
                     )

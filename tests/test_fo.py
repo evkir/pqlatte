@@ -61,6 +61,11 @@ def test_rejection_key_checks_lengths() -> None:
         fo.dk_bytes(256)
 
 
+def test_display_name() -> None:
+    assert fo.display_name(Scheme.MLKEM, 512) == "ML-KEM-512"
+    assert fo.display_name(Scheme.KYBER_R3, 768) == "Kyber-768"
+
+
 def test_flip() -> None:
     assert fo.flip(b"\x00\x00", 1) == b"\x00\x01"
     assert fo.flip(b"\x0f", 0, 0x80) == b"\x8f"

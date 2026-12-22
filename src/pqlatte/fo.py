@@ -33,6 +33,10 @@ class Scheme(StrEnum):
     KYBER_R3 = "kyber-r3"  # CRYSTALS-Kyber round 3, pre-FIPS
 
 
+def display_name(scheme: Scheme, level: int) -> str:
+    return f"{'ML-KEM' if scheme is Scheme.MLKEM else 'Kyber'}-{level}"
+
+
 def levels() -> tuple[int, ...]:
     return tuple(_RANK)
 

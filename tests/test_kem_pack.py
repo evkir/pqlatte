@@ -101,7 +101,7 @@ def test_refused_level_is_not_checked_rather_than_failed() -> None:
     (ev,) = results
     assert isinstance(ev, Evidence)
     assert ev.outcome is Outcome.OBSERVED
-    assert ev.summary == "ml-kem-512: not checked, harness refused: keygen: level not built"
+    assert ev.summary == "ML-KEM-512: not checked, harness refused: keygen: level not built"
 
 
 def test_dead_harness_fails_the_run() -> None:
