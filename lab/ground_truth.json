@@ -235,6 +235,58 @@
           "implicit_rejection": "ok"
         }
       }
+    },
+    "kem-harness": {
+      "mode": "harness",
+      "pack": "mlkem-implicit-rejection",
+      "requires": "cpu avx2=1",
+      "targets": {
+        "kem-wolfssl-5.9.1-avx2": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/local/bin/pqlatte-kem-harness pqlatte-lab/wolfssl:5.9.1-avx2",
+          "expect": {
+            "512": "passed roundtrip=1 checked=768 accepted=0 wrong=0",
+            "768": "passed roundtrip=1 checked=1088 accepted=0 wrong=0",
+            "1024": "failed roundtrip=1 checked=1568 accepted=23[1537..1567] wrong=0"
+          },
+          "vulnerable": true
+        },
+        "kem-wolfssl-5.9.1-c": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/local/bin/pqlatte-kem-harness pqlatte-lab/wolfssl:5.9.1-c",
+          "expect": {
+            "512": "passed roundtrip=1 checked=768 accepted=0 wrong=0",
+            "768": "passed roundtrip=1 checked=1088 accepted=0 wrong=0",
+            "1024": "passed roundtrip=1 checked=1568 accepted=0 wrong=0"
+          },
+          "vulnerable": false
+        },
+        "kem-wolfssl-5.9.2-avx2": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/local/bin/pqlatte-kem-harness pqlatte-lab/wolfssl:5.9.2-avx2",
+          "expect": {
+            "512": "passed roundtrip=1 checked=768 accepted=0 wrong=0",
+            "768": "passed roundtrip=1 checked=1088 accepted=0 wrong=0",
+            "1024": "passed roundtrip=1 checked=1568 accepted=0 wrong=0"
+          },
+          "vulnerable": false
+        },
+        "kem-pqc-kyber-0.7.1-avx2": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/local/bin/pqlatte-kem-harness pqlatte-lab/pqc-kyber:0.7.1-avx2",
+          "expect": {
+            "512": "unchecked",
+            "768": "failed roundtrip=1 checked=1088 accepted=0 wrong=1088[0..1087]",
+            "1024": "unchecked"
+          },
+          "vulnerable": true
+        },
+        "kem-pqc-kyber-0.7.1-ref": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/local/bin/pqlatte-kem-harness pqlatte-lab/pqc-kyber:0.7.1-ref",
+          "expect": {
+            "512": "unchecked",
+            "768": "passed roundtrip=1 checked=1088 accepted=0 wrong=0",
+            "1024": "unchecked"
+          },
+          "vulnerable": false
+        }
+      }
     }
   }
 }
