@@ -15,15 +15,35 @@ from pqlatte.evidence import Evidence, EvidenceKind, Finding
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
 
 DEFAULT_PORT = 443
-FORCED: tuple[str, ...] = ("X25519MLKEM768",)
+# Every PQ group OpenSSL 3.5 knows, hybrids first. Offering only X25519MLKEM768
+# here once made a server with SecP256r1MLKEM768 alone look ABSENT.
+FORCED: tuple[str, ...] = (
+    "X25519MLKEM768",
+    "SecP256r1MLKEM768",
+    "SecP384r1MLKEM1024",
+    "MLKEM768",
+    "MLKEM1024",
+    "MLKEM512",
+)
 # Fatal alerts that mean "no common group" rather than a broken peer.
 REFUSALS = frozenset({"handshake_failure", "insufficient_security"})
 
-# Key share order of real clients: browsers put the hybrid first, older or
-# conservative stacks put the classical group first and accept a PQ HRR.
+# Generic client group orders, not fingerprints of named products. Each keeps
+# P-256 and P-384 as classical fallbacks, as real stacks do, so a server
+# without X25519 is still reached. pq-first key-shares the X25519 hybrid
+# (browser-like), classical-first key-shares X25519 and accepts a PQ HRR,
+# nist-pq-first prefers the NIST-curve hybrids (FIPS / CNSA 2.0 leaning).
 PROFILES: dict[str, tuple[str, ...]] = {
-    "pq-first": ("X25519MLKEM768", "X25519"),
-    "classical-first": ("X25519", "X25519MLKEM768"),
+    "pq-first": ("X25519MLKEM768", "X25519", "secp256r1", "secp384r1"),
+    "classical-first": ("X25519", "X25519MLKEM768", "secp256r1", "secp384r1"),
+    "nist-pq-first": (
+        "SecP256r1MLKEM768",
+        "SecP384r1MLKEM1024",
+        "X25519MLKEM768",
+        "secp256r1",
+        "secp384r1",
+        "X25519",
+    ),
 }
 
 
@@ -43,9 +63,9 @@ def pq_capability(hs: Handshake) -> bool | None:
 def capability_evidence(hs: Handshake, engine: str) -> Evidence:
     """Evidence of the forced probe, attached to the verdicts that rest on it."""
     if hs.ok:
-        summary = f"forced probe {':'.join(FORCED)}: selected {hs.group}"
+        summary = f"forced probe (all PQ groups): selected {hs.group}"
     else:
-        summary = f"forced probe {':'.join(FORCED)}: refused ({hs.peer_alert or 'no alert'})"
+        summary = f"forced probe (all PQ groups): refused ({hs.peer_alert or 'no alert'})"
     return Evidence(
         kind=EvidenceKind.SELECTED_GROUP if hs.ok else EvidenceKind.ERROR,
         engine=engine,
@@ -57,7 +77,7 @@ def capability_evidence(hs: Handshake, engine: str) -> Evidence:
 class TlsPqNegotiationPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="tls-pq-negotiation",
-        version="0.1.0",
+        version="0.2.0",
         summary="TLS 1.3: is ML-KEM negotiated for real client key-share orders",
         surfaces=frozenset({Surface.TLS}),
         references=(
