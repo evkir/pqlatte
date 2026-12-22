@@ -14,6 +14,7 @@ from typer.testing import CliRunner
 from pqlatte.builtin_packs.tls_negotiation import PROFILES, TlsPqNegotiationPack
 from pqlatte.cli import EXIT_BELOW_THRESHOLD, app
 from pqlatte.engine import aggregate
+from pqlatte.engines.openssl import groups_arg
 from pqlatte.packs import RunContext
 from pqlatte.verdict import Verdict
 
@@ -41,6 +42,14 @@ def tls_targets() -> dict[str, dict[str, str]]:
 
 def test_every_ground_truth_target_has_a_port() -> None:
     assert set(tls_targets()) == set(PORTS)
+
+
+def test_pack_profiles_match_the_lab_profiles() -> None:
+    suite = json.loads(GROUND_TRUTH.read_text())["suites"]["tls"]["profiles"]
+    lab = {n: p["groups"] for n, p in suite.items() if p["role"] == "realistic"}
+    pack = {n: groups_arg(o) for n, o in PROFILES.items()}
+    # Without any "*" OpenSSL key-shares the first group, like the generic orders.
+    assert {n: g if "*" in g else f"*{g}" for n, g in lab.items()} == pack
 
 
 @pytest.mark.lab

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from pqlatte.engines import EngineUnavailable
+from pqlatte.tls import Offer
 
 ENV_BINARY = "PQLATTE_OPENSSL"
 MIN_VERSION = (3, 5, 0)
@@ -41,9 +42,7 @@ class Handshake:
 class TlsEngine(Protocol):
     name: str
 
-    def handshake(
-        self, host: str, port: int, groups: tuple[str, ...], timeout_s: float
-    ) -> Handshake: ...
+    def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake: ...
 
 
 def parse_version(text: str) -> tuple[int, int, int]:
@@ -75,6 +74,11 @@ def _host_port(host: str, port: int) -> str:
     return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
 
 
+def groups_arg(offer: Offer) -> str:
+    """The ``-groups`` value; ``*`` marks the groups that get a key share."""
+    return ":".join(f"*{g}" if g in offer.key_shares else g for g in offer.groups)
+
+
 class OpenSSLEngine:
     name = "openssl-s_client"
 
@@ -99,11 +103,9 @@ class OpenSSLEngine:
             check=False,
         )
 
-    def handshake(
-        self, host: str, port: int, groups: tuple[str, ...], timeout_s: float
-    ) -> Handshake:
+    def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake:
         args = ["s_client", "-connect", _host_port(host, port), "-tls1_3"]
-        args += ["-groups", ":".join(groups), "-msg"]
+        args += ["-groups", groups_arg(offer), "-msg"]
         try:
             proc = self._run(args, timeout_s=timeout_s)
         except subprocess.TimeoutExpired:

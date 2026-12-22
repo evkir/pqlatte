@@ -10,6 +10,7 @@ from pqlatte.engines.openssl import (
     parse_s_client,
     parse_version,
 )
+from pqlatte.tls import Offer, offer
 
 FIXTURES = Path(__file__).parent / "fixtures" / "s_client"
 
@@ -77,7 +78,9 @@ def test_engine_runs_s_client_and_parses(tmp_path: Path) -> None:
     fixture = FIXTURES / "hrr_to_pq.txt"
     engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", f"cat '{fixture}'; exit 0"))
     assert engine.version == (3, 5, 10)
-    hs = engine.handshake("::1", 4433, ("X25519", "X25519MLKEM768"), timeout_s=5)
+    hs = engine.handshake(
+        "::1", 4433, Offer(("X25519", "X25519MLKEM768"), ("X25519",)), timeout_s=5
+    )
     assert (hs.ok, hs.group, hs.hrr) == (True, "X25519MLKEM768", True)
     argv = (tmp_path / "argv").read_text().split()
     assert argv == [
@@ -86,7 +89,7 @@ def test_engine_runs_s_client_and_parses(tmp_path: Path) -> None:
         "[::1]:4433",
         "-tls1_3",
         "-groups",
-        "X25519:X25519MLKEM768",
+        "*X25519:X25519MLKEM768",
         "-msg",
     ]
 
@@ -94,14 +97,14 @@ def test_engine_runs_s_client_and_parses(tmp_path: Path) -> None:
 def test_engine_reads_stderr_too(tmp_path: Path) -> None:
     fixture = FIXTURES / "connect_refused.txt"
     engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", f"cat '{fixture}' >&2; exit 1"))
-    hs = engine.handshake("127.0.0.1", 1, ("X25519MLKEM768",), timeout_s=5)
+    hs = engine.handshake("127.0.0.1", 1, offer("X25519MLKEM768"), timeout_s=5)
     assert "Connection refused" in hs.transcript
     assert not hs.ok
 
 
 def test_engine_timeout_is_not_a_refusal(tmp_path: Path) -> None:
     engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", "sleep 5"))
-    hs = engine.handshake("127.0.0.1", 4433, ("X25519MLKEM768",), timeout_s=0.2)
+    hs = engine.handshake("127.0.0.1", 4433, offer("X25519MLKEM768"), timeout_s=0.2)
     assert (hs.ok, hs.peer_alert, hs.transcript) == (False, None, "")
 
 

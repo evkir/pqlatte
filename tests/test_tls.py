@@ -1,7 +1,7 @@
 import pytest
 
 from pqlatte.evidence import Evidence, EvidenceKind
-from pqlatte.tls import PQ_GROUPS, Observation, classify, parse_probe
+from pqlatte.tls import PQ_GROUPS, Observation, Offer, classify, offer, parse_probe
 from pqlatte.verdict import Verdict
 
 PQ_FIRST = ("X25519MLKEM768", "X25519")
@@ -86,3 +86,15 @@ def test_capability_evidence_backs_supported_and_absent_only() -> None:
         "t", obs(PQ_FIRST, True, "X25519MLKEM768"), pq_capable=True, capability_evidence=probe
     )
     assert probe not in f.evidence
+
+
+def test_offer_defaults_to_one_key_share() -> None:
+    assert offer("X25519MLKEM768", "X25519") == Offer(
+        ("X25519MLKEM768", "X25519"), ("X25519MLKEM768",)
+    )
+
+
+@pytest.mark.parametrize("shares", [(), ("secp384r1",), ("X25519", "X25519MLKEM768")])
+def test_offer_rejects_shares_a_client_cannot_send(shares: tuple[str, ...]) -> None:
+    with pytest.raises(ValueError, match="key"):
+        Offer(("X25519MLKEM768", "X25519"), shares)
