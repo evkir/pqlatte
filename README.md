@@ -53,10 +53,17 @@ targets ─► attack packs ─► engines ─► evidence ─► findings ─�
 
 | Pack | Surface | Engine | Question |
 |---|---|---|---|
-| `tls-pq-negotiation` | TLS 1.3 | OpenSSL 3.5+ `s_client` | Is ML-KEM selected for X25519-hybrid, classical-first and NIST-hybrid clients, or only supported? |
+| `tls-pq-negotiation` | TLS 1.3 | OpenSSL 3.5+ `s_client` | Is ML-KEM selected for the default offers of Chrome, Firefox, Go, OpenSSL and Java (and three synthetic orders), or only supported? |
 | `ssh-pq-kex` | SSH | OpenSSH 9.9+ `ssh -vv` | Do ML-KEM-first and sntrup-first clients both end up on a PQ hybrid key exchange? |
 | `mlkem-implicit-rejection` | KEM library | `harness:<command>` speaking `pqlatte-kem-harness/1` | Does every mutated ciphertext decapsulate to the FIPS 203 rejection key `J(z‖c)` (Kyber r3: `KDF(z‖H(c))`)? |
 | `mlkem-wycheproof` | KEM library | same harness | Does the library pass every Wycheproof ML-KEM vector (keygen from seed, decapsulation incl. malleable ciphertexts, refusal of malformed input)? |
+
+The TLS client profiles (`src/pqlatte/clients.py`) reproduce each client's group
+order and key shares, not its whole ClientHello: a server that reacts to JA3/JA4
+fingerprints may answer the real product differently. Chrome, Go and OpenSSL
+profiles are tested against recorded ClientHellos; Firefox and Java are read
+from release sources. OpenSSL 4.x is not covered: its default list has an SM2
+hybrid the 3.5 engine cannot send.
 
 The KEM pack compares each answer with the exact rejection key, not just with
 the original secret, so it also catches a rejection step that is skipped

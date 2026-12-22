@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterator
 from typing import ClassVar
 
 from pqlatte import targets, tls
+from pqlatte.clients import CLIENTS
 from pqlatte.engines.openssl import Handshake, OpenSSLEngine, TlsEngine
 from pqlatte.evidence import Evidence, EvidenceKind, Finding
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
@@ -45,7 +46,7 @@ GENERIC: dict[str, tls.Offer] = {
         "X25519",
     ),
 }
-PROFILES: dict[str, tls.Offer] = GENERIC
+PROFILES: dict[str, tls.Offer] = GENERIC | {n: c.offer for n, c in CLIENTS.items()}
 
 
 def parse_target(target: str) -> tuple[str, int]:
@@ -83,7 +84,7 @@ def capability_evidence(hs: Handshake, engine: str) -> Evidence:
 class TlsPqNegotiationPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="tls-pq-negotiation",
-        version="0.2.0",
+        version="0.3.0",
         summary="TLS 1.3: is ML-KEM negotiated for real client key-share orders",
         surfaces=frozenset({Surface.TLS}),
         references=(

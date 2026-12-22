@@ -12,6 +12,7 @@ from pqlatte.builtin_packs.tls_negotiation import (
     parse_target,
     pq_capability,
 )
+from pqlatte.clients import CLIENTS
 from pqlatte.engine import aggregate
 from pqlatte.engines.openssl import Handshake
 from pqlatte.evidence import EvidenceKind
@@ -193,12 +194,18 @@ def test_pack_is_registered_as_entry_point() -> None:
     assert reg.packs.get("tls-pq-negotiation") is TlsPqNegotiationPack
 
 
+def test_default_profiles_are_generic_orders_plus_real_clients() -> None:
+    assert TlsPqNegotiationPack.default_profiles == (*GENERIC, *CLIENTS)
+    assert not GENERIC.keys() & CLIENTS.keys()
+
+
 def test_key_shares_reach_the_evidence() -> None:
-    offer = GENERIC["classical-first"]
-    engine = FakeEngine({FORCED: hs(True, PQ), offer: hs(True, "X25519")})
-    ctx = RunContext(target="h", peer_profiles=("classical-first",))
+    offer = CLIENTS["go-1.26.12"].offer
+    engine = FakeEngine({FORCED: hs(True, PQ), offer: hs(True, "secp384r1")})
+    ctx = RunContext(target="h", peer_profiles=("go-1.26.12",))
     (finding,) = TlsPqNegotiationPack(lambda: engine).run(ctx)
-    assert finding.evidence[0].data["key_shares"] == ["X25519"]
+    assert finding.verdict is Verdict.SUPPORTED
+    assert finding.evidence[0].data["key_shares"] == ["X25519MLKEM768", "secp384r1"]
 
 
 def test_every_profile_offers_pq_and_nist_fallbacks() -> None:
