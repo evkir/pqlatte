@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Iterable
@@ -267,8 +268,8 @@ def test_target_no_selected_pack_accepts(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def flat(text: str) -> str:
-    """Typer wraps errors in a box; undo that."""
-    return " ".join(text.replace("│", " ").split())
+    """Typer wraps errors in a box and colors them on GitHub Actions; undo both."""
+    return " ".join(re.sub(r"\x1b\[[0-9;]*m", "", text).replace("│", " ").split())
 
 
 def test_network_targets_need_a_scope(monkeypatch: pytest.MonkeyPatch) -> None:
