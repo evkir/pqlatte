@@ -113,6 +113,46 @@ services:
     environment: { TLS_GROUPS: "SecP384r1MLKEM1024:secp384r1" }
     ports: ["127.0.0.1:14438:4433"]
 
+  # --- Key-share checks (tls-key-share-checks pack): wolfSSL's example server.
+  # All three negotiate ML-KEM; they differ in what they check first.
+
+  # Uses ML-KEM keys with coefficients >= q (checked since 5.9.0) and P-256 /
+  # P-384 points off the curve (checked in default builds since 5.9.1).
+  tls-wolfssl-5.8.4:
+    <<: *hardening
+    image: pqlatte-lab/wolfssl-tls:5.8.4
+    pull_policy: never
+    build:
+      context: ./tls-wolfssl
+      args:
+        WOLFSSL_REF: v5.8.4-stable
+        WOLFSSL_COMMIT: 59f4fa568615396fbf381b073b220d1e8d61e4c2
+    ports: ["127.0.0.1:14441:4433"]
+
+  # ML-KEM check present, curve check still missing.
+  tls-wolfssl-5.9.0:
+    <<: *hardening
+    image: pqlatte-lab/wolfssl-tls:5.9.0
+    pull_policy: never
+    build:
+      context: ./tls-wolfssl
+      args:
+        WOLFSSL_REF: v5.9.0-stable
+        WOLFSSL_COMMIT: 922d04b3568c6428a9fb905ddee3ef5a68db3108
+    ports: ["127.0.0.1:14442:4433"]
+
+  # Refuses everything with illegal_parameter.
+  tls-wolfssl-5.9.6:
+    <<: *hardening
+    image: pqlatte-lab/wolfssl-tls:5.9.6
+    pull_policy: never
+    build:
+      context: ./tls-wolfssl
+      args:
+        WOLFSSL_REF: v5.9.6-stable
+        WOLFSSL_COMMIT: e45c9bb894c69176b7c1b8c45aa04fbe258a3370
+    ports: ["127.0.0.1:14443:4433"]
+
   # --- SSH: the client's KexAlgorithms order decides, the server only filters.
 
   # OpenSSH 9.6 defaults: sntrup761x25519 (PQ, not NIST), no ML-KEM yet.
@@ -201,6 +241,14 @@ services:
       context: ./kem-pqc-kyber
       args:
         FEATURES: ""
+
+  # Engine of the tls-key-share-checks pack (GPLv2, a separate program).
+  tlsfuzzer:
+    <<: *hardening
+    profiles: [tools]
+    image: pqlatte-lab/tlsfuzzer:51aad6e
+    pull_policy: never
+    build: ./tlsfuzzer
 
   # Clients used by verify.py; idle until `docker compose run`.
   ssh-client:
