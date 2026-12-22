@@ -12,7 +12,8 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 # npm checks the registry integrity hash of the pinned version.
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
- && npm install -g --no-audit --no-fund "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+ && npm install -g --no-audit --no-fund --fetch-retries=5 --fetch-retry-maxtimeout=120000 \
+      "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
  && npm cache clean --force \
  && claude --version
 
@@ -25,10 +26,8 @@ RUN tar xzf /tmp/uv.tgz -C /usr/local/bin --strip-components=1 && rm /tmp/uv.tgz
 COPY managed-settings.json /etc/claude-code/managed-settings.json
 COPY entrypoint.sh /usr/local/bin/agent-entrypoint
 
-ENV ANTHROPIC_BASE_URL=http://127.0.0.1:11434 \
-    ANTHROPIC_AUTH_TOKEN=ollama \
-    ANTHROPIC_API_KEY= \
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+# Ollama endpoint and dummy auth come from agent/run.sh (docker run -e).
+ENV CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
     DISABLE_AUTOUPDATER=1 \
     HOME=/home/agent \
     UV_CACHE_DIR=/tmp/uv-cache \

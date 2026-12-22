@@ -46,6 +46,7 @@ base=$(git -C "$work" rev-parse HEAD)
 sandbox=(docker run --rm --network host --user "$(id -u):$(id -g)"
   --cap-drop ALL --security-opt no-new-privileges --read-only
   --tmpfs /tmp:exec --tmpfs "/home/agent:uid=$(id -u),gid=$(id -g)"
+  -e ANTHROPIC_BASE_URL="$ollama" -e ANTHROPIC_AUTH_TOKEN=ollama -e ANTHROPIC_API_KEY=
   -v "$repo/$work:/work" "$image")
 
 prompt="$(cat "$task_file")
