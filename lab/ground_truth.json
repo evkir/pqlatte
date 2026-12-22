@@ -287,6 +287,58 @@
           "vulnerable": false
         }
       }
+    },
+    "kem-wycheproof": {
+      "mode": "harness",
+      "pack": "mlkem-wycheproof",
+      "requires": "cpu avx2=1",
+      "targets": {
+        "kem-wolfssl-5.9.1-avx2": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/local/bin/pqlatte-kem-harness pqlatte-lab/wolfssl:5.9.1-avx2",
+          "expect": {
+            "512": "passed total=200 failed=- rejection=0",
+            "768": "passed total=201 failed=- rejection=0",
+            "1024": "failed total=202 failed=201,202 rejection=2"
+          },
+          "vulnerable": true
+        },
+        "kem-wolfssl-5.9.1-c": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/local/bin/pqlatte-kem-harness pqlatte-lab/wolfssl:5.9.1-c",
+          "expect": {
+            "512": "passed total=200 failed=- rejection=0",
+            "768": "passed total=201 failed=- rejection=0",
+            "1024": "passed total=202 failed=- rejection=0"
+          },
+          "vulnerable": false
+        },
+        "kem-wolfssl-5.9.2-avx2": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/local/bin/pqlatte-kem-harness pqlatte-lab/wolfssl:5.9.2-avx2",
+          "expect": {
+            "512": "passed total=200 failed=- rejection=0",
+            "768": "passed total=201 failed=- rejection=0",
+            "1024": "passed total=202 failed=- rejection=0"
+          },
+          "vulnerable": false
+        },
+        "kem-pqc-kyber-0.7.1-avx2": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/local/bin/pqlatte-kem-harness pqlatte-lab/pqc-kyber:0.7.1-avx2",
+          "expect": {
+            "512": "unchecked",
+            "768": "unchecked",
+            "1024": "unchecked"
+          },
+          "vulnerable": false
+        },
+        "kem-pqc-kyber-0.7.1-ref": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /usr/local/bin/pqlatte-kem-harness pqlatte-lab/pqc-kyber:0.7.1-ref",
+          "expect": {
+            "512": "unchecked",
+            "768": "unchecked",
+            "1024": "unchecked"
+          },
+          "vulnerable": false
+        }
+      }
     }
   }
 }

@@ -120,6 +120,15 @@ returns `KDF(K'‖H(c'))`, which differs from the original secret for every
 mutation. Comparing with the original secret (the `mlkem-tail` method) counts
 0 accepted here; the harness suite reports all 1088 positions as broken.
 
+### Wycheproof suite (mlkem-wycheproof pack)
+
+The same images run the vendored Wycheproof ML-KEM vectors (200/201/202 per
+level). wolfSSL 5.9.1 AVX2 fails tcId 201 and 202 of ML-KEM-1024, both
+MalleableCiphertext vectors that modify the ciphertext tail: an independent
+confirmation of CVE-2026-10097. 5.9.1 C and 5.9.2 AVX2 pass all 603.
+pqc_kyber is Kyber round 3, so the FIPS 203 vectors do not apply and every
+level is `unchecked`.
+
 ## Adding a target
 
 1. Add a service to `compose.yaml` with a fixed image version and config,
