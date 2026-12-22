@@ -4,8 +4,7 @@
 Handshake suites (tls, ssh): for every target and peer profile, run one
 handshake through the suite's lab client, compare the raw observation with
 ground_truth.json, then build verdicts with pqlatte's own classifier and
-engine and compare those too. One-shot suites (kem): run each target's
-probe once, compare its output and the implicit-rejection outcome. Harness
+engine and compare those too. Harness
 suites (kem-harness): run the suite's pack against each target's harness
 command and compare every level's digest and the vulnerability flag.
 Exit 0 only if everything matches; exit 2 if the lab is not running.
@@ -20,7 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from pqlatte import kem, ssh, tls
+from pqlatte import ssh, tls
 from pqlatte.builtin_packs._harness import level_digests
 from pqlatte.engine import aggregate
 from pqlatte.evidence import Finding
@@ -61,49 +60,6 @@ def probe(client: str, target: str, port: str, offer: str) -> str:
     return lines[-1] if lines else f"<no output, rc={out.returncode}: {out.stderr.strip()[:200]}>"
 
 
-def run_oneshot(target: str) -> list[str]:
-    cmd = [*COMPOSE, "run", "--rm", "-q", "--no-deps", target]
-    try:
-        out = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            cmd, capture_output=True, text=True, timeout=120, check=False
-        )
-    except subprocess.TimeoutExpired:
-        return ["<probe timed out after 120s>"]
-    lines = out.stdout.strip().splitlines()
-    return lines or [f"<no output, rc={out.returncode}: {out.stderr.strip()[:200]}>"]
-
-
-def verify_oneshot(suite: dict[str, Any]) -> int:
-    failures = 0
-    for target, spec in suite["targets"].items():
-        lines = run_oneshot(target)
-        env, body = (lines[0], lines[1:]) if lines[0].startswith("cpu ") else ("", lines)
-        if suite.get("requires") and env != suite["requires"]:
-            print(
-                f"BAD {target:<26} host {env or 'unknown'}, ground truth needs {suite['requires']}"
-            )
-            failures += 1
-            continue
-        want: list[str] = spec["expect"]
-        for i in range(max(len(body), len(want))):
-            got = body[i] if i < len(body) else "<missing>"
-            exp = want[i] if i < len(want) else "<none>"
-            failures += got != exp
-            hint = "" if got == exp else f"  want {exp}"
-            print(f"{'ok ' if got == exp else 'BAD'} {target:<26} {got}{hint}")
-        try:
-            results = [kem.parse_line(b) for b in body]
-            vuln = kem.find_vulnerability(target, results, engine=target)
-            outcome = "ok" if vuln is None else "broken"
-        except ValueError as exc:
-            outcome = f"unparseable ({exc})"
-        good = outcome == spec["implicit_rejection"]
-        failures += not good
-        hint = "" if good else f"  want {spec['implicit_rejection']}"
-        print(f"{'ok ' if good else 'BAD'} {target:<26} implicit rejection {outcome}{hint}")
-    return failures
-
-
 def host_has_avx2() -> bool:
     try:
         return " avx2" in Path("/proc/cpuinfo").read_text()
@@ -138,8 +94,6 @@ def verify_harness(suite: dict[str, Any]) -> int:
 
 
 def verify_suite(name: str, suite: dict[str, Any]) -> int:
-    if suite.get("mode") == "oneshot":
-        return verify_oneshot(suite)
     if suite.get("mode") == "harness":
         return verify_harness(suite)
     parse = PARSERS[name]
@@ -186,7 +140,7 @@ def verify_suite(name: str, suite: dict[str, Any]) -> int:
 def main() -> int:
     truth = json.loads((LAB / "ground_truth.json").read_text())
     suites: dict[str, dict[str, Any]] = truth["suites"]
-    handshake = {n: s for n, s in suites.items() if s.get("mode") not in {"oneshot", "harness"}}
+    handshake = {n: s for n, s in suites.items() if s.get("mode") != "harness"}
     unknown = sorted(set(handshake) - set(PARSERS))
     if unknown:
         print(f"no parser for suite(s): {', '.join(unknown)}", file=sys.stderr)

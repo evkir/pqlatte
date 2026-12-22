@@ -206,36 +206,6 @@
         }
       }
     },
-    "kem": {
-      "mode": "oneshot",
-      "requires": "cpu avx2=1",
-      "targets": {
-        "kem-wolfssl-5.9.1-avx2": {
-          "expect": [
-            "kem=512 ct=768 roundtrip=1 accepted=0 first=- last=-",
-            "kem=768 ct=1088 roundtrip=1 accepted=0 first=- last=-",
-            "kem=1024 ct=1568 roundtrip=1 accepted=23 first=1537 last=1567"
-          ],
-          "implicit_rejection": "broken"
-        },
-        "kem-wolfssl-5.9.1-c": {
-          "expect": [
-            "kem=512 ct=768 roundtrip=1 accepted=0 first=- last=-",
-            "kem=768 ct=1088 roundtrip=1 accepted=0 first=- last=-",
-            "kem=1024 ct=1568 roundtrip=1 accepted=0 first=- last=-"
-          ],
-          "implicit_rejection": "ok"
-        },
-        "kem-wolfssl-5.9.2-avx2": {
-          "expect": [
-            "kem=512 ct=768 roundtrip=1 accepted=0 first=- last=-",
-            "kem=768 ct=1088 roundtrip=1 accepted=0 first=- last=-",
-            "kem=1024 ct=1568 roundtrip=1 accepted=0 first=- last=-"
-          ],
-          "implicit_rejection": "ok"
-        }
-      }
-    },
     "kem-harness": {
       "mode": "harness",
       "pack": "mlkem-implicit-rejection",

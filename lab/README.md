@@ -80,24 +80,6 @@ policy compliance (FIPS 203, CNSA 2.0) is a separate check.
 
 Manual probe: `ssh -vv -p 12223 -o KexAlgorithms=sntrup761x25519-sha512@openssh.com,curve25519-sha256 x@127.0.0.1 2>&1 | grep "kex: algorithm"`
 
-## ML-KEM implementation targets (wolfSSL, one-shot)
-
-`mlkem_tail.c` keygens and encapsulates from fixed seeds, flips one bit in
-every ciphertext byte and decapsulates. FIPS 203 implicit rejection means
-no mutation may return the original shared secret.
-
-| Service | wolfSSL | Path | ML-KEM-1024 mutations accepted | Implicit rejection |
-|---|---|---|---|---|
-| `kem-wolfssl-5.9.1-avx2` | 5.9.1 | AVX2 (`--enable-intelasm`) | **23, bytes 1537-1567** | **broken** (CVE-2026-10097) |
-| `kem-wolfssl-5.9.1-c` | 5.9.1 | generic C | 0 | ok |
-| `kem-wolfssl-5.9.2-avx2` | 5.9.2 | AVX2 | 0 | ok |
-
-The AVX2 compare in 5.7.0-5.9.1 checks 1536 of 1568 ciphertext bytes. Tail
-mutations that leave the decrypted message unchanged are accepted (23 of 32
-with these seeds); the others are caught by re-encryption of the compared
-part. The same release is safe on the C path: version alone does not decide
-exposure, the build and the CPU do. The ground truth requires an AVX2 host.
-
 ## KEM harness targets (mlkem-implicit-rejection pack)
 
 The pack talks `pqlatte-kem-harness/1` to a harness inside each image
@@ -117,8 +99,16 @@ harness cannot do is `unchecked`, never a failure.
 `pqc-kyber:0.7.1-avx2` is the reason the pack checks the rejection key and
 not only the original secret: its `cmov` never copies `z`, so decapsulation
 returns `KDF(K'‖H(c'))`, which differs from the original secret for every
-mutation. Comparing with the original secret (the `mlkem-tail` method) counts
-0 accepted here; the harness suite reports all 1088 positions as broken.
+mutation. Comparing with the original secret only (what the lab's first
+probe, `mlkem-tail`, did) counts 0 accepted here; the harness suite reports
+all 1088 positions as broken.
+
+wolfSSL 5.7.0-5.9.1 AVX2 compares 1536 of 1568 ML-KEM-1024 ciphertext bytes.
+Tail mutations that leave the decrypted message unchanged return the
+original key (23 of 32 with these seeds); the others are caught by
+re-encryption of the compared part. The same release is safe on the C path:
+version alone does not decide exposure, the build and the CPU do. The KEM
+ground truth requires an AVX2 host.
 
 ### Wycheproof suite (mlkem-wycheproof pack)
 
