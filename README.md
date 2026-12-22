@@ -41,11 +41,12 @@ run was **complete**.
 ## Architecture
 
 ```
-targets ─► attack packs ─► engines ─► evidence ─► findings ─► verdict engine ─► report
-             (plugins)     (OpenSSL 3.5, OpenSSH,           (per peer)   (floor/ceiling)
-                            tlsfuzzer, KEM harness)
+targets ─► scope ─► attack packs ─► engines ─► evidence ─► findings ─► verdict engine ─► report
+                       (plugins)     (OpenSSL 3.5, OpenSSH,           (per peer)   (floor/ceiling)
+                                      tlsfuzzer, KEM harness)
 ```
 
+- **Scope** decides what may be tested before anything connects.
 - **Attack packs** are plugins discovered via the `pqlatte.packs` entry point.
 - **Engines** are existing, proven tools that PQLatte orchestrates rather than
   re-implements. The core has no hard dependency on liboqs.
@@ -55,8 +56,6 @@ targets ─► attack packs ─► engines ─► evidence ─► findings ─�
 
 Part of the v0.1.0 plan, absent from the code today:
 
-- scope enforcement: an explicit list of authorized targets, rate limits and an
-  audit log. Until it exists, the operator alone decides what is tested;
 - X.509 and PKI inspection, and an inventory of classical RSA/ECC use;
 - ML-DSA and SLH-DSA checks;
 - a liboqs adapter, HTML reports and benchmarks.
@@ -85,6 +84,7 @@ that starts the script, for example the lab image:
 
 ```bash
 make build
+export PQLATTE_SCOPE=lab/scope.toml
 export PQLATTE_TLSFUZZER="docker run --rm --network host pqlatte-lab/tlsfuzzer:51aad6e"
 pqlatte scan 127.0.0.1:14441 -p tls-key-share-checks
 ```
@@ -120,9 +120,59 @@ when a scan mixes TLS and SSH ports. Library packs (KEM, signatures) only take
 `harness:<command>` targets and network packs never do; a target that no
 selected pack accepts is a usage error.
 
+## Scope
+
+A network target is tested only if a scope file authorizes it. Without one the
+scan is refused; there is no flag to turn this off.
+
+```toml
+# scope.toml
+version = 1
+name = "ACME staging, December"
+expires = 2026-12-31              # optional, last valid day
+exclude = ["pay.example.com", "10.0.0.5"]
+connections_per_minute = 60       # default, all targets together
+audit_log = "pqlatte-audit.jsonl" # default, next to this file
+
+[[target]]
+host = "example.com"
+ports = [443]
+allow = ["discovery"]             # default
+
+[[target]]
+host = "10.0.0.0/24"
+ports = [22, 8443]                # or "any"
+allow = ["discovery", "active"]
+```
+
+```bash
+pqlatte scope check example.com 10.0.0.5:8443 -s scope.toml   # connects to no target
+pqlatte scan example.com -s scope.toml                        # or $PQLATTE_SCOPE
+```
+
+- **Hosts** are names, addresses or networks. `*` is refused. A name covers its
+  subdomains only with `subdomains = true`. `ports` is mandatory.
+- **`discovery`** packs send only what a normal client sends. **`active`** packs
+  send malformed input. `pqlatte packs show NAME` says which one a pack needs; a
+  third-party pack that does not say counts as active. Both kinds connect to the
+  target: PQLatte has no purely passive pack.
+- **`exclude`** wins over every target and covers subdomains. If an address is
+  excluded, names are resolved first and refused if they point to it.
+- One target that is not authorized stops the scan before the first connection.
+  A pack you did not name with `-p` is only `SKIPPED` if the target allows others.
+- The **audit log** gets one JSON line before and after each pack run, and one
+  per refusal. The report carries the scope's name and SHA-256.
+
+Limits: a name authorizes whatever address it resolves to, and the engine
+resolves it again after the check. The rate limit works because packs call
+`ctx.before_connection()`; a third-party pack that does not is not slowed down.
+`harness:` commands are local programs and need no scope. The scope stops
+mistakes, not an operator who edits the file, and the log is not tamper-proof.
+
 ## Scan
 
 ```bash
+export PQLATTE_SCOPE=scope.toml
 pqlatte scan example.com 10.0.0.5:8443 '[2001:db8::1]:443'
 pqlatte scan example.com -p tls-pq-negotiation -f sarif -o pqlatte.sarif --fail-under negotiated
 ```
@@ -142,11 +192,12 @@ could not be assessed are listed in the metadata, not as assets.
 | Exit | Meaning |
 |---|---|
 | 0 | scan ran; no threshold given or every target met it |
-| 2 | bad arguments, or a pack failed on some target (see the report) |
+| 2 | bad arguments, a target is not authorized, or a pack failed on some target |
 | 3 | a target's floor is below `--fail-under`, or some peer was inconclusive |
 | 4 | a pack proved a vulnerability (one SARIF `fail` result per vulnerability) |
+| 5 | a target got no conclusive result: from any pack, or from a pack named with `-p` |
 
-Codes are checked in the order 2, 4, 3; the first that applies is returned.
+Codes are checked in the order 2, 4, 3, 5; the first that applies is returned.
 
 ## Ground-truth lab
 
@@ -175,14 +226,19 @@ my-pack = "my_pkg.pack:MyPack"
 
 ```python
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
+from pqlatte.scope import Activity
 
 
 class MyPack(AttackPack):
     info = PackInfo(
         name="my-pack", version="0.1.0", summary="What it tests", surfaces=frozenset({Surface.TLS})
     )
+    activity = Activity.DISCOVERY  # default is ACTIVE
+    default_port = 443
 
-    def run(self, ctx: RunContext): ...  # yield pqlatte.evidence.Finding objects
+    # Call ctx.before_connection() before each connection, yield
+    # pqlatte.evidence.Finding objects.
+    def run(self, ctx: RunContext): ...
 ```
 
 ## Legal use
