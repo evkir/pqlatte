@@ -80,3 +80,18 @@ def test_scan_cli_sarif_matches_ground_truth() -> None:
     jsonschema.Draft4Validator(json.loads(SARIF_SCHEMA.read_text())).validate(doc)
     levels = [r["level"] for r in doc["runs"][0]["results"]]
     assert levels == [LEVEL[tls_targets()[n]["floor"]] for n in sorted(PORTS)]
+
+
+@pytest.mark.lab
+@needs_lab
+def test_scan_cli_cbom_lists_the_selected_groups() -> None:
+    target = f"127.0.0.1:{PORTS['tls-pq-p384']}"
+    result = CliRunner().invoke(app, ["scan", target, "-p", "tls-pq-negotiation", "-f", "cbom"])
+    assert result.exit_code == 0
+    doc = json.loads(result.stdout)
+    assert {c["name"] for c in doc["components"]} == {
+        f"TLS 1.3 at {target}",
+        "SecP384r1MLKEM1024",
+        "ML-KEM-1024",
+        "secp384r1",
+    }
