@@ -5,7 +5,7 @@ import pytest
 
 from pqlatte import fo
 from pqlatte.engines import EngineUnavailable
-from pqlatte.engines.kem_harness import HarnessError, KemHarness
+from pqlatte.engines.kem_harness import HarnessError, HarnessRefused, KemHarness
 from pqlatte.fo import Scheme
 
 REF = Path(__file__).parent / "fixtures" / "kem_harness_ref.py"
@@ -49,7 +49,7 @@ def test_rejection_key_of_a_mutated_ciphertext() -> None:
 
 
 def test_err_answer_is_raised() -> None:
-    with ref() as h, pytest.raises(HarnessError, match="keygen: KeyError"):
+    with ref() as h, pytest.raises(HarnessRefused, match="keygen: KeyError"):
         h.keygen(256, SEED)
 
 

@@ -111,7 +111,7 @@ def _text(report: Report) -> str:
             peers = ",".join(f"{p}={x.value}" for p, x in sorted(v.per_peer.items()))
             lines.append(f"{r.target}\t{r.pack}\t{span}\t{peers}")
         else:
-            state = "failed" if r.failed_checks else "passed"
+            state = r.checks_state
             lines.append(
                 f"{r.target}\t{r.pack}\t{state}\t" + " | ".join(c.summary for c in r.checks)
             )

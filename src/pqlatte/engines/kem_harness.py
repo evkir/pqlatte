@@ -41,6 +41,10 @@ class HarnessError(Exception):
     """The harness broke the protocol, timed out, exited or reported an error."""
 
 
+class HarnessRefused(HarnessError):
+    """The harness answered ``err``: it is alive but cannot do this request."""
+
+
 @dataclass(frozen=True)
 class Hello:
     scheme: Scheme
@@ -116,7 +120,7 @@ class KemHarness:
         self._send(*words)
         answer = self._readline().split()
         if answer[:1] == ["err"]:
-            raise HarnessError(f"{words[0]}: {' '.join(answer[1:]) or 'error'}")
+            raise HarnessRefused(f"{words[0]}: {' '.join(answer[1:]) or 'error'}")
         if answer[:1] != ["ok"]:
             raise HarnessError(f"{words[0]}: unexpected answer {' '.join(answer)[:80]!r}")
         return answer[1:]

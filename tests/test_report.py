@@ -191,6 +191,13 @@ def test_sarif_clean_implementation_passes() -> None:
     assert res["message"]["text"] == "harness:x: all rejected"
 
 
+def test_observed_only_checks_are_unchecked_and_open() -> None:
+    r = kem_run("harness:x", check(Outcome.OBSERVED, "ML-KEM-512: not supported"))
+    assert r.checks_state == "unchecked"
+    (res,) = sarif_results(report(r))
+    assert res["kind"] == "open"
+
+
 def test_sarif_failed_check_without_vulnerability_stays_open() -> None:
     (res,) = sarif_results(report(kem_run("harness:x", check(Outcome.FAILED))))
     assert res["kind"] == "open"

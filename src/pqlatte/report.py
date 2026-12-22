@@ -108,6 +108,15 @@ class PackRun(BaseModel):
     def failed_checks(self) -> list[Evidence]:
         return [c for c in self.checks if c.outcome is Outcome.FAILED]
 
+    @property
+    def checks_state(self) -> str:
+        """failed if any check failed, passed if at least one passed, else unchecked."""
+        if self.failed_checks:
+            return "failed"
+        if any(c.outcome is Outcome.PASSED for c in self.checks):
+            return "passed"
+        return "unchecked"
+
 
 class Report(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -173,8 +182,8 @@ def _sarif_vulnerability(run: PackRun, vuln: Vulnerability) -> dict[str, Any]:
 
 
 def _sarif_checks(run: PackRun) -> dict[str, Any]:
-    """Implementation checks with no vulnerability: pass if all passed, else open."""
-    ok = not run.failed_checks
+    """Implementation checks with no vulnerability: pass if they passed, else open."""
+    ok = run.checks_state == "passed"
     return {
         "ruleId": run.pack,
         "locations": _location(run.target),
