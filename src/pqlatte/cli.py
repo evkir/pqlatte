@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from pqlatte import __version__, packs
+from pqlatte.cbom import to_cbom
 from pqlatte.report import Report, to_sarif
 from pqlatte.scan import run_scan
 from pqlatte.verdict import Verdict
@@ -98,6 +99,7 @@ class Format(StrEnum):
     TEXT = "text"
     JSON = "json"
     SARIF = "sarif"
+    CBOM = "cbom"
 
 
 def _text(report: Report) -> str:
@@ -122,11 +124,15 @@ def _text(report: Report) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _render(report: Report, fmt: Format, summaries: dict[str, str]) -> str:
+def _render(report: Report, fmt: Format, infos: dict[str, packs.PackInfo]) -> str:
     if fmt is Format.JSON:
         return report.to_json()
     if fmt is Format.SARIF:
+        summaries = {n: i.summary for n, i in infos.items()}
         return json.dumps(to_sarif(report, summaries), indent=2) + "\n"
+    if fmt is Format.CBOM:
+        surfaces = {n: i.surfaces for n, i in infos.items()}
+        return json.dumps(to_cbom(report, surfaces), indent=2) + "\n"
     return _text(report)
 
 
@@ -174,8 +180,7 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
             )
 
     report = run_scan(targets, selected, peer, timeout)
-    summaries = {n: c.info.summary for n, c in selected.items()}
-    rendered = _render(report, fmt, summaries)
+    rendered = _render(report, fmt, {n: c.info for n, c in selected.items()})
     if output is None:
         typer.echo(rendered, nl=False)
     else:

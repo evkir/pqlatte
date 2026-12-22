@@ -161,6 +161,15 @@ def test_scan_sarif_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
     assert doc["runs"][0]["results"][0]["level"] == "error"
 
 
+def test_scan_cbom_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
+    use_packs(monkeypatch, kem=KemPack)
+    result = runner.invoke(app, ["scan", "harness:x", "--format", "cbom"])
+    assert result.exit_code == EXIT_VULNERABLE
+    doc = json.loads(result.output)
+    assert (doc["bomFormat"], doc["specVersion"]) == ("CycloneDX", "1.7")
+    assert [v["id"] for v in doc["vulnerabilities"]] == ["mlkem-implicit-rejection"]
+
+
 @pytest.mark.parametrize(
     ("threshold", "code"), [("absent", 0), ("supported", EXIT_BELOW_THRESHOLD)]
 )

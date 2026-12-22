@@ -13,7 +13,7 @@ Background research: [Supported, Not Negotiated](https://maseclab.com/research/s
 
 Most PQC tooling answers *"is post-quantum offered?"*. That is the wrong question.
 A server can list `X25519MLKEM768` and still fall back to classical key exchange
-for half of its real clients, or ship an ML-KEM implementation that leaks its
+for every client whose offer does not match its configuration, or ship an ML-KEM implementation that leaks its
 secret key. PQLatte asks two harder questions:
 
 1. **Was PQ actually negotiated** for each realistic client profile?
@@ -98,6 +98,13 @@ Text output is one line per target and pack: `target  pack  floor..ceiling  peer
 `-f json` writes the full report with every finding and its evidence; `-f sarif`
 writes SARIF 2.1.0 where an ABSENT floor is an error, SUPPORTED a warning,
 NEGOTIATED and above a pass, and inconclusive or crashed runs stay open.
+
+`-f cbom` writes a CycloneDX 1.7 CBOM with what the scan observed: endpoints
+with the key exchanges they actually selected per client, libraries with the
+parameter sets that were checked, and proven vulnerabilities. It is evidence for
+a CBOM, not a full one: cipher suites, certificates and source code are not
+looked at, and the document says so (`compositions: incomplete`). Targets that
+could not be assessed are listed in the metadata, not as assets.
 
 | Exit | Meaning |
 |---|---|
