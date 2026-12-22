@@ -4,8 +4,12 @@ from pathlib import Path
 import pytest
 
 from pqlatte import fo, wycheproof
+from pqlatte.builtin_packs._harness import level_digests
+from pqlatte.builtin_packs.kem_wycheproof import KemWycheproofPack
 from pqlatte.engines.kem_harness import KemHarness
-from pqlatte.evidence import Outcome
+from pqlatte.evidence import Evidence, EvidenceKind, Outcome
+from pqlatte.packs import Result, RunContext, load_packs
+from pqlatte.vuln import Severity, Vulnerability
 from pqlatte.wycheproof import KatResult
 
 REF = Path(__file__).parent / "fixtures" / "kem_harness_ref.py"
@@ -85,3 +89,55 @@ def test_accepting_malformed_input_fails() -> None:
 )
 def test_evidence_summary(result: KatResult, text: str) -> None:
     assert text in wycheproof.to_evidence(result, "e").summary
+
+
+def pack(mode: str, *peers: str) -> list[Result]:
+    def factory(argv: list[str], timeout_s: float) -> KemHarness:
+        return KemHarness([sys.executable, str(REF), mode], timeout_s)
+
+    ctx = RunContext(target="harness:ref", peer_profiles=peers)
+    return list(KemWycheproofPack(factory).run(ctx))
+
+
+def test_pack_high_vulnerability_on_rejection_failure() -> None:
+    results = pack("skip-rejection", "768")
+    vuln = results[-1]
+    assert isinstance(vuln, Vulnerability)
+    assert (vuln.id, vuln.severity) == ("mlkem-wycheproof", Severity.HIGH)
+    assert vuln.title == "ML-KEM fails Wycheproof vectors (ML-KEM-768)"
+
+
+def test_pack_medium_vulnerability_without_rejection_failure() -> None:
+    failed = wycheproof.to_evidence(KatResult(level=512, total=200, failed=(3,)), "e")
+    vuln = KemWycheproofPack().vulnerability("harness:x", fo.Scheme.MLKEM, [failed])
+    assert vuln.severity is Severity.MEDIUM
+
+
+class KyberHello(KemHarness):
+    def __init__(self, argv: list[str], timeout_s: float = 10.0) -> None:
+        super().__init__(
+            ["/bin/sh", "-c", "read x; echo 'pqlatte-kem-harness/1 scheme=kyber-r3 impl=k'"],
+            timeout_s,
+        )
+
+
+def test_kyber_harness_is_not_checked() -> None:
+    (ev,) = KemWycheproofPack(KyberHello).run(
+        RunContext(target="harness:k", peer_profiles=("768",))
+    )
+    assert isinstance(ev, Evidence)
+    assert ev.outcome is Outcome.OBSERVED
+    assert ev.summary == "Kyber-768: not checked, mlkem-wycheproof needs ML-KEM"
+
+
+def test_level_digests_cover_every_check_kind() -> None:
+    kat = wycheproof.to_evidence(KatResult(level=1024, total=202, failed=(201, 202)), "e")
+    skipped = Evidence(kind=EvidenceKind.ERROR, engine="e", summary="s", data={"level": 512})
+    assert level_digests([kat, skipped]) == {
+        "1024": "failed total=202 failed=201,202 rejection=0",
+        "512": "unchecked",
+    }
+
+
+def test_pack_is_registered() -> None:
+    assert load_packs().packs["mlkem-wycheproof"] is KemWycheproofPack
