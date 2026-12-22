@@ -54,6 +54,7 @@ targets ─► attack packs ─► engines ─► evidence ─► findings ─�
 | Pack | Surface | Engine | Question |
 |---|---|---|---|
 | `tls-pq-negotiation` | TLS 1.3 | OpenSSL 3.5+ `s_client` | Is ML-KEM selected for the default offers of Chrome, Firefox, Go, OpenSSL and Java (and three synthetic orders), or only supported? |
+| `tls-key-share-checks` (opt-in) | TLS 1.3 | tlsfuzzer `test-tls13-mlkem.py` | Does the server refuse malformed hybrid key shares: ML-KEM coefficients ≥ q, off-curve points, wrong length? |
 | `ssh-pq-kex` | SSH | OpenSSH 9.9+ `ssh -vv` | Do ML-KEM-first and sntrup-first clients both end up on a PQ hybrid key exchange? |
 | `mlkem-implicit-rejection` | KEM library | `harness:<command>` speaking `pqlatte-kem-harness/1` | Does every mutated ciphertext decapsulate to the FIPS 203 rejection key `J(z‖c)` (Kyber r3: `KDF(z‖H(c))`)? |
 | `mlkem-wycheproof` | KEM library | same harness | Does the library pass every Wycheproof ML-KEM vector (keygen from seed, decapsulation incl. malleable ciphertexts, refusal of malformed input)? |
@@ -64,6 +65,26 @@ fingerprints may answer the real product differently. Chrome, Go and OpenSSL
 profiles are tested against recorded ClientHellos; Firefox and Java are read
 from release sources. OpenSSL 4.x is not covered: its default list has an SM2
 hybrid the 3.5 engine cannot send.
+
+`tls-key-share-checks` sends malformed handshakes, so it runs only when named
+with `-p`; use it on servers you may test. It needs tlsfuzzer (GPLv2, a separate
+program that is not shipped with PQLatte). `$PQLATTE_TLSFUZZER` is the command
+that starts the script, for example the lab image:
+
+```bash
+make build
+export PQLATTE_TLSFUZZER="docker run --rm --network host pqlatte-lab/tlsfuzzer:51aad6e"
+pqlatte scan 127.0.0.1:14441 -p tls-key-share-checks
+```
+
+tlsfuzzer fails a server for any answer but a fatal `illegal_parameter`. The
+pack splits that: going on with an invalid key is a vulnerability; a refusal with
+another alert, or a valid point in a forbidden encoding, is a remark. A group
+is judged only if a normal handshake works before and after the probes;
+otherwise it is `unchecked`, which does not change the exit code. Limits: IPv4
+only, no SNI, the server must use TLS 1.3 middlebox compatibility mode, and 4
+ML-KEM coefficients per group are tried, not all of them. A pass means these
+probes were refused, not that the implementation is correct.
 
 The KEM pack compares each answer with the exact rejection key, not just with
 the original secret, so it also catches a rejection step that is skipped
