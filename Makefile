@@ -4,12 +4,13 @@ PY      ?= python
 COMPOSE := docker compose -f lab/compose.yaml
 OPENSSL := .lab/bin/openssl
 SSH     := .lab/bin/ssh
+MODEL   ?= qwen3-coder:30b
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor check lint test build up verify engine lab-test down
+.PHONY: help doctor check lint test build up verify engine lab-test down agent-image agent-selftest agent
 
 help: ## List targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-9s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
 
 doctor: ## Check docker, buildx, venv and the package import
 	@docker info >/dev/null 2>&1 && echo "ok   docker daemon" || { echo "FAIL docker daemon: sudo systemctl start docker"; exit 1; }
@@ -49,3 +50,13 @@ lab-test: engine ## Run the attack packs against the running lab
 
 down: ## Stop the lab and remove its network
 	$(COMPOSE) down -v --remove-orphans
+
+agent-image: ## Build the local-agent sandbox (Claude Code CLI + uv, no credentials)
+	docker build -t pqlatte-agent:local agent
+
+agent-selftest: agent-image ## Check the agent runner with stub agents (no model needed)
+	agent/selftest.sh
+
+agent: ## Run one task with a local model: make agent TASK=agent/tasks/x.md [MODEL=...]
+	@test -n "$(TASK)" || { echo "usage: make agent TASK=path/to/task.md [MODEL=$(MODEL)]"; exit 2; }
+	agent/run.sh $(TASK) $(MODEL)

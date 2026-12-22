@@ -224,3 +224,6 @@ __marimo__/
 
 # Lab tool binaries (make engine)
 .lab/
+
+# Local agent runs (agent/run.sh)
+.agent/
