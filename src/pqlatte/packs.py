@@ -18,7 +18,12 @@ from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from pqlatte.evidence import Finding
+from pqlatte.evidence import Evidence, Finding
+from pqlatte.vuln import Vulnerability
+
+# What a pack may yield: findings (negotiation verdicts), implementation
+# checks (PASSED/FAILED evidence) and the vulnerabilities failures prove.
+Result = Finding | Evidence | Vulnerability
 
 ENTRY_POINT_GROUP = "pqlatte.packs"
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
@@ -63,8 +68,8 @@ class AttackPack(ABC):
     default_profiles: ClassVar[tuple[str, ...]] = ("default",)
 
     @abstractmethod
-    def run(self, ctx: RunContext) -> Iterable[Finding]:
-        """Run the pack against ``ctx.target`` and yield findings."""
+    def run(self, ctx: RunContext) -> Iterable[Result]:
+        """Run the pack against ``ctx.target`` and yield its results."""
 
 
 @dataclass

@@ -12,7 +12,7 @@ from pqlatte.cli import EXIT_BELOW_THRESHOLD, EXIT_PACK_ERROR, app
 from pqlatte.evidence import Finding
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
 from pqlatte.report import Report
-from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack
+from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack, KemPack
 
 runner = CliRunner()
 
@@ -124,6 +124,17 @@ def test_scan_text(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.output.splitlines() == [
         "h:1\tabsent\tabsent..absent\ta=absent,b=absent",
         "h:1\tgood\tsupported..supported\tdefault=supported",
+    ]
+
+
+def test_scan_text_implementation_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    use_packs(monkeypatch, kem=KemPack)
+    result = runner.invoke(app, ["scan", "harness:x", "--peer", "ok"])
+    assert result.output.splitlines() == ["harness:x\tkem\tpassed\tok"]
+    result = runner.invoke(app, ["scan", "harness:x"])
+    assert result.output.splitlines() == [
+        "harness:x\tkem\tfailed\tok | broken",
+        "harness:x\tkem\tVULNERABLE\thigh: bypass",
     ]
 
 

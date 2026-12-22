@@ -6,9 +6,10 @@ from typing import Any
 import jsonschema
 import pytest
 
-from pqlatte.evidence import Evidence, EvidenceKind, Finding
+from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
 from pqlatte.report import PackRun, Report, to_sarif
 from pqlatte.verdict import Verdict
+from pqlatte.vuln import Severity, Vulnerability
 
 SCHEMA = json.loads((Path(__file__).parent / "fixtures" / "sarif-schema-2.1.0.json").read_text())
 T0 = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
@@ -49,7 +50,7 @@ def test_empty_run_is_an_error() -> None:
 
 
 def test_run_needs_exactly_one_of_verdict_and_error() -> None:
-    with pytest.raises(ValueError, match="either a verdict or an error"):
+    with pytest.raises(ValueError, match="verdict, checks or an error"):
         PackRun(pack="x", pack_version="1", target="h")
 
 
@@ -128,3 +129,89 @@ def test_sarif_failed_run_and_invocation() -> None:
 
 def test_sarif_empty_report_is_valid() -> None:
     assert sarif_results(report()) == []
+
+
+# --- implementation checks and vulnerabilities --------------------------------
+
+
+def check(outcome: Outcome, summary: str = "ML-KEM-768: rejection") -> Evidence:
+    return Evidence(kind=EvidenceKind.REJECTION, engine="h", summary=summary, outcome=outcome)
+
+
+def vuln(target: str, severity: Severity = Severity.HIGH) -> Vulnerability:
+    return Vulnerability(
+        id="mlkem-implicit-rejection",
+        title="ML-KEM implicit rejection bypass",
+        target=target,
+        severity=severity,
+        evidence=(check(Outcome.FAILED, "ML-KEM-1024: broken"),),
+    )
+
+
+def kem_run(target: str, *items: Evidence | Vulnerability) -> PackRun:
+    return PackRun.from_results("mlkem-implicit-rejection", "0.1.0", target, items)
+
+
+def test_checks_only_run_has_no_verdict_and_is_never_below() -> None:
+    r = kem_run("harness:x", check(Outcome.PASSED))
+    assert (r.verdict, r.error, r.failed_checks) == (None, None, [])
+    assert not r.below(Verdict.VERIFIED)
+
+
+def test_failed_run_is_below() -> None:
+    assert PackRun.failed("x", "1", "h", "boom").below(Verdict.ABSENT)
+
+
+def test_results_are_split_by_type() -> None:
+    f = finding("h", "p", Verdict.NEGOTIATED)
+    r = PackRun.from_results("x", "1", "h", [f, check(Outcome.FAILED), vuln("h")])
+    assert r.verdict is not None
+    assert (len(r.findings), len(r.checks), len(r.vulnerabilities)) == (1, 1, 1)
+    assert len(report(r).vulnerabilities) == 1
+
+
+def test_nothing_produced_is_an_error() -> None:
+    r = PackRun.from_results("x", "1", "h", [])
+    assert r.error == "pack produced no findings or checks"
+
+
+def test_vulnerability_must_match_the_run_target() -> None:
+    with pytest.raises(ValueError, match="vulnerability target differs"):
+        kem_run("a", check(Outcome.FAILED), vuln("b"))
+
+
+def test_failed_run_cannot_carry_vulnerabilities() -> None:
+    with pytest.raises(ValueError, match="cannot report vulnerabilities"):
+        PackRun(pack="x", pack_version="1", target="h", error="e", vulnerabilities=(vuln("h"),))
+
+
+def test_sarif_clean_implementation_passes() -> None:
+    (res,) = sarif_results(report(kem_run("harness:x", check(Outcome.PASSED, "all rejected"))))
+    assert (res["kind"], res["level"]) == ("pass", "none")
+    assert res["message"]["text"] == "harness:x: all rejected"
+
+
+def test_sarif_failed_check_without_vulnerability_stays_open() -> None:
+    (res,) = sarif_results(report(kem_run("harness:x", check(Outcome.FAILED))))
+    assert res["kind"] == "open"
+
+
+@pytest.mark.parametrize(
+    ("severity", "level"),
+    [(Severity.CRITICAL, "error"), (Severity.MEDIUM, "warning"), (Severity.LOW, "note")],
+)
+def test_sarif_vulnerability(severity: Severity, level: str) -> None:
+    r = kem_run(
+        "harness:x", check(Outcome.FAILED, "ML-KEM-1024: broken"), vuln("harness:x", severity)
+    )
+    (res,) = sarif_results(report(r))
+    assert (res["kind"], res["level"]) == ("fail", level)
+    assert res["properties"]["vulnerability"] == "mlkem-implicit-rejection"
+    assert "ML-KEM-1024: broken" in res["message"]["text"]
+
+
+def test_sarif_keeps_the_verdict_next_to_vulnerabilities() -> None:
+    f = finding("h", "p", Verdict.NEGOTIATED)
+    r = PackRun.from_results("x", "1", "h", [f, check(Outcome.FAILED), vuln("h")])
+    kinds = [x["kind"] for x in sarif_results(report(r))]
+    assert kinds == ["pass", "fail"]

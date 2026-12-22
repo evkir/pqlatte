@@ -102,13 +102,22 @@ class Format(StrEnum):
 def _text(report: Report) -> str:
     lines = []
     for r in report.runs:
-        if r.verdict is None:
-            lines.append(f"{r.target}\t{r.pack}\tERROR\t{r.error}")
-            continue
         v = r.verdict
-        span = f"{v.floor.value}..{v.ceiling.value}" + ("" if v.complete else " (incomplete)")
-        peers = ",".join(f"{p}={x.value}" for p, x in sorted(v.per_peer.items()))
-        lines.append(f"{r.target}\t{r.pack}\t{span}\t{peers}")
+        if r.error is not None:
+            lines.append(f"{r.target}\t{r.pack}\tERROR\t{r.error}")
+        elif v is not None:
+            span = f"{v.floor.value}..{v.ceiling.value}" + ("" if v.complete else " (incomplete)")
+            peers = ",".join(f"{p}={x.value}" for p, x in sorted(v.per_peer.items()))
+            lines.append(f"{r.target}\t{r.pack}\t{span}\t{peers}")
+        else:
+            state = "failed" if r.failed_checks else "passed"
+            lines.append(
+                f"{r.target}\t{r.pack}\t{state}\t" + " | ".join(c.summary for c in r.checks)
+            )
+        lines += [
+            f"{r.target}\t{r.pack}\tVULNERABLE\t{x.severity.value}: {x.title}"
+            for x in r.vulnerabilities
+        ]
     return "\n".join(lines) + "\n"
 
 
