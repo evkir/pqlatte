@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,8 @@ from typer.testing import CliRunner
 
 from pqlatte import __version__, packs
 from pqlatte.cli import EXIT_BELOW_THRESHOLD, EXIT_PACK_ERROR, app
+from pqlatte.evidence import Finding
+from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
 from pqlatte.report import Report
 from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack
 
@@ -50,6 +53,63 @@ def test_packs_list_shows_packs_and_errors(monkeypatch: pytest.MonkeyPatch) -> N
     assert result.exit_code == 1
     assert "good\t0.1.0\ttls\tok" in result.output
     assert "bad\tERROR\timport failed: boom" in result.output
+
+
+def test_packs_show(monkeypatch: pytest.MonkeyPatch) -> None:
+    reg = packs.Registry(packs={"good": GoodPack})
+    monkeypatch.setattr(packs, "load_packs", lambda: reg)
+    result = runner.invoke(app, ["packs", "show", "good"])
+    assert result.exit_code == 0
+    assert "name: good" in result.output
+    assert "version: 0.1.0" in result.output
+    assert "surfaces: tls" in result.output
+    assert "summary: ok" in result.output
+    assert "default peer profiles: default" in result.output
+    assert "references:" not in result.output
+
+
+def test_packs_show_with_references(monkeypatch: pytest.MonkeyPatch) -> None:
+    class PackWithRefs(AttackPack):
+        info = PackInfo(
+            name="refs",
+            version="1.0.0",
+            summary="has refs",
+            surfaces=frozenset({Surface.TLS}),
+            references=("https://example.com/ref1", "https://example.com/ref2"),
+        )
+        default_profiles = ("profile1", "profile2")
+
+        def run(self, ctx: RunContext) -> Iterable[Finding]:
+            return []
+
+    reg = packs.Registry(packs={"refs": PackWithRefs})
+    monkeypatch.setattr(packs, "load_packs", lambda: reg)
+    result = runner.invoke(app, ["packs", "show", "refs"])
+    assert result.exit_code == 0
+    assert "name: refs" in result.output
+    assert "version: 1.0.0" in result.output
+    assert "surfaces: tls" in result.output
+    assert "summary: has refs" in result.output
+    assert "default peer profiles: profile1,profile2" in result.output
+    assert "references:" in result.output
+    assert "  https://example.com/ref1" in result.output
+    assert "  https://example.com/ref2" in result.output
+
+
+def test_packs_show_unknown_pack(monkeypatch: pytest.MonkeyPatch) -> None:
+    reg = packs.Registry(packs={"good": GoodPack}, errors={"bad": "import failed: boom"})
+    monkeypatch.setattr(packs, "load_packs", lambda: reg)
+    result = runner.invoke(app, ["packs", "show", "bad"])
+    assert result.exit_code == 2
+    assert "bad: import failed: boom" in result.output
+
+
+def test_packs_show_not_installed_pack(monkeypatch: pytest.MonkeyPatch) -> None:
+    reg = packs.Registry(packs={"good": GoodPack})
+    monkeypatch.setattr(packs, "load_packs", lambda: reg)
+    result = runner.invoke(app, ["packs", "show", "missing"])
+    assert result.exit_code == 2
+    assert "missing: not installed" in result.output
 
 
 def use_packs(monkeypatch: pytest.MonkeyPatch, **found: type[packs.AttackPack]) -> None:
