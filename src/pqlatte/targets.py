@@ -1,6 +1,32 @@
-"""Network target strings: ``host``, ``host:port``, ``[v6]:port`` or a bare IPv6."""
+"""Target strings.
+
+Network targets: ``host``, ``host:port``, ``[v6]:port`` or a bare IPv6.
+Harness targets: ``harness:<command>``, a local program that speaks a
+harness protocol for a library under test (see pqlatte.engines.kem_harness).
+The command is split like a shell would split it but never run by a shell,
+and it runs with the caller's privileges, like any command they type.
+"""
 
 import ipaddress
+import shlex
+
+HARNESS_PREFIX = "harness:"
+
+
+def is_harness(target: str) -> bool:
+    return target.startswith(HARNESS_PREFIX)
+
+
+def harness_argv(target: str) -> list[str]:
+    if not is_harness(target):
+        raise ValueError(f"not a harness target: {target!r} (expected {HARNESS_PREFIX}<command>)")
+    try:
+        argv = shlex.split(target[len(HARNESS_PREFIX) :])
+    except ValueError as exc:
+        raise ValueError(f"bad harness command in {target!r}: {exc}") from None
+    if not argv:
+        raise ValueError(f"empty harness command in {target!r}")
+    return argv
 
 
 def parse_target(target: str, default_port: int) -> tuple[str, int]:

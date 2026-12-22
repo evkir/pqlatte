@@ -65,8 +65,10 @@ built without OpenSSL, so against real servers that only have RSA or ECDSA
 host keys use a full OpenSSH 9.9+ build; otherwise the result is inconclusive,
 never a false ABSENT.
 
-Packs run against every target given, so pick them with `-p` when a scan mixes
-TLS and SSH ports.
+Network packs run against every network target given, so pick them with `-p`
+when a scan mixes TLS and SSH ports. Library packs (KEM, signatures) only take
+`harness:<command>` targets and network packs never do; a target that no
+selected pack accepts is a usage error.
 
 ## Scan
 

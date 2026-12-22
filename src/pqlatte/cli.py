@@ -166,6 +166,12 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     if not names:
         raise typer.BadParameter("no attack packs installed", param_hint="--pack")
     selected = {n: reg.packs[n] for n in names}
+    for target in targets:
+        if not any(c.accepts(target) for c in selected.values()):
+            raise typer.BadParameter(
+                f"no selected pack accepts {target!r} (library packs take harness:<command>)",
+                param_hint="TARGETS",
+            )
 
     report = run_scan(targets, selected, peer, timeout)
     summaries = {n: c.info.summary for n, c in selected.items()}

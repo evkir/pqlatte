@@ -18,6 +18,7 @@ from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from pqlatte import targets
 from pqlatte.evidence import Evidence, Finding
 from pqlatte.vuln import Vulnerability
 
@@ -35,6 +36,10 @@ class Surface(StrEnum):
     KEM = "kem"
     SIGNATURE = "signature"
     WEB3 = "web3"  # reserved for v0.2
+
+
+# Surfaces tested through a local harness rather than over the network.
+LIBRARY_SURFACES = frozenset({Surface.KEM, Surface.SIGNATURE})
 
 
 class PackInfo(BaseModel):
@@ -66,6 +71,11 @@ class AttackPack(ABC):
     info: ClassVar[PackInfo]
     # Peer profiles run when the caller does not pick any.
     default_profiles: ClassVar[tuple[str, ...]] = ("default",)
+
+    @classmethod
+    def accepts(cls, target: str) -> bool:
+        """Library packs take ``harness:`` targets, the others network targets."""
+        return targets.is_harness(target) == bool(cls.info.surfaces & LIBRARY_SURFACES)
 
     @abstractmethod
     def run(self, ctx: RunContext) -> Iterable[Result]:

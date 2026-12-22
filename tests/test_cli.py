@@ -203,7 +203,15 @@ def test_scan_without_packs(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_vulnerability_beats_threshold_but_not_pack_error(monkeypatch: pytest.MonkeyPatch) -> None:
     use_packs(monkeypatch, absent=AbsentPack, kem=KemPack)
-    result = runner.invoke(app, ["scan", "h", "--fail-under", "negotiated"])
+    result = runner.invoke(app, ["scan", "h", "harness:x", "--fail-under", "negotiated"])
     assert result.exit_code == EXIT_VULNERABLE
+    assert [line.split("\t")[1] for line in result.output.splitlines()] == ["absent", "kem", "kem"]
     use_packs(monkeypatch, crash=CrashPack, kem=KemPack)
-    assert runner.invoke(app, ["scan", "h"]).exit_code == EXIT_PACK_ERROR
+    assert runner.invoke(app, ["scan", "h", "harness:x"]).exit_code == EXIT_PACK_ERROR
+
+
+def test_target_no_selected_pack_accepts(monkeypatch: pytest.MonkeyPatch) -> None:
+    use_packs(monkeypatch, good=GoodPack)
+    result = runner.invoke(app, ["scan", "h", "harness:x"])
+    assert result.exit_code == 2
+    assert "no selected pack accepts 'harness:x'" in result.output

@@ -34,5 +34,6 @@ def run_scan(
         run_pack(packs[name], target, peers, timeout_s)
         for target in targets
         for name in sorted(packs)
+        if packs[name].accepts(target)
     ]
     return Report(started_at=started, runs=tuple(runs))
