@@ -1,0 +1,337 @@
+"""CycloneDX 1.7 CBOM: the cryptography a scan saw in use.
+
+Only observed facts go in. An endpoint is listed once a handshake with it
+completed, with the key exchanges it actually selected; a library is listed
+with the parameter sets a check ran on. Cipher suites, certificates and
+everything else a scan does not look at are missing, so the composition is
+always marked incomplete.
+"""
+
+import uuid
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC
+from typing import Any
+
+from pqlatte import fo
+from pqlatte.evidence import Evidence, EvidenceKind, Outcome
+from pqlatte.fo import Scheme
+from pqlatte.packs import Surface
+from pqlatte.report import INFORMATION_URI, PackRun, Report
+from pqlatte.vuln import Vulnerability
+
+SPEC_VERSION = "1.7"
+SCHEMA = "http://cyclonedx.org/schema/bom-1.7.schema.json"
+
+Json = dict[str, Any]
+
+_PROTOCOLS: dict[Surface, tuple[str, str, str]] = {
+    Surface.TLS: ("tls", "1.3", "TLS 1.3"),
+    Surface.SSH: ("ssh", "2.0", "SSH 2.0"),
+}
+
+
+@dataclass(frozen=True)
+class _Algorithm:
+    name: str
+    properties: Json
+    parts: tuple[str, ...] = ()
+
+    @property
+    def ref(self) -> str:
+        return f"algorithm:{self.name}"
+
+
+def _ecdh(name: str, curve: str) -> _Algorithm:
+    return _Algorithm(
+        name,
+        {
+            "primitive": "key-agree",
+            "algorithmFamily": "ECDH",
+            "ellipticCurve": curve,
+            "cryptoFunctions": ["keygen", "keyderive"],
+            "nistQuantumSecurityLevel": 0,
+        },
+    )
+
+
+def _ffdh(bits: str) -> _Algorithm:
+    return _Algorithm(
+        f"ffdhe{bits}",
+        {
+            "primitive": "key-agree",
+            "algorithmFamily": "FFDH",
+            "parameterSetIdentifier": bits,
+            "cryptoFunctions": ["keygen", "keyderive"],
+            "nistQuantumSecurityLevel": 0,
+        },
+    )
+
+
+_KEM_FUNCTIONS = ["keygen", "encapsulate", "decapsulate"]
+# FIPS 203, section 8: the security category of each parameter set.
+_ML_KEM_CATEGORY = {512: 1, 768: 3, 1024: 5}
+
+
+def _ml_kem(level: int) -> _Algorithm:
+    return _Algorithm(
+        f"ML-KEM-{level}",
+        {
+            "primitive": "kem",
+            "algorithmFamily": "ML-KEM",
+            "parameterSetIdentifier": str(level),
+            "cryptoFunctions": _KEM_FUNCTIONS,
+            "nistQuantumSecurityLevel": _ML_KEM_CATEGORY[level],
+        },
+    )
+
+
+def _kem_without_category(name: str, parameter_set: str) -> _Algorithm:
+    """A KEM NIST did not standardise: no family in CycloneDX and no category."""
+    return _Algorithm(
+        name,
+        {
+            "primitive": "kem",
+            "parameterSetIdentifier": parameter_set,
+            "cryptoFunctions": _KEM_FUNCTIONS,
+        },
+    )
+
+
+def _hybrid(name: str, kem: _Algorithm, classical: _Algorithm) -> _Algorithm:
+    properties: Json = {"primitive": "combiner", "cryptoFunctions": _KEM_FUNCTIONS}
+    if "nistQuantumSecurityLevel" in kem.properties:
+        properties["nistQuantumSecurityLevel"] = kem.properties["nistQuantumSecurityLevel"]
+    return _Algorithm(name, properties, parts=(kem.name, classical.name))
+
+
+_X25519 = _ecdh("x25519", "other/Curve25519")
+_P256 = _ecdh("secp256r1", "secg/secp256r1")
+_P384 = _ecdh("secp384r1", "secg/secp384r1")
+_SNTRUP761 = _kem_without_category("sntrup761", "761")
+
+_KNOWN: dict[str, _Algorithm] = {
+    a.name: a
+    for a in (
+        _X25519,
+        _P256,
+        _P384,
+        _ecdh("secp521r1", "secg/secp521r1"),
+        _ecdh("x448", "other/Curve448"),
+        *(_ffdh(b) for b in ("2048", "3072", "4096", "6144", "8192")),
+        *(_ml_kem(n) for n in _ML_KEM_CATEGORY),
+        _SNTRUP761,
+        _hybrid("X25519MLKEM768", _ml_kem(768), _X25519),
+        _hybrid("SecP256r1MLKEM768", _ml_kem(768), _P256),
+        _hybrid("SecP384r1MLKEM1024", _ml_kem(1024), _P384),
+        _hybrid("mlkem768x25519-sha256", _ml_kem(768), _X25519),
+        _hybrid("sntrup761x25519-sha512", _SNTRUP761, _X25519),
+    )
+}
+# Engine and protocol names for the same algorithm.
+_ALIASES = {
+    "X25519": "x25519",
+    "X448": "x448",
+    "prime256v1": "secp256r1",
+    "MLKEM512": "ML-KEM-512",
+    "MLKEM768": "ML-KEM-768",
+    "MLKEM1024": "ML-KEM-1024",
+    "curve25519-sha256": "x25519",
+    "curve25519-sha256@libssh.org": "x25519",
+    "sntrup761x25519-sha512@openssh.com": "sntrup761x25519-sha512",
+}
+
+
+def _algorithm(name: str) -> _Algorithm:
+    name = _ALIASES.get(name, name)
+    return _KNOWN.get(name) or _Algorithm(name, {"primitive": "unknown"})
+
+
+def _library_algorithm(ev: Evidence) -> _Algorithm | None:
+    """The parameter set a check ran on; None if a pack does not say."""
+    name, level = ev.data.get("scheme"), ev.data.get("level")
+    if name not in set(Scheme) or level not in _ML_KEM_CATEGORY or not isinstance(level, int):
+        return None
+    scheme = Scheme(str(name))
+    if scheme is Scheme.MLKEM:
+        return _ml_kem(level)
+    # Kyber round 3 derives keys differently; it must not be listed as ML-KEM.
+    return _kem_without_category(fo.display_name(scheme, level), str(level))
+
+
+def _property(name: str, value: str) -> Json:
+    return {"name": f"pqlatte:{name}", "value": value}
+
+
+@dataclass
+class _Bom:
+    components: dict[str, Json] = field(default_factory=dict)
+    depends_on: dict[str, set[str]] = field(default_factory=dict)
+    provides: dict[str, set[str]] = field(default_factory=dict)
+    vulnerabilities: list[Json] = field(default_factory=list)
+    not_covered: list[Json] = field(default_factory=list)
+
+    def add_algorithm(self, alg: _Algorithm) -> str:
+        if alg.ref not in self.components:
+            self.components[alg.ref] = {
+                "type": "cryptographic-asset",
+                "bom-ref": alg.ref,
+                "name": alg.name,
+                "cryptoProperties": {
+                    "assetType": "algorithm",
+                    "algorithmProperties": alg.properties,
+                },
+            }
+            self.depends_on[alg.ref] = {self.add_algorithm(_algorithm(p)) for p in alg.parts}
+        return alg.ref
+
+    def add_endpoint(self, run: PackRun, surface: Surface) -> None:
+        selected = _selected(e for f in run.findings for e in f.evidence)
+        if not selected or run.verdict is None:
+            self.skip(run, "no handshake completed")
+            return
+        kind, version, label = _PROTOCOLS[surface]
+        ref = f"protocol:{kind}:{run.target}"
+        algorithms = sorted({self.add_algorithm(_algorithm(g)) for g in selected})
+        v = run.verdict
+        props = [
+            _property("target", run.target),
+            _property("floor", v.floor.value),
+            _property("ceiling", v.ceiling.value),
+            _property("complete", str(v.complete).lower()),
+        ]
+        for f in run.findings:
+            # The first evidence is the peer's own handshake, then the forced probe.
+            got = "".join(f", selected {g}" for g in _selected(f.evidence[:1]))
+            props.append(_property(f"peer:{f.peer_profile}", f.verdict.value + got))
+        self.components[ref] = {
+            "type": "cryptographic-asset",
+            "bom-ref": ref,
+            "name": f"{label} at {run.target}",
+            "cryptoProperties": {
+                "assetType": "protocol",
+                "protocolProperties": {
+                    "type": kind,
+                    "version": version,
+                    "relatedCryptographicAssets": [
+                        {"type": "algorithm", "ref": a} for a in algorithms
+                    ],
+                },
+            },
+            "properties": props,
+        }
+        self.depends_on[ref] = set(algorithms)
+
+    def add_library(self, run: PackRun) -> None:
+        ref = f"library:{run.target}"
+        lib = self.components.setdefault(
+            ref,
+            {
+                "type": "library",
+                "bom-ref": ref,
+                "name": run.checks[0].engine.removeprefix("harness:"),
+                "properties": [_property("target", run.target)],
+            },
+        )
+        for ev in run.checks:
+            alg = _library_algorithm(ev)
+            state = "unchecked" if ev.outcome is Outcome.OBSERVED else ev.outcome.value
+            subject = ev.summary if alg is None else alg.name
+            check = _property(f"check:{run.pack}:{subject}", state)
+            if check not in lib["properties"]:
+                lib["properties"].append(check)
+            if alg is not None and ev.kind is not EvidenceKind.ERROR:
+                self.provides.setdefault(ref, set()).add(self.add_algorithm(alg))
+        for vuln in run.vulnerabilities:
+            self.add_vulnerability(run, vuln, ref)
+
+    def add_vulnerability(self, run: PackRun, vuln: Vulnerability, affected: str) -> None:
+        failed = [e.summary for e in vuln.evidence if e.outcome is Outcome.FAILED]
+        entry: Json = {
+            "bom-ref": f"vulnerability:{run.pack}:{vuln.id}:{run.target}",
+            "id": vuln.id,
+            "source": {"name": "PQLatte", "url": INFORMATION_URI},
+            "ratings": [{"severity": vuln.severity.value, "method": "other"}],
+            "description": vuln.title,
+            "detail": "\n".join(failed),
+            "affects": [{"ref": affected}],
+        }
+        if vuln.cves:
+            entry["references"] = [
+                {
+                    "id": c,
+                    "source": {"name": "NVD", "url": f"https://nvd.nist.gov/vuln/detail/{c}"},
+                }
+                for c in vuln.cves
+            ]
+        if vuln.references:
+            entry["advisories"] = [{"url": u} for u in vuln.references]
+        if entry not in self.vulnerabilities:
+            self.vulnerabilities.append(entry)
+
+    def skip(self, run: PackRun, why: str) -> None:
+        self.not_covered.append(_property(f"not-covered:{run.pack}:{run.target}", why))
+
+    def dependencies(self) -> list[Json]:
+        out = []
+        for ref in sorted(self.components):
+            entry: Json = {"ref": ref}
+            if self.depends_on.get(ref):
+                entry["dependsOn"] = sorted(self.depends_on[ref])
+            if self.provides.get(ref):
+                entry["provides"] = sorted(self.provides[ref])
+            out.append(entry)
+        return out
+
+
+def _selected(evidence: Iterable[Evidence]) -> list[str]:
+    """Key exchanges of completed handshakes (``kex`` is the SSH forced probe's key)."""
+    names = (e.data.get("group") or e.data.get("kex") for e in evidence if e.data.get("ok"))
+    return [n for n in names if isinstance(n, str)]
+
+
+def to_cbom(report: Report, surfaces: Mapping[str, frozenset[Surface]]) -> Json:
+    """Build the BOM. ``surfaces`` maps each pack in the report to its surfaces."""
+    bom = _Bom()
+    for run in report.runs:
+        surface = next((s for s in _PROTOCOLS if s in surfaces.get(run.pack, ())), None)
+        if run.error is not None:
+            bom.skip(run, f"pack failed: {run.error}")
+        elif run.checks:
+            bom.add_library(run)
+        elif run.findings and surface is not None:
+            bom.add_endpoint(run, surface)
+        else:
+            bom.skip(run, "results have no CBOM mapping")
+
+    metadata: Json = {
+        "timestamp": report.finished_at.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+        "lifecycles": [{"phase": "discovery"}],
+        "tools": {
+            "components": [
+                {
+                    "type": "application",
+                    "name": report.tool,
+                    "version": report.tool_version,
+                    "externalReferences": [{"type": "vcs", "url": INFORMATION_URI}],
+                }
+            ]
+        },
+    }
+    if bom.not_covered:
+        metadata["properties"] = bom.not_covered
+    refs = sorted(bom.components)
+    doc: Json = {
+        "$schema": SCHEMA,
+        "bomFormat": "CycloneDX",
+        "specVersion": SPEC_VERSION,
+        "serialNumber": f"urn:uuid:{uuid.uuid4()}",
+        "version": 1,
+        "metadata": metadata,
+        "components": [bom.components[r] for r in refs],
+        "dependencies": bom.dependencies(),
+        "compositions": [{"aggregate": "incomplete", "assemblies": refs}],
+    }
+    if bom.vulnerabilities:
+        doc["vulnerabilities"] = bom.vulnerabilities
+    return doc
