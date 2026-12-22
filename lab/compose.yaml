@@ -100,6 +100,19 @@ services:
     environment: { TLS_GROUPS: "DEFAULT:-X448" }
     ports: ["127.0.0.1:14436:4433"]
 
+  # NIST-curve hybrid only, flat: X25519 clients get X25519, NIST clients get PQ.
+  # Regression target: a forced probe with X25519MLKEM768 alone reported ABSENT here.
+  tls-pq-nist-flat:
+    <<: *openssl-3510
+    environment: { TLS_GROUPS: "SecP256r1MLKEM768:secp256r1:X25519" }
+    ports: ["127.0.0.1:14437:4433"]
+
+  # CNSA 2.0 style: P-384 hybrid and P-384, no X25519 at all.
+  tls-pq-p384:
+    <<: *openssl-3510
+    environment: { TLS_GROUPS: "SecP384r1MLKEM1024:secp384r1" }
+    ports: ["127.0.0.1:14438:4433"]
+
   # --- SSH: the client's KexAlgorithms order decides, the server only filters.
 
   # OpenSSH 9.6 defaults: sntrup761x25519 (PQ, not NIST), no ML-KEM yet.

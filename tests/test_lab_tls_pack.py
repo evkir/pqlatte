@@ -29,6 +29,8 @@ PORTS = {
     "tls-classical": 14434,
     "tls-cve-2026-2673": 14435,
     "tls-cve-2026-2673-fixed": 14436,
+    "tls-pq-nist-flat": 14437,
+    "tls-pq-p384": 14438,
 }
 
 
@@ -64,7 +66,7 @@ def test_scan_cli_sarif_matches_ground_truth() -> None:
     targets = [f"127.0.0.1:{PORTS[n]}" for n in sorted(PORTS)]
     args = ["scan", *targets, "-p", "tls-pq-negotiation", "-f", "sarif"]
     result = CliRunner().invoke(app, [*args, "--fail-under", "negotiated"])
-    assert result.exit_code == EXIT_BELOW_THRESHOLD  # flat, classical and CVE targets
+    assert result.exit_code == EXIT_BELOW_THRESHOLD  # flat, classical, CVE and NIST targets
     doc = json.loads(result.stdout)
     jsonschema.Draft4Validator(json.loads(SARIF_SCHEMA.read_text())).validate(doc)
     levels = [r["level"] for r in doc["runs"][0]["results"]]

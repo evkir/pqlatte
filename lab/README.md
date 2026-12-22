@@ -31,6 +31,8 @@ openssl s_client -connect 127.0.0.1:14433 -tls1_3 -groups X25519:X25519MLKEM768 
 | `tls-classical` | 14434 | 3.5.10 | `X25519:secp256r1` | absent..absent |
 | `tls-cve-2026-2673` | 14435 | 3.5.5 | `DEFAULT:-X448` | **supported..negotiated** |
 | `tls-cve-2026-2673-fixed` | 14436 | 3.5.10 | `DEFAULT:-X448` | negotiated..negotiated |
+| `tls-pq-nist-flat` | 14437 | 3.5.10 | `SecP256r1MLKEM768:secp256r1:X25519` | **supported..negotiated** |
+| `tls-pq-p384` | 14438 | 3.5.10 | `SecP384r1MLKEM1024:secp384r1` | **supported..negotiated** |
 
 In OpenSSL 3.5 group lists, `/` separates preference tiers and `:` separates
 groups inside one tier. Within a tier the server takes any keyshare the client
@@ -41,14 +43,19 @@ already sent; across tiers it sends a HelloRetryRequest for the better group.
 - `tls-cve-2026-2673`: on OpenSSL 3.5.0 to 3.5.5 (and 3.6.0 to 3.6.1) a group
   list built from `DEFAULT` loses its tiers, so the same downgrade happens with
   a config that looks correct. Fixed in 3.5.6 / 3.6.2.
+- `tls-pq-nist-flat` and `tls-pq-p384` have PQ only on NIST curves. Clients
+  that key-share X25519 or X25519MLKEM768 fall back to a classical group;
+  only `nist-pq-first` gets PQ. Before pack 0.2.0 the forced probe offered
+  X25519MLKEM768 alone and reported `tls-pq-nist-flat` as ABSENT.
 
 ## Peer profiles
 
 | Profile | Client groups | Role |
 |---|---|---|
-| `pq-first` | `X25519MLKEM768:X25519` | realistic: key-shares PQ |
-| `classical-first` | `X25519:X25519MLKEM768` | realistic: PQ-capable, key-shares X25519 |
-| `pq-only` | `X25519MLKEM768` | forced: decides supported vs absent |
+| `pq-first` | `X25519MLKEM768:X25519:secp256r1:secp384r1` | realistic: key-shares the X25519 hybrid |
+| `classical-first` | `X25519:X25519MLKEM768:secp256r1:secp384r1` | realistic: PQ-capable, key-shares X25519 |
+| `nist-pq-first` | `SecP256r1MLKEM768:SecP384r1MLKEM1024:X25519MLKEM768:secp256r1:secp384r1:X25519` | realistic: prefers NIST-curve hybrids |
+| `pq-only` | every hybrid and pure ML-KEM group | forced: decides supported vs absent |
 | `classical-only` | `X25519:secp256r1` | control: checked, never classified |
 
 The target verdict is the floor..ceiling range over realistic profiles.
