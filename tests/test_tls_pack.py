@@ -48,26 +48,37 @@ def run(engine: FakeEngine, target: str = "example.test:8443") -> dict[str, Verd
     return {f.peer_profile: f.verdict for f in pack.run(ctx)}
 
 
-def server(forced: Handshake, pq_first: Handshake, classical_first: Handshake) -> FakeEngine:
+def server(
+    forced: Handshake,
+    pq_first: Handshake,
+    classical_first: Handshake,
+    nist_pq_first: Handshake | None = None,
+) -> FakeEngine:
+    """nist-pq-first answers like pq-first unless given."""
     return FakeEngine(
         {
             FORCED: forced,
             PROFILES["pq-first"]: pq_first,
             PROFILES["classical-first"]: classical_first,
+            PROFILES["nist-pq-first"]: nist_pq_first or pq_first,
         }
     )
 
 
 def test_pq_preferring_server_is_negotiated_for_both_orders() -> None:
     engine = server(hs(True, PQ), hs(True, PQ), hs(True, PQ, hrr=True))
-    assert run(engine) == {"pq-first": Verdict.NEGOTIATED, "classical-first": Verdict.NEGOTIATED}
+    assert set(run(engine).values()) == {Verdict.NEGOTIATED}
     assert engine.calls[0] == ("example.test", 8443, FORCED, 3)
 
 
 def test_flat_preference_is_supported_not_negotiated() -> None:
     engine = server(hs(True, PQ), hs(True, PQ), hs(True, "X25519"))
     verdicts = run(engine)
-    assert verdicts == {"pq-first": Verdict.NEGOTIATED, "classical-first": Verdict.SUPPORTED}
+    assert verdicts == {
+        "pq-first": Verdict.NEGOTIATED,
+        "classical-first": Verdict.SUPPORTED,
+        "nist-pq-first": Verdict.NEGOTIATED,
+    }
 
 
 def test_supported_finding_carries_the_forced_probe() -> None:
@@ -87,10 +98,18 @@ def test_forced_probe_offers_every_pq_group() -> None:
 def test_nist_hybrid_only_server_is_not_absent() -> None:
     # Regression: SecP256r1MLKEM768:P-256:X25519 was reported ABSENT when the
     # forced probe offered X25519MLKEM768 alone.
-    engine = server(
-        hs(True, "SecP256r1MLKEM768", hrr=True), hs(True, "X25519", hrr=True), hs(True, "X25519")
+    p256_hybrid = hs(True, "SecP256r1MLKEM768", hrr=True)
+    engine = server(p256_hybrid, hs(True, "X25519", hrr=True), hs(True, "X25519"), p256_hybrid)
+    verdict = aggregate(
+        TlsPqNegotiationPack(lambda: engine).run(
+            RunContext(target="h", peer_profiles=tuple(PROFILES))
+        )
     )
-    assert set(run(engine).values()) == {Verdict.SUPPORTED}
+    assert (verdict.floor, verdict.ceiling, verdict.complete) == (
+        Verdict.SUPPORTED,
+        Verdict.NEGOTIATED,
+        True,
+    )
 
 
 def test_classical_server_is_absent() -> None:
@@ -176,4 +195,20 @@ def test_pack_is_registered_as_entry_point() -> None:
 
 
 def test_default_profiles_are_the_realistic_orders() -> None:
-    assert TlsPqNegotiationPack.default_profiles == ("pq-first", "classical-first")
+    assert TlsPqNegotiationPack.default_profiles == (
+        "pq-first",
+        "classical-first",
+        "nist-pq-first",
+    )
+
+
+def test_every_profile_offers_pq_and_nist_fallbacks() -> None:
+    # A profile without the NIST curves never reaches a P-256/P-384-only server.
+    for groups in PROFILES.values():
+        assert set(groups) & PQ_GROUPS
+        assert {"secp256r1", "secp384r1"} <= set(groups)
+
+
+def test_nist_profile_key_shares_a_nist_hybrid() -> None:
+    assert PROFILES["nist-pq-first"][0] == "SecP256r1MLKEM768"
+    assert "SecP384r1MLKEM1024" in PROFILES["nist-pq-first"]
