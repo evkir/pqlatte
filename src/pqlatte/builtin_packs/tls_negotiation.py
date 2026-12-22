@@ -17,7 +17,7 @@ from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
 DEFAULT_PORT = 443
 # Every PQ group OpenSSL 3.5 knows, hybrids first. Offering only X25519MLKEM768
 # here once made a server with SecP256r1MLKEM768 alone look ABSENT.
-FORCED: tuple[str, ...] = (
+FORCED = tls.offer(
     "X25519MLKEM768",
     "SecP256r1MLKEM768",
     "SecP384r1MLKEM1024",
@@ -28,15 +28,15 @@ FORCED: tuple[str, ...] = (
 # Fatal alerts that mean "no common group" rather than a broken peer.
 REFUSALS = frozenset({"handshake_failure", "insufficient_security"})
 
-# Generic client group orders, not fingerprints of named products. Each keeps
+# Synthetic client orders, for cases no default client covers. Each keeps
 # P-256 and P-384 as classical fallbacks, as real stacks do, so a server
 # without X25519 is still reached. pq-first key-shares the X25519 hybrid
 # (browser-like), classical-first key-shares X25519 and accepts a PQ HRR,
 # nist-pq-first prefers the NIST-curve hybrids (FIPS / CNSA 2.0 leaning).
-PROFILES: dict[str, tuple[str, ...]] = {
-    "pq-first": ("X25519MLKEM768", "X25519", "secp256r1", "secp384r1"),
-    "classical-first": ("X25519", "X25519MLKEM768", "secp256r1", "secp384r1"),
-    "nist-pq-first": (
+GENERIC: dict[str, tls.Offer] = {
+    "pq-first": tls.offer("X25519MLKEM768", "X25519", "secp256r1", "secp384r1"),
+    "classical-first": tls.offer("X25519", "X25519MLKEM768", "secp256r1", "secp384r1"),
+    "nist-pq-first": tls.offer(
         "SecP256r1MLKEM768",
         "SecP384r1MLKEM1024",
         "X25519MLKEM768",
@@ -45,6 +45,7 @@ PROFILES: dict[str, tuple[str, ...]] = {
         "X25519",
     ),
 }
+PROFILES: dict[str, tls.Offer] = GENERIC
 
 
 def parse_target(target: str) -> tuple[str, int]:
@@ -70,7 +71,12 @@ def capability_evidence(hs: Handshake, engine: str) -> Evidence:
         kind=EvidenceKind.SELECTED_GROUP if hs.ok else EvidenceKind.ERROR,
         engine=engine,
         summary=summary,
-        data={"offered": list(FORCED), "group": hs.group, "ok": hs.ok, "alert": hs.peer_alert},
+        data={
+            "offered": list(FORCED.groups),
+            "group": hs.group,
+            "ok": hs.ok,
+            "alert": hs.peer_alert,
+        },
     )
 
 
@@ -85,7 +91,7 @@ class TlsPqNegotiationPack(AttackPack):
             "https://nvd.nist.gov/vuln/detail/CVE-2026-2673",
         ),
     )
-    profiles: ClassVar[dict[str, tuple[str, ...]]] = PROFILES
+    profiles: ClassVar[dict[str, tls.Offer]] = PROFILES
     default_profiles: ClassVar[tuple[str, ...]] = tuple(PROFILES)
 
     def __init__(self, engine_factory: Callable[[], TlsEngine] = OpenSSLEngine) -> None:
@@ -102,11 +108,12 @@ class TlsPqNegotiationPack(AttackPack):
         capable = pq_capability(forced)
         proof = None if capable is None else capability_evidence(forced, engine.name)
         for peer in ctx.peer_profiles:
-            offered = self.profiles[peer]
-            hs = engine.handshake(host, port, offered, ctx.timeout_s)
+            offer = self.profiles[peer]
+            hs = engine.handshake(host, port, offer, ctx.timeout_s)
             obs = tls.Observation(
                 peer_profile=peer,
-                offered=offered,
+                offered=offer.groups,
+                key_shares=offer.key_shares,
                 ok=hs.ok,
                 group=hs.group,
                 hrr=hs.hrr,

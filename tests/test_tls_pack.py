@@ -5,6 +5,7 @@ import pytest
 from pqlatte.builtin_packs.tls_negotiation import (
     DEFAULT_PORT,
     FORCED,
+    GENERIC,
     PROFILES,
     TlsPqNegotiationPack,
     capability_evidence,
@@ -15,7 +16,7 @@ from pqlatte.engine import aggregate
 from pqlatte.engines.openssl import Handshake
 from pqlatte.evidence import EvidenceKind
 from pqlatte.packs import RunContext, load_packs
-from pqlatte.tls import PQ_GROUPS
+from pqlatte.tls import PQ_GROUPS, Offer
 from pqlatte.verdict import Verdict
 
 PQ = "X25519MLKEM768"
@@ -31,20 +32,18 @@ def hs(
 class FakeEngine:
     """Answers by offered group list; records every call."""
 
-    answers: dict[tuple[str, ...], Handshake]
+    answers: dict[Offer, Handshake]
     name: str = "fake-tls"
-    calls: list[tuple[str, int, tuple[str, ...], float]] = field(default_factory=list)
+    calls: list[tuple[str, int, Offer, float]] = field(default_factory=list)
 
-    def handshake(
-        self, host: str, port: int, groups: tuple[str, ...], timeout_s: float
-    ) -> Handshake:
-        self.calls.append((host, port, groups, timeout_s))
-        return self.answers[groups]
+    def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake:
+        self.calls.append((host, port, offer, timeout_s))
+        return self.answers[offer]
 
 
 def run(engine: FakeEngine, target: str = "example.test:8443") -> dict[str, Verdict]:
     pack = TlsPqNegotiationPack(lambda: engine)
-    ctx = RunContext(target=target, peer_profiles=tuple(PROFILES), timeout_s=3)
+    ctx = RunContext(target=target, peer_profiles=tuple(GENERIC), timeout_s=3)
     return {f.peer_profile: f.verdict for f in pack.run(ctx)}
 
 
@@ -58,9 +57,9 @@ def server(
     return FakeEngine(
         {
             FORCED: forced,
-            PROFILES["pq-first"]: pq_first,
-            PROFILES["classical-first"]: classical_first,
-            PROFILES["nist-pq-first"]: nist_pq_first or pq_first,
+            GENERIC["pq-first"]: pq_first,
+            GENERIC["classical-first"]: classical_first,
+            GENERIC["nist-pq-first"]: nist_pq_first or pq_first,
         }
     )
 
@@ -91,8 +90,8 @@ def test_supported_finding_carries_the_forced_probe() -> None:
 
 
 def test_forced_probe_offers_every_pq_group() -> None:
-    assert set(FORCED) == PQ_GROUPS
-    assert len(FORCED) == len(PQ_GROUPS)
+    assert set(FORCED.groups) == PQ_GROUPS
+    assert len(FORCED.groups) == len(PQ_GROUPS)
 
 
 def test_nist_hybrid_only_server_is_not_absent() -> None:
@@ -102,7 +101,7 @@ def test_nist_hybrid_only_server_is_not_absent() -> None:
     engine = server(p256_hybrid, hs(True, "X25519", hrr=True), hs(True, "X25519"), p256_hybrid)
     verdict = aggregate(
         TlsPqNegotiationPack(lambda: engine).run(
-            RunContext(target="h", peer_profiles=tuple(PROFILES))
+            RunContext(target="h", peer_profiles=tuple(GENERIC))
         )
     )
     assert (verdict.floor, verdict.ceiling, verdict.complete) == (
@@ -123,7 +122,7 @@ def test_unreachable_target_is_inconclusive_not_absent() -> None:
     engine = server(down, down, down)
     findings = list(
         TlsPqNegotiationPack(lambda: engine).run(
-            RunContext(target="h", peer_profiles=tuple(PROFILES))
+            RunContext(target="h", peer_profiles=tuple(GENERIC))
         )
     )
     assert {f.verdict for f in findings} == {Verdict.INCONCLUSIVE}
@@ -194,21 +193,21 @@ def test_pack_is_registered_as_entry_point() -> None:
     assert reg.packs.get("tls-pq-negotiation") is TlsPqNegotiationPack
 
 
-def test_default_profiles_are_the_realistic_orders() -> None:
-    assert TlsPqNegotiationPack.default_profiles == (
-        "pq-first",
-        "classical-first",
-        "nist-pq-first",
-    )
+def test_key_shares_reach_the_evidence() -> None:
+    offer = GENERIC["classical-first"]
+    engine = FakeEngine({FORCED: hs(True, PQ), offer: hs(True, "X25519")})
+    ctx = RunContext(target="h", peer_profiles=("classical-first",))
+    (finding,) = TlsPqNegotiationPack(lambda: engine).run(ctx)
+    assert finding.evidence[0].data["key_shares"] == ["X25519"]
 
 
 def test_every_profile_offers_pq_and_nist_fallbacks() -> None:
     # A profile without the NIST curves never reaches a P-256/P-384-only server.
-    for groups in PROFILES.values():
-        assert set(groups) & PQ_GROUPS
-        assert {"secp256r1", "secp384r1"} <= set(groups)
+    for offer in PROFILES.values():
+        assert set(offer.groups) & PQ_GROUPS
+        assert {"secp256r1", "secp384r1"} <= set(offer.groups)
 
 
 def test_nist_profile_key_shares_a_nist_hybrid() -> None:
-    assert PROFILES["nist-pq-first"][0] == "SecP256r1MLKEM768"
-    assert "SecP384r1MLKEM1024" in PROFILES["nist-pq-first"]
+    assert GENERIC["nist-pq-first"].key_shares == ("SecP256r1MLKEM768",)
+    assert "SecP384r1MLKEM1024" in GENERIC["nist-pq-first"].groups

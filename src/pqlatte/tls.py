@@ -8,8 +8,9 @@ SUPPORTED apart from ABSENT.
 """
 
 import re
+from dataclasses import dataclass
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from pqlatte.evidence import Evidence, EvidenceKind, Finding
 from pqlatte.verdict import Verdict
@@ -26,6 +27,32 @@ PQ_GROUPS = frozenset(
     }
 )
 
+
+@dataclass(frozen=True)
+class Offer:
+    """The key-exchange part of a ClientHello.
+
+    ``groups`` is supported_groups in order; ``key_shares`` are the groups the
+    client also sends a key for. Which keys are sent matters as much as the
+    order: a server that finds an acceptable share rarely asks for another.
+    """
+
+    groups: tuple[str, ...]
+    key_shares: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        # RFC 8446, 4.2.8: shares follow the supported_groups order, no repeats.
+        if self.key_shares != tuple(g for g in self.groups if g in self.key_shares):
+            raise ValueError("key_shares must be a subset of groups, in the same order")
+        if not self.key_shares:
+            raise ValueError("at least one key share is required")
+
+
+def offer(*groups: str) -> Offer:
+    """An offer that sends a key for its first group only."""
+    return Offer(groups, groups[:1])
+
+
 _PROBE_LINE = re.compile(r"^ok=(?P<ok>[01]) group=(?P<group>\S+) hrr=(?P<hrr>[01])$")
 
 
@@ -34,6 +61,8 @@ class Observation(BaseModel):
 
     peer_profile: str = Field(min_length=1)
     offered: tuple[str, ...] = Field(min_length=1)
+    # Groups the client sent a key for; empty when the protocol has none (SSH).
+    key_shares: tuple[str, ...] = ()
     ok: bool
     group: str | None = None
     hrr: bool = False
@@ -83,11 +112,19 @@ def classify(
     if not obs.offers_pq:
         raise ValueError(f"peer {obs.peer_profile!r} offers no PQ group; it is a control")
 
+    data: dict[str, JsonValue] = {
+        "offered": list(obs.offered),
+        "group": obs.group,
+        "hrr": obs.hrr,
+        "ok": obs.ok,
+    }
+    if obs.key_shares:
+        data["key_shares"] = list(obs.key_shares)
     ev = Evidence(
         kind=EvidenceKind.SELECTED_GROUP if obs.ok else EvidenceKind.ERROR,
         engine=obs.engine,
         summary=f"selected {obs.group or 'none'}" + (" after HRR" if obs.hrr else ""),
-        data={"offered": list(obs.offered), "group": obs.group, "hrr": obs.hrr, "ok": obs.ok},
+        data=data,
     )
 
     def finding(verdict: Verdict, reason: str | None = None) -> Finding:
