@@ -101,6 +101,7 @@ uv pip install -e ".[dev]"
 git config core.hooksPath .githooks   # commit gate: ruff, mypy, pytest
 pqlatte --version
 pqlatte packs list
+pqlatte packs show NAME
 ```
 
 ## Writing a pack

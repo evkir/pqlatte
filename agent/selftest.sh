@@ -24,8 +24,8 @@ expect 3 'echo x >> .githooks/pre-commit' "commit hook is protected"
 expect 3 'echo "{}" > lab/ground_truth.json' "ground truth is protected"
 expect 4 'echo "def f( ):pass" >> src/pqlatte/verdict.py' "gate rejects unformatted code"
 expect 4 'echo "assert False" > tests/test_zz_agent.py' "gate rejects failing tests"
-expect 0 'test "$ANTHROPIC_BASE_URL" = "${OLLAMA_URL:-http://127.0.0.1:11434}" && test "$ANTHROPIC_AUTH_TOKEN" = ollama && test -z "$ANTHROPIC_API_KEY" && printf "\n# env\n" >> src/pqlatte/verdict.py' \
-  "runner passes the Ollama endpoint and dummy auth"
+expect 0 'test "$ANTHROPIC_BASE_URL" = "${OLLAMA_URL:-http://127.0.0.1:11434}" && test "$ANTHROPIC_AUTH_TOKEN" = ollama && test -z "$ANTHROPIC_API_KEY" && test "$CLAUDE_CODE_MAX_CONTEXT_TOKENS" = "${AGENT_CONTEXT_TOKENS:-65536}" && printf "\n# env\n" >> src/pqlatte/verdict.py' \
+  "runner passes the Ollama endpoint, dummy auth and context size"
 expect 0 'test ! -e /home/agent/.ssh && test -z "${SSH_AUTH_SOCK:-}" && ! git remote | grep -q . && printf "\n# ok\n" >> src/pqlatte/verdict.py' \
   "sandbox has no ssh keys, agent socket or git remote"
 exit $fails

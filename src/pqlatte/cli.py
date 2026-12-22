@@ -67,6 +67,32 @@ def packs_list() -> None:
         raise typer.Exit(code=1)
 
 
+@packs_app.command("show")
+def packs_show(name: str) -> None:
+    """Show details about a pack."""
+    reg = packs.load_packs()
+    cls = reg.packs.get(name)
+    if cls is None:
+        why = reg.errors.get(name, "not installed")
+        typer.echo(f"{name}: {why}", err=True)
+        raise typer.Exit(code=2)
+
+    info = cls.info
+    typer.echo(f"name: {info.name}")
+    typer.echo(f"version: {info.version}")
+    surfaces = ",".join(sorted(s.value for s in info.surfaces))
+    typer.echo(f"surfaces: {surfaces}")
+    typer.echo(f"summary: {info.summary}")
+
+    default_profiles = ",".join(cls.default_profiles)
+    typer.echo(f"default peer profiles: {default_profiles}")
+
+    if info.references:
+        typer.echo("references:")
+        for ref in info.references:
+            typer.echo(f"  {ref}")
+
+
 class Format(StrEnum):
     TEXT = "text"
     JSON = "json"
