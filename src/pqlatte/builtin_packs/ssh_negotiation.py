@@ -14,6 +14,7 @@ from pqlatte import targets, tls
 from pqlatte.engines.openssh import KexResult, OpenSSHEngine, SshEngine
 from pqlatte.evidence import Evidence, EvidenceKind, Finding
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
+from pqlatte.scope import Activity
 from pqlatte.ssh import PQ_KEX
 
 DEFAULT_PORT = 22
@@ -68,6 +69,8 @@ class SshPqKexPack(AttackPack):
     )
     profiles: ClassVar[dict[str, tuple[str, ...]]] = PROFILES
     default_profiles: ClassVar[tuple[str, ...]] = tuple(PROFILES)
+    activity: ClassVar[Activity] = Activity.DISCOVERY
+    default_port: ClassVar[int | None] = DEFAULT_PORT
 
     def __init__(self, engine_factory: Callable[[], SshEngine] = OpenSSHEngine) -> None:
         self._engine_factory = engine_factory
@@ -79,11 +82,13 @@ class SshPqKexPack(AttackPack):
         host, port = targets.parse_target(ctx.target, DEFAULT_PORT)
         engine = self._engine_factory()
 
+        ctx.before_connection()
         forced = engine.key_exchange(host, port, FORCED, ctx.timeout_s)
         capable = pq_capability(forced)
         proof = None if capable is None else capability_evidence(forced, engine.name)
         for peer in ctx.peer_profiles:
             offered = self.profiles[peer]
+            ctx.before_connection()
             r = engine.key_exchange(host, port, offered, ctx.timeout_s)
             obs = tls.Observation(
                 peer_profile=peer,

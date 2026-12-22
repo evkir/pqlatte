@@ -14,6 +14,7 @@ from pqlatte.clients import CLIENTS
 from pqlatte.engines.openssl import Handshake, OpenSSLEngine, TlsEngine
 from pqlatte.evidence import Evidence, EvidenceKind, Finding
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
+from pqlatte.scope import Activity
 
 DEFAULT_PORT = 443
 # Every PQ group OpenSSL 3.5 knows, hybrids first. Offering only X25519MLKEM768
@@ -94,6 +95,8 @@ class TlsPqNegotiationPack(AttackPack):
     )
     profiles: ClassVar[dict[str, tls.Offer]] = PROFILES
     default_profiles: ClassVar[tuple[str, ...]] = tuple(PROFILES)
+    activity: ClassVar[Activity] = Activity.DISCOVERY
+    default_port: ClassVar[int | None] = DEFAULT_PORT
 
     def __init__(self, engine_factory: Callable[[], TlsEngine] = OpenSSLEngine) -> None:
         self._engine_factory = engine_factory
@@ -105,11 +108,13 @@ class TlsPqNegotiationPack(AttackPack):
         host, port = parse_target(ctx.target)
         engine = self._engine_factory()
 
+        ctx.before_connection()
         forced = engine.handshake(host, port, FORCED, ctx.timeout_s)
         capable = pq_capability(forced)
         proof = None if capable is None else capability_evidence(forced, engine.name)
         for peer in ctx.peer_profiles:
             offer = self.profiles[peer]
+            ctx.before_connection()
             hs = engine.handshake(host, port, offer, ctx.timeout_s)
             obs = tls.Observation(
                 peer_profile=peer,

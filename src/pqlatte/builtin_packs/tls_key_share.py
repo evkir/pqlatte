@@ -16,6 +16,7 @@ from pqlatte.engines.tlsfuzzer import ProbeEngine, TlsFuzzerEngine
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.keyshare import KeyShareScan, Part, Reaction
 from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
+from pqlatte.scope import Activity
 from pqlatte.vuln import Severity, Vulnerability
 
 DEFAULT_PORT = 443
@@ -104,6 +105,8 @@ class TlsKeyShareChecksPack(AttackPack):
         references=(FIPS_203, RFC_8446, DRAFT, "https://github.com/tlsfuzzer/tlsfuzzer"),
     )
     default_profiles: ClassVar[tuple[str, ...]] = tuple(keyshare.GROUPS)
+    activity: ClassVar[Activity] = Activity.ACTIVE
+    default_port: ClassVar[int | None] = DEFAULT_PORT
     # Sends malformed input and needs an extra tool, so it only runs when asked for.
     opt_in: ClassVar[bool] = True
 
@@ -118,9 +121,19 @@ class TlsKeyShareChecksPack(AttackPack):
         host, port = targets.parse_target(ctx.target, DEFAULT_PORT)
         engine = self._engine_factory()
 
+        def probe(names: list[str]) -> dict[str, str | None]:
+            if ctx.limiter is None:
+                return engine.run(host, port, names, ctx.timeout_s)
+            # The script has no rate option, so a limited run starts it once per probe.
+            results: dict[str, str | None] = {}
+            for name in names:
+                ctx.before_connection()
+                results |= engine.run(host, port, [name], ctx.timeout_s)
+            return results
+
         def controls(groups: list[str]) -> dict[str, str | None]:
             names = [keyshare.control_name(g) for g in groups]
-            return keyshare.alive(engine.run(host, port, names, ctx.timeout_s), groups)
+            return keyshare.alive(probe(names), groups)
 
         before = controls(list(ctx.peer_profiles))
         ready = [g for g, error in before.items() if error is None]
@@ -131,7 +144,7 @@ class TlsKeyShareChecksPack(AttackPack):
             return
 
         names = [n for g in ready for n in keyshare.probe_names(g)]
-        results = engine.run(host, port, names, ctx.timeout_s)
+        results = probe(names)
         after = controls(ready)
         checks = [
             scan_evidence(engine.name, KeyShareScan.build(g, results, after[g] is None))
