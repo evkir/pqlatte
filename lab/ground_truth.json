@@ -17,6 +17,34 @@
           "groups": "SecP256r1MLKEM768:SecP384r1MLKEM1024:X25519MLKEM768:secp256r1:secp384r1:X25519",
           "role": "realistic"
         },
+        "chrome-158": {
+          "groups": "*X25519MLKEM768:*X25519:secp256r1:secp384r1",
+          "role": "realistic"
+        },
+        "firefox-162": {
+          "groups": "*X25519MLKEM768:*X25519:*secp256r1:secp384r1:secp521r1",
+          "role": "realistic"
+        },
+        "go-1.24": {
+          "groups": "*X25519MLKEM768:*X25519:secp256r1:secp384r1:secp521r1",
+          "role": "realistic"
+        },
+        "go-1.26": {
+          "groups": "*X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:*X25519:secp256r1:secp384r1:secp521r1",
+          "role": "realistic"
+        },
+        "go-1.26.12": {
+          "groups": "*X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:*secp384r1:secp521r1:X25519:secp256r1",
+          "role": "realistic"
+        },
+        "openssl-3.5": {
+          "groups": "*X25519MLKEM768:*X25519:secp256r1:X448:secp384r1:secp521r1:ffdhe2048:ffdhe3072",
+          "role": "realistic"
+        },
+        "java-25.0.5": {
+          "groups": "*X25519MLKEM768:*X25519:secp256r1:secp384r1:secp521r1:X448:ffdhe2048:ffdhe3072:ffdhe4096:ffdhe6144:ffdhe8192",
+          "role": "realistic"
+        },
         "pq-only": {
           "groups": "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:MLKEM768:MLKEM1024:MLKEM512",
           "role": "forced"
@@ -32,6 +60,13 @@
             "pq-first": "ok=1 group=X25519MLKEM768 hrr=0",
             "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
             "nist-pq-first": "ok=1 group=X25519MLKEM768 hrr=1",
+            "chrome-158": "ok=1 group=X25519MLKEM768 hrr=0",
+            "firefox-162": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.24": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.26": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.26.12": "ok=1 group=X25519MLKEM768 hrr=0",
+            "openssl-3.5": "ok=1 group=X25519MLKEM768 hrr=0",
+            "java-25.0.5": "ok=1 group=X25519MLKEM768 hrr=0",
             "pq-only": "ok=1 group=X25519MLKEM768 hrr=0",
             "classical-only": "ok=0 group=- hrr=0"
           },
@@ -45,6 +80,13 @@
             "pq-first": "ok=1 group=X25519MLKEM768 hrr=0",
             "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
             "nist-pq-first": "ok=1 group=X25519MLKEM768 hrr=1",
+            "chrome-158": "ok=1 group=X25519MLKEM768 hrr=0",
+            "firefox-162": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.24": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.26": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.26.12": "ok=1 group=X25519MLKEM768 hrr=0",
+            "openssl-3.5": "ok=1 group=X25519MLKEM768 hrr=0",
+            "java-25.0.5": "ok=1 group=X25519MLKEM768 hrr=0",
             "pq-only": "ok=1 group=X25519MLKEM768 hrr=0",
             "classical-only": "ok=1 group=X25519 hrr=0"
           },
@@ -58,6 +100,13 @@
             "pq-first": "ok=1 group=X25519MLKEM768 hrr=0",
             "classical-first": "ok=1 group=X25519 hrr=0",
             "nist-pq-first": "ok=1 group=X25519MLKEM768 hrr=1",
+            "chrome-158": "ok=1 group=X25519MLKEM768 hrr=0",
+            "firefox-162": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.24": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.26": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.26.12": "ok=1 group=X25519MLKEM768 hrr=0",
+            "openssl-3.5": "ok=1 group=X25519MLKEM768 hrr=0",
+            "java-25.0.5": "ok=1 group=X25519MLKEM768 hrr=0",
             "pq-only": "ok=1 group=X25519MLKEM768 hrr=0",
             "classical-only": "ok=1 group=X25519 hrr=0"
           },
@@ -71,6 +120,13 @@
             "pq-first": "ok=1 group=X25519 hrr=1",
             "classical-first": "ok=1 group=X25519 hrr=0",
             "nist-pq-first": "ok=1 group=prime256v1 hrr=1",
+            "chrome-158": "ok=1 group=X25519 hrr=0",
+            "firefox-162": "ok=1 group=X25519 hrr=0",
+            "go-1.24": "ok=1 group=X25519 hrr=0",
+            "go-1.26": "ok=1 group=X25519 hrr=0",
+            "go-1.26.12": "ok=1 group=X25519 hrr=1",
+            "openssl-3.5": "ok=1 group=X25519 hrr=0",
+            "java-25.0.5": "ok=1 group=X25519 hrr=0",
             "pq-only": "ok=0 group=- hrr=0",
             "classical-only": "ok=1 group=X25519 hrr=0"
           },
@@ -84,6 +140,13 @@
             "pq-first": "ok=1 group=X25519MLKEM768 hrr=0",
             "classical-first": "ok=1 group=X25519 hrr=0",
             "nist-pq-first": "ok=1 group=X25519MLKEM768 hrr=1",
+            "chrome-158": "ok=1 group=X25519MLKEM768 hrr=0",
+            "firefox-162": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.24": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.26": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.26.12": "ok=1 group=X25519MLKEM768 hrr=0",
+            "openssl-3.5": "ok=1 group=X25519MLKEM768 hrr=0",
+            "java-25.0.5": "ok=1 group=X25519MLKEM768 hrr=0",
             "pq-only": "ok=1 group=X25519MLKEM768 hrr=0",
             "classical-only": "ok=1 group=X25519 hrr=0"
           },
@@ -97,6 +160,13 @@
             "pq-first": "ok=1 group=X25519MLKEM768 hrr=0",
             "classical-first": "ok=1 group=X25519MLKEM768 hrr=1",
             "nist-pq-first": "ok=1 group=X25519MLKEM768 hrr=1",
+            "chrome-158": "ok=1 group=X25519MLKEM768 hrr=0",
+            "firefox-162": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.24": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.26": "ok=1 group=X25519MLKEM768 hrr=0",
+            "go-1.26.12": "ok=1 group=X25519MLKEM768 hrr=0",
+            "openssl-3.5": "ok=1 group=X25519MLKEM768 hrr=0",
+            "java-25.0.5": "ok=1 group=X25519MLKEM768 hrr=0",
             "pq-only": "ok=1 group=X25519MLKEM768 hrr=0",
             "classical-only": "ok=1 group=X25519 hrr=0"
           },
@@ -110,6 +180,13 @@
             "pq-first": "ok=1 group=X25519 hrr=1",
             "classical-first": "ok=1 group=X25519 hrr=0",
             "nist-pq-first": "ok=1 group=SecP256r1MLKEM768 hrr=0",
+            "chrome-158": "ok=1 group=X25519 hrr=0",
+            "firefox-162": "ok=1 group=X25519 hrr=0",
+            "go-1.24": "ok=1 group=X25519 hrr=0",
+            "go-1.26": "ok=1 group=X25519 hrr=0",
+            "go-1.26.12": "ok=1 group=SecP256r1MLKEM768 hrr=1",
+            "openssl-3.5": "ok=1 group=X25519 hrr=0",
+            "java-25.0.5": "ok=1 group=X25519 hrr=0",
             "pq-only": "ok=1 group=SecP256r1MLKEM768 hrr=1",
             "classical-only": "ok=1 group=X25519 hrr=0"
           },
@@ -123,6 +200,13 @@
             "pq-first": "ok=1 group=secp384r1 hrr=1",
             "classical-first": "ok=1 group=secp384r1 hrr=1",
             "nist-pq-first": "ok=1 group=SecP384r1MLKEM1024 hrr=1",
+            "chrome-158": "ok=1 group=secp384r1 hrr=1",
+            "firefox-162": "ok=1 group=secp384r1 hrr=1",
+            "go-1.24": "ok=1 group=secp384r1 hrr=1",
+            "go-1.26": "ok=1 group=SecP384r1MLKEM1024 hrr=1",
+            "go-1.26.12": "ok=1 group=secp384r1 hrr=0",
+            "openssl-3.5": "ok=1 group=secp384r1 hrr=1",
+            "java-25.0.5": "ok=1 group=secp384r1 hrr=1",
             "pq-only": "ok=1 group=SecP384r1MLKEM1024 hrr=1",
             "classical-only": "ok=0 group=- hrr=0"
           },

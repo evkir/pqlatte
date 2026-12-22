@@ -113,7 +113,8 @@ def verify_suite(name: str, suite: dict[str, Any]) -> int:
             mark = "ok " if line == want else "BAD"
             print(f"{mark} {target:<26} {prof_name:<16} {line}{hint}")
             if line.startswith("ok="):
-                offered = tuple(prof["groups"].split(suite["separator"]))
+                # "*" marks the groups that get a key share in OpenSSL lists.
+                offered = tuple(prof["groups"].replace("*", "").split(suite["separator"]))
                 obs[prof_name] = parse(line, prof_name, offered)
 
         f_obs = obs.get(forced[0])

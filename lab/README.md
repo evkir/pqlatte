@@ -45,20 +45,32 @@ already sent; across tiers it sends a HelloRetryRequest for the better group.
   a config that looks correct. Fixed in 3.5.6 / 3.6.2.
 - `tls-pq-nist-flat` and `tls-pq-p384` have PQ only on NIST curves. Clients
   that key-share X25519 or X25519MLKEM768 fall back to a classical group;
-  only `nist-pq-first` gets PQ. Before pack 0.2.0 the forced probe offered
+  most clients never get PQ. Before pack 0.2.0 the forced probe offered
   X25519MLKEM768 alone and reported `tls-pq-nist-flat` as ABSENT.
 
 ## Peer profiles
 
 | Profile | Client groups | Role |
 |---|---|---|
-| `pq-first` | `X25519MLKEM768:X25519:secp256r1:secp384r1` | realistic: key-shares the X25519 hybrid |
-| `classical-first` | `X25519:X25519MLKEM768:secp256r1:secp384r1` | realistic: PQ-capable, key-shares X25519 |
-| `nist-pq-first` | `SecP256r1MLKEM768:SecP384r1MLKEM1024:X25519MLKEM768:secp256r1:secp384r1:X25519` | realistic: prefers NIST-curve hybrids |
+| `pq-first` | `X25519MLKEM768:X25519:secp256r1:secp384r1` | synthetic: key-shares only the X25519 hybrid |
+| `classical-first` | `X25519:X25519MLKEM768:secp256r1:secp384r1` | synthetic: PQ-capable, key-shares X25519 |
+| `nist-pq-first` | `SecP256r1MLKEM768:SecP384r1MLKEM1024:X25519MLKEM768:secp256r1:secp384r1:X25519` | synthetic: prefers NIST-curve hybrids |
+| `chrome-158`, `firefox-162`, `go-1.24`, `go-1.26`, `go-1.26.12`, `openssl-3.5`, `java-25.0.5` | see `src/pqlatte/clients.py`; `*` marks a key share | realistic: default offer of that client |
 | `pq-only` | every hybrid and pure ML-KEM group | forced: decides supported vs absent |
 | `classical-only` | `X25519:secp256r1` | control: checked, never classified |
 
-The target verdict is the floor..ceiling range over realistic profiles.
+The target verdict is the floor..ceiling range over realistic and synthetic
+profiles (both have the role `realistic` in `ground_truth.json`).
+
+What the real clients show:
+
+- `tls-pq-flat` and `tls-cve-2026-2673` downgrade only `classical-first`. All
+  seven client defaults key-share X25519MLKEM768 and get PQ there, so the
+  `supported` floor stands for clients configured to key-share X25519 alone.
+- `tls-pq-nist-flat`: only `go-1.26.12` gets PQ. It sends no X25519 share, so
+  the server has to ask, and asks for SecP256r1MLKEM768.
+- `tls-pq-p384`: `go-1.26` gets PQ, `go-1.26.12` does not. The newer Go sends a
+  P-384 share, the flat list accepts it, and the connection stays classical.
 
 ## SSH targets (OpenSSH `sshd`, authentication disabled)
 
