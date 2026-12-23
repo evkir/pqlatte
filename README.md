@@ -5,7 +5,7 @@ A framework for security researchers and auditors: test packs, engines and
 evidence-backed verdicts, so that "we support ML-KEM" becomes a claim you can
 prove or disprove on the wire and in the code.
 
-> Status: **pre-alpha (0.0.x)**. The verdict model, the plugin API, five packs
+> Status: **pre-alpha (0.0.x)**. The verdict model, the plugin API, eight packs
 > and the JSON, SARIF and CBOM reports work. See [Not built yet](#not-built-yet)
 > for the planned parts that do not exist. Interfaces may change.
 
@@ -56,7 +56,6 @@ targets ─► scope ─► attack packs ─► engines ─► evidence ─► f
 
 Part of the v0.1.0 plan, absent from the code today:
 
-- an inventory of classical RSA/ECC use beyond TLS certificates and key exchange;
 - checks of ML-DSA and SLH-DSA implementations;
 - a liboqs adapter, HTML reports and benchmarks.
 
@@ -67,6 +66,8 @@ Part of the v0.1.0 plan, absent from the code today:
 | `tls-pq-negotiation` | TLS 1.3 | OpenSSL 3.5+ `s_client` | Is ML-KEM selected for the default offers of Chrome, Firefox, Go, OpenSSL and Java (and three synthetic orders), or only supported? |
 | `tls-key-share-checks` (opt-in) | TLS 1.3 | tlsfuzzer `test-tls13-mlkem.py` | Does the server refuse malformed hybrid key shares: ML-KEM coefficients ≥ q, off-curve points, wrong length? |
 | `tls-x509` | TLS 1.2, 1.3 | OpenSSL 3.5+ `s_client` | Which certificate chain does the server send to an RSA, an ECC and an ML-DSA client, and is any of it weak or expired? |
+| `tls-inventory` | SSL 3.0 to TLS 1.3 | OpenSSL 3.5+ `s_client` | Which protocol versions and cipher suites does the server accept, and are any broken or deprecated? |
+| `ssh-inventory` | SSH | OpenSSH 9.9+ `ssh -vv` | Which key exchanges, host keys, ciphers and MACs does the server offer, and how large is its RSA key? |
 | `ssh-pq-kex` | SSH | OpenSSH 9.9+ `ssh -vv` | Do ML-KEM-first and sntrup-first clients both end up on a PQ hybrid key exchange? |
 | `mlkem-implicit-rejection` | KEM library | `harness:<command>` speaking `pqlatte-kem-harness/1` | Does every mutated ciphertext decapsulate to the FIPS 203 rejection key `J(z‖c)` (Kyber r3: `KDF(z‖H(c))`)? |
 | `mlkem-wycheproof` | KEM library | same harness | Does the library pass every Wycheproof ML-KEM vector (keygen from seed, decapsulation incl. malleable ciphertexts, refusal of malformed input)? |
@@ -90,6 +91,24 @@ trusted, revocation, and certificates the server does not send, the root
 included. TLS has no usable SLH-DSA offer in OpenSSL, so an SLH-DSA server key is
 not found. A composite or other unknown algorithm is shown by its OID and does
 not pass.
+
+`tls-inventory` finds suites by elimination: it offers everything, notes the
+server's choice, offers the rest, and stops at a refusal. That is one connection
+per accepted suite and one more per version, so with the default limit of 60
+connections a minute a server with many suites takes minutes. These are
+vulnerabilities: no encryption, no server authentication, RC4 or a 64-bit block
+cipher, and SSL 3.0, TLS 1.0 or TLS 1.1 at all. RSA key transport is a remark.
+The result depends on what the client can offer. A distribution's OpenSSL usually
+has no SSL 3.0, RC4 or 3DES; the pack then says `not checked` for them. `make
+engine` gives you a build that has all three. Never checked: SSL 2.0, export, PSK
+and single-DES suites, and the size of DHE groups.
+
+`ssh-inventory` reads the lists a server sends before anything is agreed, then
+makes one key exchange per kind of host key; it never authenticates. These are
+vulnerabilities: the SHA-1 and 1024-bit key exchanges RFC 9142 advises against,
+RSA keys under 2048 bits, `ssh-dss`, `ssh-rsa` (SHA-1 signatures), RC4 and 64-bit
+block ciphers, MD5 MACs. An unknown name, or a key that was not received, does not
+pass.
 
 `tls-key-share-checks` sends malformed handshakes, so it runs only when named
 with `-p`; use it on servers you may test. It needs tlsfuzzer (GPLv2, a separate
@@ -124,10 +143,9 @@ The OpenSSL engine uses `$PQLATTE_OPENSSL` or `openssl` on `PATH` and refuses
 anything older than 3.5; the OpenSSH engine uses `$PQLATTE_SSH` or `ssh` and
 refuses anything older than 9.9. The SSH probe never authenticates: user
 config, keys, agent and all auth methods are off. `make engine` copies the
-lab's OpenSSL 3.5.10 and OpenSSH 10.6 clients to `.lab/bin/`. The lab ssh is
-built without OpenSSL, so against real servers that only have RSA or ECDSA
-host keys use a full OpenSSH 9.9+ build; otherwise the result is inconclusive,
-never a false ABSENT.
+lab's OpenSSL 3.5.10 and OpenSSH 10.6 clients to `.lab/bin/`. An ssh built without
+OpenSSL cannot talk to servers that only have RSA or ECDSA host keys; the result is
+then inconclusive, never a false ABSENT. The lab's client has both.
 
 Network packs run against every network target given, so pick them with `-p`
 when a scan mixes TLS and SSH ports. Library packs (KEM, signatures) only take
@@ -192,17 +210,21 @@ pqlatte scan example.com -p tls-pq-negotiation -f sarif -o pqlatte.sarif --fail-
 ```
 
 Text output is one line per target and pack: `target  pack  floor..ceiling  peer=verdict,...`.
+After that comes one `classical` line per target and family (RSA, ECC, FFDH, DSA):
+the certificate keys, host keys and key exchanges all packs together saw used,
+accepted or listed. It is what a PQ migration has to replace on that port, and it
+is `classical` in the JSON report. PQ hybrids are not in it.
 `-f json` writes the full report with every finding and its evidence; `-f sarif`
 writes SARIF 2.1.0 where an ABSENT floor is an error, SUPPORTED a warning,
 NEGOTIATED and above a pass, and inconclusive or crashed runs stay open.
 
 `-f cbom` writes a CycloneDX 1.7 CBOM with what the scan observed: endpoints
-with the key exchanges they actually selected per client and the certificates
-they sent, libraries with the parameter sets that were checked, and proven
-vulnerabilities. It is evidence for a CBOM, not a full one: cipher suites and
-source code are not looked at, and the document says so (`compositions:
-incomplete`). Targets that could not be assessed are listed in the metadata, not
-as assets.
+with the key exchanges they actually selected per client, the certificates they
+sent, the cipher suites they accept and the host keys they hold, libraries with
+the parameter sets that were checked, and proven vulnerabilities. It is
+evidence for a CBOM, not a full one: source code and files are not looked at,
+and the document says so (`compositions: incomplete`). Targets that could not
+be assessed are listed in the metadata, not as assets.
 
 | Exit | Meaning |
 |---|---|

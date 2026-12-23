@@ -87,6 +87,21 @@ keys and dates differ on every start and the ground truth lists only algorithms.
 | `tls-x509-dual` | 14452 | P-256, and ML-DSA-65 signed by an ML-DSA-87 CA | the client's offer decides: classical or **post-quantum** chain |
 | `tls-x509-weak` | 14453 | RSA-1024 signed with SHA-1, expired in 2021 | **three vulnerabilities** |
 
+## Inventory targets (tls-inventory and ssh-inventory packs)
+
+| Service | Port | Accepts | Expected |
+|---|---|---|---|
+| `tls-legacy` | 14454 | SSL 3.0 to TLS 1.2; GCM, CBC, 3DES, RC4, NULL and anonymous suites | **four vulnerabilities**; every suite found in every version it exists in |
+| `tls-x509-classical` | 14451 | TLS 1.2 and 1.3, `s_server` defaults, ECDSA key | 7 + 3 suites, no vulnerability |
+| `tls-classical` | 14434 | TLS 1.3 only | 3 suites, the other versions refused |
+| `ssh-legacy` | 12225 | RSA-1024 and Ed25519 keys, `ssh-rsa`, group1, 3des-cbc, hmac-md5 | **four vulnerabilities** |
+| `ssh-openssh-9.6`, `ssh-openssh-10.6` | 12221, 12222 | release defaults | no vulnerability |
+
+The OpenSSL images are built with SSL 3.0, RC4 and 3DES, which a default build
+leaves out: `tls-legacy` has to accept them and the client has to offer them. The
+other targets do not accept them. OpenSSH 10.6 is linked with OpenSSL for RSA and
+ECDSA keys; 9.6 is not, because its configure script refuses OpenSSL 3.5.
+
 ## Key-share targets (tls-key-share-checks pack)
 
 wolfSSL's example server, three releases that all negotiate ML-KEM. The pack
