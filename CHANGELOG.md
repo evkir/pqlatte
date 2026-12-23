@@ -2,6 +2,10 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
+## Unreleased
+
+- An adapter for OpenSSL 3.5 and newer: ML-KEM, ML-DSA and SLH-DSA.
+
 ## 0.1.0 - 2026-12-23
 
 The first release with content. 0.0.1 only reserved the name.

@@ -218,6 +218,20 @@ wrong key or signature. We know of no released library that fails.
 **Not checked.** HashSLH-DSA, the limit of 255 bytes on contexts, how a library draws its
 randomness, fault attacks and timing.
 
+## OpenSSL
+
+The adapter loads a libcrypto of version 3.5 or newer in a separate process:
+
+```bash
+export PQLATTE_LIBCRYPTO=/opt/openssl/lib/libcrypto.so.3   # or let it find the system's
+pqlatte scan "harness:python -m pqlatte.adapters.openssl kem"
+pqlatte scan "sig-harness:python -m pqlatte.adapters.openssl sig" --timeout 60
+```
+
+It uses OpenSSL's built-in default provider. A provider module, such as the FIPS one, is
+other code and is not tested. An empty seed is refused by the adapter: OpenSSL takes it
+for "no seed given" and draws a random key.
+
 ## liboqs
 
 The adapter loads the shared library in a separate process:

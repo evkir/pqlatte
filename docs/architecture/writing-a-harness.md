@@ -9,9 +9,10 @@ be written in any language.
 | [`examples/harness/pyca_harness.py`](../../examples/harness/pyca_harness.py) | Python | pyca/cryptography | ML-KEM-768 and 1024 without encapsulation, ML-DSA without signing |
 | [`lab/kem-wolfssl/harness.c`](../../lab/kem-wolfssl/harness.c) | C | wolfSSL | ML-KEM, `bench` |
 | [`lab/sig-ml-dsa/src/main.rs`](../../lab/sig-ml-dsa/src/main.rs) | Rust | RustCrypto ml-dsa | ML-DSA, `bench` |
+| [`src/pqlatte/adapters/openssl.py`](../../src/pqlatte/adapters/openssl.py) | Python, ctypes | OpenSSL 3.5 or newer | everything |
 | [`src/pqlatte/adapters/liboqs.py`](../../src/pqlatte/adapters/liboqs.py) | Python, ctypes | liboqs | everything |
 
-liboqs needs no harness of yours: use that adapter.
+OpenSSL and liboqs need no harness of yours: use those adapters.
 
 ## Rules for every line
 
