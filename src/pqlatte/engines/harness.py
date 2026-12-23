@@ -16,7 +16,7 @@ from typing import Self
 
 from pqlatte.engines import EngineUnavailable
 
-MAX_LINE = 1 << 16
+MAX_LINE = 1 << 18  # an SLH-DSA signature is up to 49856 bytes, twice that in hex
 _HEX = re.compile(r"^(?:[0-9a-f]{2})+$")
 
 

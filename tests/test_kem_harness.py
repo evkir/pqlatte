@@ -5,6 +5,7 @@ import pytest
 
 from pqlatte import fo
 from pqlatte.engines import EngineUnavailable
+from pqlatte.engines.harness import MAX_LINE
 from pqlatte.engines.kem_harness import HarnessError, HarnessRefused, KemHarness
 from pqlatte.fo import Scheme
 
@@ -105,7 +106,7 @@ def test_silent_harness_times_out() -> None:
 
 def test_overlong_line_is_refused() -> None:
     with (
-        sh("read x; head -c 70000 /dev/zero | tr '\\0' a") as h,
+        sh(f"read x; head -c {MAX_LINE + 1} /dev/zero | tr '\\0' a") as h,
         pytest.raises(HarnessError, match="longer than"),
     ):
         h.request("hello")
