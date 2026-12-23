@@ -8,6 +8,10 @@ export PATH := $(VIRTUAL_ENV)/bin:$(PATH)
 endif
 endif
 
+# The shared-OpenSSL targets run as the caller, who may then read their memory map.
+export LAB_UID := $(shell id -u)
+export LAB_GID := $(shell id -g)
+
 PY      ?= python
 COMPOSE := docker compose -f lab/compose.yaml
 OPENSSL := .lab/bin/openssl

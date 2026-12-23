@@ -18,7 +18,7 @@ SCOPE = load_scope(LAB / "scope.toml").scope
 
 def test_lab_scope_lists_exactly_the_published_ports() -> None:
     compose = (LAB / "compose.yaml").read_text()
-    published = {int(p) for p in re.findall(r'"127\.0\.0\.1:(\d+):', compose)}
+    published = {int(p) for p in re.findall(r'"127\.0\.0\.1:(\d+)[:"]', compose)}
     listed = {p for t in SCOPE.target if t.ports != "any" for p in t.ports}
     assert listed == published
     assert {t.host for t in SCOPE.target} == {"127.0.0.1/32"}

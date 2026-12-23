@@ -40,6 +40,17 @@ not join them. [`tls-server-library`](../methodology/packs.md#tls-server-library
 the link, because it runs on the server: it finds the process at the other end of its own
 connection and tests the file that this process has loaded.
 
+The lab has a server with an OpenSSL that we broke. Every client gets ML-KEM from it, and
+nothing on the wire tells it from a sound one:
+
+<!-- run: lab, exit 4 -->
+```console
+$ pqlatte scan 127.0.0.1:14462 -p tls-server-library --peer chrome-158 -s lab/scope.toml
+127.0.0.1:14462	tls-server-library	negotiated..negotiated	chrome-158=negotiated
+127.0.0.1:14462	tls-server-library	failed	openssl (pid ...) runs /opt/openssl/lib/libcrypto.so.3, openssl-3.5.10 | ML-KEM-768: all 265 Wycheproof encapsulation vectors passed | ML-KEM-768: 2 of 201 Wycheproof vectors failed (tcId 200, 201); 2 of them implicit-rejection vectors | ML-KEM-768: original key returned for 32 (bytes 1056..1087); implicit rejection broken
+127.0.0.1:14462	tls-server-library	VULNERABLE	medium: the server runs an OpenSSL with a wrong ML-KEM (ML-KEM-768)
+```
+
 ## The range
 
 A server treats clients differently, so a target gets a range:
