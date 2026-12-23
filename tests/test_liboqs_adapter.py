@@ -8,7 +8,8 @@ from typing import Any, cast
 import pytest
 
 from pqlatte.adapters import liboqs
-from pqlatte.adapters.liboqs import KEM_SIZES, SIG_SIZES, Liboqs, answer
+from pqlatte.adapters._serve import KEM_SIZES, SIG_SIZES, answer
+from pqlatte.adapters.liboqs import Liboqs
 
 SEED = bytes(range(32))
 
