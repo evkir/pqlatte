@@ -23,6 +23,7 @@ class EvidenceKind(StrEnum):
     REJECTION = "rejection"
     INPUT_VALIDATION = "input_validation"  # not proof of a correct KEM
     CERTIFICATE = "certificate"
+    INVENTORY = "inventory"  # algorithms a target accepts or lists
     TIMING = "timing"
     ENGINE_LOG = "engine_log"
     ERROR = "error"
