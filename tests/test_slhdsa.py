@@ -4,15 +4,19 @@ No SLH-DSA implementation runs here; the lab runs the pack against real ones.
 """
 
 import hashlib
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from pqlatte import slhdsa
+from pqlatte.builtin_packs._harness import level_digests
+from pqlatte.builtin_packs.slhdsa_checks import SlhDsaChecksPack
 from pqlatte.engines.harness import HarnessRefused
-from pqlatte.engines.sig_harness import HarnessUnsupported
-from pqlatte.evidence import Outcome
+from pqlatte.engines.sig_harness import HarnessUnsupported, SigHarness, SigHello
+from pqlatte.evidence import Evidence, EvidenceKind, Outcome
+from pqlatte.packs import Result, RunContext, load_packs
 from pqlatte.slhdsa import SlhResult
+from pqlatte.vuln import Severity, Vulnerability
 
 SET = "SHA2-128s"
 VERIFY = slhdsa.vectors(SET, "verify")
@@ -33,8 +37,19 @@ def _label(t: dict[str, Any]) -> bytes:
 
 
 class Library:
+    schemes = frozenset({"slh-dsa"})
+
     def __init__(self) -> None:
         self.keys = {t["sk"]: t["pk"] for t in slhdsa.vectors(SET, "sign")}
+
+    def __enter__(self) -> "Library":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        pass
+
+    def hello(self) -> SigHello:
+        return SigHello(self.schemes, "fake")
 
     def keygen(self, name: str, seed: bytes) -> tuple[bytes, bytes]:
         (sk,) = (k for k in self.keys if k.startswith(seed.hex().upper()))
@@ -99,6 +114,14 @@ class VerifyOnly(Library):
 class SignOnly(Library):
     def verify(self, name: str, pk: bytes, msg: bytes, ctx: bytes, sig: bytes) -> bool:
         raise HarnessUnsupported("verify: unsupported")
+
+
+class Nothing(VerifyOnly, SignOnly):
+    pass
+
+
+class MlDsaOnly(Library):
+    schemes = frozenset({"ml-dsa"})
 
 
 @pytest.mark.parametrize("name", slhdsa.SETS)
@@ -204,6 +227,60 @@ def test_summaries() -> None:
     assert slhdsa.to_evidence(slhdsa.run(VerifyOnly(), SET), "e").summary.endswith(
         "signing not checked (unsupported by the harness)"
     )
+
+
+def pack(library: Library, *peers: str) -> list[Result]:
+    def factory(argv: list[str], timeout_s: float) -> SigHarness:
+        return cast(SigHarness, library)
+
+    ctx = RunContext(target="sig-harness:x", peer_profiles=peers or (SET,))
+    return list(SlhDsaChecksPack(factory).run(ctx))
+
+
+@pytest.mark.parametrize(
+    ("library", "severity"),
+    [
+        (AcceptsAll(), Severity.HIGH),
+        (SkipsOneValue(), Severity.HIGH),
+        (IgnoresTrailing(), Severity.MEDIUM),
+        (RefusesAll(), Severity.MEDIUM),
+        (WrongKeys(), Severity.MEDIUM),
+    ],
+)
+def test_pack_severity(library: Library, severity: Severity) -> None:
+    ev, vuln = pack(library)
+    assert isinstance(ev, Evidence)
+    assert ev.engine == "harness:fake"
+    assert isinstance(vuln, Vulnerability)
+    assert (vuln.id, vuln.severity) == ("slhdsa-checks", severity)
+    assert vuln.title == "SLH-DSA fails its checks (SLH-DSA-SHA2-128s)"
+
+
+def test_pack_passes_a_correct_library() -> None:
+    (ev,) = pack(Library())
+    assert isinstance(ev, Evidence)
+    assert level_digests([ev])[SET].startswith("passed verify=7")
+
+
+@pytest.mark.parametrize(
+    ("library", "why"),
+    [(MlDsaOnly(), "the harness has no slh-dsa"), (Nothing(), "neither signing nor verification")],
+)
+def test_pack_not_checked(library: Library, why: str) -> None:
+    (ev,) = pack(library)
+    assert isinstance(ev, Evidence)
+    assert (ev.kind, ev.outcome) == (EvidenceKind.ERROR, Outcome.OBSERVED)
+    assert ev.summary.startswith(f"SLH-DSA-SHA2-128s: not checked, {why}")
+    assert level_digests([ev]) == {SET: "unchecked"}
+
+
+def test_pack_rejects_unknown_profile() -> None:
+    with pytest.raises(ValueError, match="unknown peer profiles: 44"):
+        pack(Library(), "44")
+
+
+def test_pack_is_registered() -> None:
+    assert load_packs().packs["slhdsa-checks"] is SlhDsaChecksPack
 
 
 def test_result_name() -> None:
