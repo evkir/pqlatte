@@ -233,11 +233,12 @@ class OpenSSLEngine:
         """Ask for a certificate that can sign with one of ``sigalgs``.
 
         Security level 0, so a weak chain is shown and not hidden behind a
-        client error. s_client does not stop at a chain it cannot verify, and
+        client error. No anonymous suites: a server that takes one sends no
+        certificate. s_client does not stop at a chain it cannot verify, and
         it sends SNI for host names.
         """
         args = ["s_client", "-connect", _host_port(host, port), "-showcerts", "-msg"]
-        args += ["-cipher", "ALL:@SECLEVEL=0", "-sigalgs", ":".join(sigalgs)]
+        args += ["-cipher", "ALL:!aNULL:@SECLEVEL=0", "-sigalgs", ":".join(sigalgs)]
         try:
             proc = self._run(args, timeout_s=timeout_s)
         except subprocess.TimeoutExpired:

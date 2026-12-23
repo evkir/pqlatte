@@ -139,6 +139,7 @@ def test_certificates_asks_for_the_signature_algorithms(tmp_path: Path) -> None:
     args = log.read_text()
     assert "-connect [::1]:443" in args
     assert "-sigalgs mldsa65:mldsa87" in args
+    assert "!aNULL" in args
 
 
 def test_certificates_timeout(tmp_path: Path) -> None:
