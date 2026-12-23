@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Offensive PQC verification framework: implementation attack packs + evidence-backed verdicts."
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "src/pqlatte/data/*/LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "MASec Lab" }]
 keywords = ["post-quantum", "pqc", "ml-kem", "ml-dsa", "tls", "ssh", "security", "pentest"]
@@ -62,6 +62,11 @@ Issues = "https://github.com/evkir/pqlatte/issues"
 
 [tool.hatch.version]
 path = "src/pqlatte/__init__.py"
+
+# The package and what documents it. The lab stays out: lab/tlsfuzzer/wrapper.py is
+# GPLv2, and nothing in it can be used without the repository.
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "docs", "examples", "SECURITY.md"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pqlatte"]
