@@ -51,6 +51,33 @@ def test_skipped_rejection_fails_the_rejection_vectors() -> None:
     assert "9 of them implicit-rejection vectors" in ev.summary
 
 
+@pytest.mark.parametrize(("level", "count"), [(512, 261), (768, 265), (1024, 269)])
+def test_vendored_encapsulation_vectors(level: int, count: int) -> None:
+    tests = wycheproof.encaps_vectors(level)
+    assert len(tests) == count
+    assert sum("ModulusOverflow" in t.get("flags", ()) for t in tests) == level // 64
+
+
+def test_correct_implementation_passes_all_encapsulation_vectors() -> None:
+    with ref("correct") as h:
+        result = wycheproof.run_encaps(h, 512)
+    ev = wycheproof.to_evidence(result, "ref")
+    assert ev.outcome is Outcome.PASSED
+    assert ev.summary == "ML-KEM-512: all 261 Wycheproof encapsulation vectors passed"
+
+
+def test_encapsulating_to_a_malformed_key_fails() -> None:
+    class Unchecked(Lenient):
+        def encaps(self, level: int, ek: bytes, m: bytes) -> tuple[bytes, bytes]:
+            return b"c", b"k"
+
+    with ref("correct") as h:
+        result = wycheproof.run_encaps(Unchecked(h), 512)
+    assert len(result.failed) == 261  # malformed keys taken, and wrong answers to the others
+    summary = wycheproof.to_evidence(result, "ref").summary
+    assert "261 of 261 Wycheproof encapsulation vectors failed" in summary
+
+
 class Lenient:
     """Accepts any seed and any ciphertext length: invalid vectors must fail."""
 
