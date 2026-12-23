@@ -126,6 +126,8 @@ _KNOWN: dict[str, _Algorithm] = {
         _hybrid("SecP256r1MLKEM768", _ml_kem(768), _P256),
         _hybrid("SecP384r1MLKEM1024", _ml_kem(1024), _P384),
         _hybrid("mlkem768x25519-sha256", _ml_kem(768), _X25519),
+        _hybrid("mlkem768nistp256-sha256", _ml_kem(768), _P256),
+        _hybrid("mlkem1024nistp384-sha384", _ml_kem(1024), _P384),
         _hybrid("sntrup761x25519-sha512", _SNTRUP761, _X25519),
     )
 }
