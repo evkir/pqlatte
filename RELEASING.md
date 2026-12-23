@@ -20,6 +20,10 @@ git tag -a vX.Y.Z -m "pqlatte X.Y.Z"
 git push origin vX.Y.Z
 ```
 
+The workflow tests first, then builds in a job of its own with nothing but uv and the
+tools pinned by hash in `.github/build-constraints.txt`. PyPI shows the build's
+attestation next to each file.
+
 The workflow refuses to publish if the tag does not equal
 `v` + `pqlatte.__version__`. Approve the `pypi` deployment in the Actions tab.
 PyPI never accepts the same version twice, so a bad release is fixed by a new
