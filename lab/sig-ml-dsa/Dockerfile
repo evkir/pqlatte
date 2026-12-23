@@ -11,6 +11,7 @@ ARG RELEASE
 WORKDIR /src/release
 COPY ${RELEASE}/Cargo.toml ${RELEASE}/Cargo.lock ./
 COPY src ../src
+COPY --from=rust-bench bench.rs /rust-bench/bench.rs
 RUN cargo build --release --locked \
  && cp target/release/pqlatte-sig-harness /opt/pqlatte-sig-harness
 

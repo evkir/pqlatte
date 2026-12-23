@@ -4,6 +4,9 @@
 //! here it is the 32-byte seed. The crate's types fix every length at compile
 //! time, so a wrong length is refused here, before the library sees it.
 
+#[path = "../../rust-bench/bench.rs"]
+mod bench;
+
 use std::io::{self, BufRead, Write};
 
 use ml_dsa::{
@@ -22,6 +25,7 @@ const VERSION: &str = if cfg!(feature = "rc3") {
     "0.1.3"
 };
 
+type Batch = Option<usize>;
 type Answer = Result<String, &'static str>;
 
 /// Hex to bytes; "-" stands for the empty string.
@@ -46,10 +50,13 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn keygen<P: KeyGen>(seed: &str) -> Answer {
+fn keygen<P: KeyGen>(batch: Batch, seed: &str) -> Answer {
     let seed = Seed::try_from(unhex(seed)?.as_slice()).map_err(|_| "seed length")?;
-    let pk = public_key::<P>(&seed);
-    Ok(format!("ok {} {}", hex(&pk.encode()), hex(&seed)))
+    bench::run(
+        batch,
+        || Ok(public_key::<P>(&seed).encode()),
+        |pk| format!("ok {} {}", hex(&pk), hex(&seed)),
+    )
 }
 
 #[cfg(feature = "rc3")]
@@ -62,52 +69,58 @@ fn public_key<P: KeyGen>(seed: &Seed) -> VerifyingKey<P> {
     ml_dsa::SigningKey::<P>::from_seed(seed).verifying_key()
 }
 
-fn sign<P: KeyGen>(sk: &str, msg: &str, ctx: &str, rnd: &str) -> Answer {
+/// Timed with the expansion of the seed: that is the form of the key here.
+fn sign<P: KeyGen>(batch: Batch, args: [&str; 4]) -> Answer {
+    let [sk, msg, ctx, rnd] = args;
     let seed = Seed::try_from(unhex(sk)?.as_slice()).map_err(|_| "key length")?;
     let rnd = B32::try_from(unhex(rnd)?.as_slice()).map_err(|_| "rnd length")?;
     let (msg, ctx) = (unhex(msg)?, unhex(ctx)?);
-    let key = ExpandedSigningKey::<P>::from_seed(&seed);
-    let sig = if rnd == B32::default() {
-        key.sign_deterministic(&msg, &ctx).map_err(|_| "sign")?
-    } else {
-        // No public call takes rnd and a context, so build M' of FIPS 204,
-        // algorithm 2, line 10.
-        let len = u8::try_from(ctx.len()).map_err(|_| "context length")?;
-        key.sign_internal(&[&[0, len], &ctx, &msg], &rnd)
+    let run = || {
+        let key = ExpandedSigningKey::<P>::from_seed(&seed);
+        let sig = if rnd == B32::default() {
+            key.sign_deterministic(&msg, &ctx).map_err(|_| "sign")?
+        } else {
+            // No public call takes rnd and a context, so build M' of FIPS 204,
+            // algorithm 2, line 10.
+            let len = u8::try_from(ctx.len()).map_err(|_| "context length")?;
+            key.sign_internal(&[&[0, len], &ctx, &msg], &rnd)
+        };
+        Ok(sig.encode())
     };
-    Ok(format!("ok {}", hex(&sig.encode())))
+    bench::run(batch, run, |sig| format!("ok {}", hex(&sig)))
 }
 
-fn verify<P: MlDsaParams>(pk: &str, msg: &str, ctx: &str, sig: &str) -> Answer {
+fn verify<P: MlDsaParams>(batch: Batch, args: [&str; 4]) -> Answer {
+    let [pk, msg, ctx, sig] = args;
     let pk = EncodedVerifyingKey::<P>::try_from(unhex(pk)?.as_slice()).map_err(|_| "key length")?;
     let sig = EncodedSignature::<P>::try_from(unhex(sig)?.as_slice()).map_err(|_| "sig length")?;
-    let valid = Signature::<P>::decode(&sig).is_some_and(|sig| {
-        VerifyingKey::<P>::decode(&pk).verify_with_context(
-            &unhex(msg).unwrap_or_default(),
-            &unhex(ctx).unwrap_or_default(),
-            &sig,
-        )
-    });
-    Ok(format!("ok {:02x}", u8::from(valid)))
+    let (msg, ctx) = (unhex(msg)?, unhex(ctx)?);
+    let run = || {
+        Ok(Signature::<P>::decode(&sig).is_some_and(|sig| {
+            VerifyingKey::<P>::decode(&pk).verify_with_context(&msg, &ctx, &sig)
+        }))
+    };
+    bench::run(batch, run, |valid| format!("ok {:02x}", u8::from(valid)))
 }
 
-fn request<P: KeyGen>(op: &str, args: &[&str]) -> Answer {
+fn request<P: KeyGen>(batch: Batch, op: &str, args: &[&str]) -> Answer {
     match (op, args) {
-        ("keygen", [seed]) => keygen::<P>(seed),
-        ("sign", [sk, msg, ctx, rnd]) => sign::<P>(sk, msg, ctx, rnd),
-        ("verify", [pk, msg, ctx, sig]) => verify::<P>(pk, msg, ctx, sig),
+        ("keygen", [seed]) => keygen::<P>(batch, seed),
+        ("sign", [sk, msg, ctx, rnd]) => sign::<P>(batch, [sk, msg, ctx, rnd]),
+        ("verify", [pk, msg, ctx, sig]) => verify::<P>(batch, [pk, msg, ctx, sig]),
         _ => Err("op"),
     }
 }
 
 fn handle(words: &[&str]) -> Answer {
+    let (batch, words) = bench::batch(words)?;
     match words {
         ["hello"] => Ok(format!(
             "pqlatte-sig-harness/1 scheme=ml-dsa impl=rustcrypto-ml-dsa-{VERSION}"
         )),
-        [op, "44", args @ ..] => request::<MlDsa44>(op, args),
-        [op, "65", args @ ..] => request::<MlDsa65>(op, args),
-        [op, "87", args @ ..] => request::<MlDsa87>(op, args),
+        [op, "44", args @ ..] => request::<MlDsa44>(batch, op, args),
+        [op, "65", args @ ..] => request::<MlDsa65>(batch, op, args),
+        [op, "87", args @ ..] => request::<MlDsa87>(batch, op, args),
         _ => Err("op"),
     }
 }
