@@ -108,6 +108,13 @@ wolfSSL's example server, three releases that all negotiate ML-KEM. The pack
 runs tlsfuzzer from the `pqlatte-lab/tlsfuzzer` image (pinned commit) through
 the published ports. `verify.py` sets `PQLATTE_TLSFUZZER` unless it is set.
 
+The image runs the script through `wrapper.py` (GPLv2, see the file header): it
+reaches the host over IPv4 or IPv6 and adds an SNI extension for host-name
+targets, leaving the key-share mutations untouched. The lab targets are on
+`127.0.0.1`, so no SNI is sent here; SNI and IPv6 were checked by hand against a
+local `s_server` (the server logged the expected `server name` and nothing for
+an IP target).
+
 | Service | Port | Expected |
 |---|---|---|
 | `tls-wolfssl-5.8.4` | 14441 | **uses ML-KEM keys that fail the modulus check, and off-curve P-256/P-384 points** |
