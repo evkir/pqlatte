@@ -3,6 +3,10 @@
 # Enable once per clone:  git config core.hooksPath .githooks
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+# Without an active venv the tools would come from the system Python, if at all.
+if [ -z "${VIRTUAL_ENV:-}" ] && [ -x .venv/bin/python ]; then
+  PATH="$PWD/.venv/bin:$PATH"
+fi
 echo "[gate] ruff format"; ruff format --check . >/dev/null
 echo "[gate] ruff check";  ruff check . --quiet
 echo "[gate] mypy";        mypy --no-error-summary

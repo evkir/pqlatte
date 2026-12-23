@@ -1,4 +1,12 @@
-# Developer shortcuts. Run from the repo root with the project venv active.
+# Developer shortcuts. Run from the repo root.
+
+# No venv active: use the project's own, as the commit gate does.
+ifeq ($(VIRTUAL_ENV),)
+ifneq ($(wildcard .venv/bin/python),)
+export VIRTUAL_ENV := $(CURDIR)/.venv
+export PATH := $(VIRTUAL_ENV)/bin:$(PATH)
+endif
+endif
 
 PY      ?= python
 COMPOSE := docker compose -f lab/compose.yaml
@@ -15,7 +23,7 @@ help: ## List targets
 doctor: ## Check docker, buildx, venv and the package import
 	@docker info >/dev/null 2>&1 && echo "ok   docker daemon" || { echo "FAIL docker daemon: sudo systemctl start docker"; exit 1; }
 	@docker buildx version >/dev/null 2>&1 && echo "ok   buildx" || echo "warn buildx missing (Ubuntu: apt install docker-buildx)"
-	@test -n "$$VIRTUAL_ENV" && echo "ok   venv $$VIRTUAL_ENV" || { echo "FAIL no venv: . .venv/bin/activate"; exit 1; }
+	@test -n "$$VIRTUAL_ENV" && echo "ok   venv $$VIRTUAL_ENV" || { echo "FAIL no venv: uv venv"; exit 1; }
 	@$(PY) -c "import pqlatte; print('ok   pqlatte', pqlatte.__version__)" || { echo "FAIL pqlatte not installed: uv pip install -e .[dev]"; exit 1; }
 
 lint: ## ruff format check, ruff, mypy
