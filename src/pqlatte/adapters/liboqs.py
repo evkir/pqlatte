@@ -1,4 +1,4 @@
-"""Harness for liboqs: ML-KEM and ML-DSA through its C API, without a compiler.
+"""Harness for liboqs: ML-KEM, ML-DSA and SLH-DSA through its C API, without a compiler.
 
     python -m pqlatte.adapters.liboqs kem|sig [path/to/liboqs.so]
 
@@ -21,9 +21,19 @@ import sys
 from collections.abc import Callable
 from typing import NoReturn
 
-# FIPS 203, table 3: ek, dk, ciphertext. FIPS 204, table 2: pk, sk, signature.
-KEM_SIZES = {512: (800, 1632, 768), 768: (1184, 2400, 1088), 1024: (1568, 3168, 1568)}
-SIG_SIZES = {44: (1312, 2560, 2420), 65: (1952, 4032, 3309), 87: (2592, 4896, 4627)}
+# FIPS 203, table 3: ek, dk, ciphertext.
+KEM_SIZES = {"512": (800, 1632, 768), "768": (1184, 2400, 1088), "1024": (1568, 3168, 1568)}
+# FIPS 204, table 2, and FIPS 205, table 2: pk, sk, signature.
+SIG_SIZES = {"44": (1312, 2560, 2420), "65": (1952, 4032, 3309), "87": (2592, 4896, 4627)}
+for _hash in ("SHA2", "SHAKE"):
+    SIG_SIZES |= {
+        f"{_hash}-128s": (32, 64, 7856),
+        f"{_hash}-128f": (32, 64, 17088),
+        f"{_hash}-192s": (48, 96, 16224),
+        f"{_hash}-192f": (48, 96, 35664),
+        f"{_hash}-256s": (64, 128, 29792),
+        f"{_hash}-256f": (64, 128, 49856),
+    }
 _RANDOM = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_size_t)
 _PTR = ctypes.c_void_p
 _SIZE = ctypes.c_size_t
@@ -105,10 +115,15 @@ class Liboqs:
         version = self._call("OQS_version")
         return version.decode() if isinstance(version, bytes) else "unknown"
 
-    def _sizes(self, table: dict[int, tuple[int, int, int]], level: str) -> tuple[int, int, int]:
-        if not level.isdigit() or int(level) not in table:
+    def _sizes(self, table: dict[str, tuple[int, int, int]], level: str) -> tuple[int, int, int]:
+        if level not in table:
             raise Refused("level")
-        return table[int(level)]
+        return table[level]
+
+    def _signature(self, level: str) -> int:
+        slh = "-" in level
+        name = f"SLH_DSA_PURE_{level.upper().replace('-', '_')}" if slh else f"ML-DSA-{level}"
+        return self._handle("SIG", name)
 
     def kem_keygen(self, level: str, seed: bytes) -> tuple[bytes, ...]:
         ek_size, dk_size, _ = self._sizes(KEM_SIZES, level)
@@ -138,8 +153,9 @@ class Liboqs:
 
     def sig_keygen(self, level: str, seed: bytes) -> tuple[bytes, ...]:
         pk_size, sk_size, _ = self._sizes(SIG_SIZES, level)
-        sig = self._handle("SIG", f"ML-DSA-{level}")
-        _need(seed, 32, "seed")
+        sig = self._signature(level)
+        n = pk_size // 2  # FIPS 205: PK.seed and PK.root
+        _need(seed, 3 * n if "-" in level else 32, "seed")
         pk, sk = (ctypes.create_string_buffer(n) for n in (pk_size, sk_size))
         self._with_random(seed, "OQS_SIG_keypair", sig, pk, sk)
         return pk.raw, sk.raw
@@ -148,19 +164,24 @@ class Liboqs:
         self, level: str, sk: bytes, msg: bytes, ctx: bytes, rnd: bytes
     ) -> tuple[bytes, ...]:
         _, sk_size, sig_size = self._sizes(SIG_SIZES, level)
-        sig = self._handle("SIG", f"ML-DSA-{level}")
+        sig = self._signature(level)
         _need(sk, sk_size, "key")
-        _need(rnd, 32, "randomness")
-        out, n = ctypes.create_string_buffer(sig_size), _SIZE(0)
-        args = (sig, out, ctypes.byref(n), msg, len(msg), ctx, len(ctx), sk)
+        if "-" in level:
+            n = sk_size // 4
+            rnd = rnd or sk[2 * n : 3 * n]  # deterministic: PK.seed takes its place
+            _need(rnd, n, "randomness")
+        else:
+            _need(rnd, 32, "randomness")
+        out, size = ctypes.create_string_buffer(sig_size), _SIZE(0)
+        args = (sig, out, ctypes.byref(size), msg, len(msg), ctx, len(ctx), sk)
         self._with_random(rnd, "OQS_SIG_sign_with_ctx_str", *args)
-        return (out.raw[: n.value],)
+        return (out.raw[: size.value],)
 
     def sig_verify(
         self, level: str, pk: bytes, msg: bytes, ctx: bytes, sig: bytes
     ) -> tuple[bytes, ...]:
         pk_size, _, _ = self._sizes(SIG_SIZES, level)
-        alg = self._handle("SIG", f"ML-DSA-{level}")
+        alg = self._signature(level)
         _need(pk, pk_size, "key")
         status = self._call(
             "OQS_SIG_verify_with_ctx_str", alg, msg, len(msg), sig, len(sig), ctx, len(ctx), pk
@@ -178,7 +199,7 @@ def _unhex(word: str) -> bytes:
 def answer(oqs: Liboqs, mode: str, line: str) -> str:
     op, *args = line.split() or [""]
     if op == "hello" and not args:
-        scheme = "ml-kem" if mode == "kem" else "ml-dsa"
+        scheme = "ml-kem" if mode == "kem" else "ml-dsa,slh-dsa"
         return f"pqlatte-{mode}-harness/1 scheme={scheme} impl=liboqs-{oqs.version()}"
     table: dict[str, tuple[Callable[..., tuple[bytes, ...]], int]] = {
         "kem keygen": (oqs.kem_keygen, 2),

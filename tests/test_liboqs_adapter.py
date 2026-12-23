@@ -86,11 +86,13 @@ def ask(lib: FakeLib, mode: str, *words: object) -> str:
 
 def test_hello() -> None:
     assert ask(FakeLib(), "kem", "hello") == "pqlatte-kem-harness/1 scheme=ml-kem impl=liboqs-9.9"
-    assert ask(FakeLib(), "sig", "hello") == "pqlatte-sig-harness/1 scheme=ml-dsa impl=liboqs-9.9"
+    assert ask(FakeLib(), "sig", "hello") == (
+        "pqlatte-sig-harness/1 scheme=ml-dsa,slh-dsa impl=liboqs-9.9"
+    )
 
 
 def test_kem_requests() -> None:
-    lib, (ek, dk, c) = FakeLib(), KEM_SIZES[768]
+    lib, (ek, dk, c) = FakeLib(), KEM_SIZES["768"]
     ok, got_ek, got_dk = ask(lib, "kem", "keygen", 768, SEED * 2).split()
     assert (ok, len(got_ek), len(got_dk)) == ("ok", 2 * ek, 2 * dk)
     assert got_dk.startswith(SEED.hex())
@@ -101,7 +103,7 @@ def test_kem_requests() -> None:
 
 
 def test_signature_requests() -> None:
-    lib, (pk, sk, _) = FakeLib(), SIG_SIZES[44]
+    lib, (pk, sk, _) = FakeLib(), SIG_SIZES["44"]
     ok, got_pk, got_sk = ask(lib, "sig", "keygen", 44, SEED).split()
     assert (ok, len(got_pk), len(got_sk)) == ("ok", 2 * pk, 2 * sk)
     assert got_sk.startswith(SEED.hex())
@@ -110,6 +112,22 @@ def test_signature_requests() -> None:
     assert ask(lib, "sig", "verify", 44, bytes(pk), b"m", b"ctx", b"good") == "ok 01"
     assert lib.seen[-1] == (b"m", 1, b"good", 4, b"ctx", 3, bytes(pk))
     assert ask(lib, "sig", "verify", 44, bytes(pk), b"m", b"", b"") == "ok 00"
+
+
+def test_slh_dsa_requests() -> None:
+    """Keys come from 3n bytes; deterministic signing uses PK.seed as randomness."""
+    lib, (_, sk, _) = FakeLib(draw=72), SIG_SIZES["SHAKE-192f"]
+    seed = bytes(range(72))
+    ok, _, got_sk = ask(lib, "sig", "keygen", "SHAKE-192f", seed).split()
+    assert (ok, len(got_sk)) == ("ok", 2 * sk)
+    assert got_sk.startswith(seed.hex())
+    assert lib.names == [b"SLH_DSA_PURE_SHAKE_192F"]
+    key = bytes(range(sk))
+    lib = FakeLib(draw=24)
+    signed = ask(lib, "sig", "sign", "SHAKE-192f", key, b"m", b"", b"").removeprefix("ok ")
+    assert signed.startswith(key[48:72].hex())
+    signed = ask(lib, "sig", "sign", "SHAKE-192f", key, b"m", b"", b"r" * 24)
+    assert signed.startswith("ok " + (b"r" * 24).hex())
 
 
 @pytest.mark.parametrize(
@@ -128,6 +146,9 @@ def test_signature_requests() -> None:
         ("sig", ("sign", 44, SEED, b"", b"", SEED), "key length"),
         ("sig", ("sign", 44, bytes(2560), b"", b"", b""), "randomness length"),
         ("sig", ("verify", 44, SEED, b"", b"", b""), "key length"),
+        ("sig", ("keygen", "SHA2-128s", SEED), "seed length"),
+        ("sig", ("sign", "SHA2-128s", bytes(64), b"", b"", SEED), "randomness length"),
+        ("sig", ("keygen", "SHA2-128x", SEED), "level"),
         ("sig", ("keygen", 44, "zz"), "hex"),
         ("sig", ("decaps", 44, SEED, SEED), "request"),
         ("sig", ("keygen", 44), "request"),
