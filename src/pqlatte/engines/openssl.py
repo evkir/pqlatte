@@ -24,7 +24,11 @@ _TEMP_KEY = re.compile(r"^(?:Peer|Server) Temp Key: (?:ECDH, )?([^,\s]+)", re.MU
 _SERVER_HELLO = re.compile(r"^<<< .*, ServerHello$", re.MULTILINE)
 _PEER_ALERT = re.compile(r"^<<< .*Alert \[length [0-9a-f]+\], fatal (\S+)$", re.MULTILINE)
 _COMPLETED = re.compile(r"^New, TLSv1\.3, Cipher is \S+$", re.MULTILINE)
-_COMPLETED_ANY = re.compile(r"^New, (TLSv1(?:\.\d)?), Cipher is (?!\(NONE\))\S+$", re.MULTILINE)
+# "New, SSLv3, Cipher is AES128-SHA" names the version the suite dates from, not
+# the one in use; that is in the "Protocol: TLSv1.2" line.
+_COMPLETED_ANY = re.compile(r"^New, \S+, Cipher is (?!\(NONE\))\S+$", re.MULTILINE)
+_PROTOCOL = re.compile(r"^Protocol: (TLSv1(?:\.\d)?|SSLv3)$", re.MULTILINE)
+_VERSION_NAME = {"TLSv1": "TLSv1.0"}
 _SIGNATURE_TYPE = re.compile(r"^Peer signature type: (\S+)$", re.MULTILINE)
 _PEM = re.compile(
     r"^-----BEGIN CERTIFICATE-----\n.*?^-----END CERTIFICATE-----$", re.MULTILINE | re.DOTALL
@@ -98,13 +102,14 @@ def parse_s_client(output: str) -> Handshake:
 
 def parse_certificates(output: str) -> PeerCertificates:
     """Parse ``s_client -showcerts -msg`` output."""
-    completed = _COMPLETED_ANY.search(output)
+    completed = _COMPLETED_ANY.search(output) is not None
+    protocol = _PROTOCOL.search(output)
     scheme = _SIGNATURE_TYPE.search(output)
     alert = _PEER_ALERT.search(output)
     error = _ERROR.search(output)
     return PeerCertificates(
-        ok=completed is not None,
-        version=completed[1] if completed else None,
+        ok=completed,
+        version=_VERSION_NAME.get(protocol[1], protocol[1]) if completed and protocol else None,
         signature_scheme=scheme[1] if scheme else None,
         pems=tuple(_PEM.findall(output)) if completed else (),
         peer_alert=alert[1] if alert else None,

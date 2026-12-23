@@ -7,6 +7,7 @@ from pqlatte.engines import EngineUnavailable
 from pqlatte.engines.openssl import (
     ENV_BINARY,
     OpenSSLEngine,
+    parse_certificates,
     parse_s_client,
     parse_version,
 )
@@ -141,3 +142,15 @@ def test_certificates_asks_for_the_signature_algorithms(tmp_path: Path) -> None:
 def test_certificates_timeout(tmp_path: Path) -> None:
     engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", "exec sleep 5"))
     assert engine.certificates("h", 1, ("mldsa65",), 0.2).error == "timed out"
+
+
+def test_certificates_behind_an_old_suite_are_read() -> None:
+    """s_client says "New, SSLv3" for AES128-SHA over TLS 1.2."""
+    seen = parse_certificates(transcript("cert_tls12_old_suite"))
+    assert (seen.ok, seen.version, len(seen.pems)) == (True, "TLSv1.2", 1)
+
+
+@pytest.mark.parametrize(("printed", "version"), [("TLSv1", "TLSv1.0"), ("SSLv3", "SSLv3")])
+def test_old_protocol_names(printed: str, version: str) -> None:
+    out = f"New, SSLv3, Cipher is AES128-SHA\nProtocol: {printed}\n"
+    assert parse_certificates(out).version == version
