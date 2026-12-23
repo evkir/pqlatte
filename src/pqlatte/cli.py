@@ -9,6 +9,7 @@ import typer
 
 from pqlatte import __version__, packs, targets
 from pqlatte.cbom import to_cbom
+from pqlatte.html_report import to_html
 from pqlatte.report import Report, to_sarif
 from pqlatte.scan import plan_scan, run_scan
 from pqlatte.scope import LoadedScope, ScopeError, load_scope
@@ -114,6 +115,7 @@ class Format(StrEnum):
     JSON = "json"
     SARIF = "sarif"
     CBOM = "cbom"
+    HTML = "html"
 
 
 def _classical(report: Report) -> list[str]:
@@ -162,7 +164,21 @@ def _render(report: Report, fmt: Format, infos: dict[str, packs.PackInfo]) -> st
     if fmt is Format.CBOM:
         surfaces = {n: i.surfaces for n, i in infos.items()}
         return json.dumps(to_cbom(report, surfaces), indent=2) + "\n"
+    if fmt is Format.HTML:
+        return to_html(report)
     return _text(report)
+
+
+def _write(
+    report: Report, fmt: Format, output: Path | None, infos: dict[str, packs.PackInfo]
+) -> None:
+    rendered = _render(report, fmt, infos)
+    if output is None:
+        typer.echo(rendered, nl=False)
+        return
+    output.write_text(rendered, encoding="utf-8")
+    if fmt is not Format.TEXT:
+        typer.echo(_text(report), nl=False, err=True)
 
 
 def _select(names: list[str] | None) -> dict[str, type[packs.AttackPack]]:
@@ -216,6 +232,11 @@ ScopeOption = Annotated[
     ),
 ]
 
+FormatOption = Annotated[Format, typer.Option("--format", "-f")]
+OutputOption = Annotated[
+    Path | None, typer.Option("--output", "-o", help="Write the report here, not stdout.")
+]
+
 scope_app = typer.Typer(help="Work with scope files.", no_args_is_help=True)
 app.add_typer(scope_app, name="scope")
 
@@ -249,10 +270,8 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
         typer.Option("--peer", help="Peer profile (repeat); default the pack's own set."),
     ] = None,
     timeout: Annotated[float, typer.Option(min=0.1, help="Per-handshake timeout, s.")] = 10.0,
-    fmt: Annotated[Format, typer.Option("--format", "-f")] = Format.TEXT,
-    output: Annotated[
-        Path | None, typer.Option("--output", "-o", help="Write the report here, not stdout.")
-    ] = None,
+    fmt: FormatOption = Format.TEXT,
+    output: OutputOption = None,
     fail_under: Annotated[
         Verdict | None,
         typer.Option(help="Exit 3 if any target's floor is below this or incomplete."),
@@ -277,13 +296,7 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
         raise typer.BadParameter(
             f"cannot write the audit log: {exc}", param_hint="--scope"
         ) from None
-    rendered = _render(report, fmt, {n: c.info for n, c in selected.items()})
-    if output is None:
-        typer.echo(rendered, nl=False)
-    else:
-        output.write_text(rendered, encoding="utf-8")
-        if fmt is not Format.TEXT:
-            typer.echo(_text(report), nl=False, err=True)
+    _write(report, fmt, output, {n: c.info for n, c in selected.items()})
 
     if report.errors:
         raise typer.Exit(code=EXIT_PACK_ERROR)
@@ -293,3 +306,23 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
         raise typer.Exit(code=EXIT_BELOW_THRESHOLD)
     if report.unassessed(explicit=bool(pack)):
         raise typer.Exit(code=EXIT_UNASSESSED)
+
+
+@app.command("report")
+def report_(
+    source: Annotated[
+        Path, typer.Argument(metavar="FILE", help="A report saved with --format json.")
+    ],
+    fmt: FormatOption = Format.HTML,
+    output: OutputOption = None,
+) -> None:
+    """Show a saved JSON report in another format, without scanning again.
+
+    Exit codes: 0 converted, 2 not a readable report. What the scan found does
+    not change the code.
+    """
+    try:
+        report = Report.model_validate_json(source.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(f"not a PQLatte JSON report: {exc}", param_hint="FILE") from None
+    _write(report, fmt, output, {n: c.info for n, c in packs.load_packs().packs.items()})

@@ -9,6 +9,7 @@ instead, so a broken pack is visible in the report rather than silently
 missing.
 """
 
+import platform
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any, Self
@@ -160,6 +161,19 @@ class ScopeRef(BaseModel):
     sha256: str  # of the scope file
 
 
+class Reproduction(BaseModel):
+    """What it takes to run the scan again, besides the scope file."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    targets: tuple[str, ...]
+    packs: tuple[str, ...] = ()  # as named by the caller; empty: every default pack
+    peers: tuple[str, ...] = ()  # empty: each pack's own set
+    timeout_s: float
+    python: str = Field(default_factory=platform.python_version)
+    platform: str = Field(default_factory=lambda: f"{platform.system()} {platform.machine()}")
+
+
 class Report(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -169,6 +183,7 @@ class Report(BaseModel):
     started_at: datetime
     finished_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     scope: ScopeRef | None = None  # None: only local library targets
+    reproduction: Reproduction | None = None  # None: a report that predates it
     runs: tuple[PackRun, ...] = ()
     skipped: tuple[Skipped, ...] = ()
     # RSA, ECC and finite-field cryptography the targets used, accepted or listed.

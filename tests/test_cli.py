@@ -385,3 +385,41 @@ def test_scope_check(monkeypatch: pytest.MonkeyPatch, scope: Path) -> None:
     assert result.exit_code == 2
     assert "h:2\tgood\trefused\tport 2 is not listed for h" in result.output
     assert not (scope.parent / "pqlatte-audit.jsonl").exists()
+
+
+def test_scan_html(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    use_packs(monkeypatch, good=GoodPack)
+    out = tmp_path / "r.html"
+    result = runner.invoke(app, ["scan", "h", "-f", "html", "-o", str(out)])
+    assert result.exit_code == 0
+    assert out.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+    assert "supported" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("args", "start"),
+    [([], "<!DOCTYPE html>"), (["-f", "sarif"], '{\n  "$schema"'), (["-f", "text"], "harness:x\t")],
+)
+def test_saved_report_in_another_format(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, args: list[str], start: str
+) -> None:
+    use_packs(monkeypatch, kem=KemPack)
+    saved = tmp_path / "r.json"
+    assert runner.invoke(app, ["scan", "harness:x", "-f", "json", "-o", str(saved)]).exit_code == (
+        EXIT_VULNERABLE
+    )
+    result = runner.invoke(app, ["report", str(saved), *args])
+    assert result.exit_code == 0
+    assert result.stdout.startswith(start)
+    back = runner.invoke(app, ["report", str(saved), "-f", "json"])
+    assert back.stdout == saved.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("content", [None, "{}", "not json"])
+def test_not_a_saved_report(tmp_path: Path, content: str | None) -> None:
+    path = tmp_path / "r.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+    result = runner.invoke(app, ["report", str(path)])
+    assert result.exit_code == 2
+    assert "not a PQLatte JSON" in result.output
