@@ -80,6 +80,9 @@ ignore = ["PLR2004"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S603", "PLR0913"]
+# Imports are deferred on purpose: the module must load without tlsfuzzer or
+# tlslite so its argument handling can be unit-tested outside the lab image.
+"lab/tlsfuzzer/wrapper.py" = ["PLC0415"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -90,6 +93,9 @@ strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
 files = ["src", "tests", "lab"]
+# Runs only inside the lab image, against tlsfuzzer and tlslite, which are not
+# installed here; type-checked there, not in the package's dev environment.
+exclude = ['lab/tlsfuzzer/wrapper\.py$']
 
 [[tool.mypy.overrides]]
 module = ["kyber_py.*"]

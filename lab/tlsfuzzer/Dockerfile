@@ -9,9 +9,11 @@ COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --no-deps --require-hashes -r /tmp/requirements.txt
 # A git source is pinned by its commit hash.
 ADD https://github.com/tlsfuzzer/tlsfuzzer.git#${TLSFUZZER_COMMIT} /opt/tlsfuzzer
+# GPLv2 wrapper (see wrapper.py): adds IPv4/IPv6 and SNI, nothing else.
+COPY wrapper.py /opt/wrapper.py
 LABEL org.opencontainers.image.title="pqlatte-lab-tlsfuzzer" \
       org.opencontainers.image.licenses="GPL-2.0-only" \
       dev.pqlatte.tlsfuzzer.commit="${TLSFUZZER_COMMIT}"
 ENV PYTHONPATH=/opt/tlsfuzzer PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER 10001
-ENTRYPOINT ["python", "/opt/tlsfuzzer/scripts/test-tls13-mlkem.py"]
+ENTRYPOINT ["python", "/opt/wrapper.py"]
