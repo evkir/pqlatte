@@ -42,6 +42,22 @@ a lab with known answers.
 Crucible, Sieve and crypto-condor connect a library through a small program or wrapper,
 as PQLatte does. Sieve needs NIST vectors that you download; PQLatte ships its vectors.
 
+## A server and its library
+
+A handshake shows what was negotiated, a library test shows whether some file computes
+ML-KEM correctly. `tls-server-library` asks both about one running server:
+
+| | Finds the library a process has loaded | Tests that file's ML-KEM | Joined with observed handshakes |
+|---|---|---|---|
+| **PQLatte** | yes, from the owner of the connection | yes | yes, as `verified` |
+| [pq-doctor](https://crates.io/crates/pq-doctor)¹ 0.52.0 | yes, for every listening service, with a plan to fix it | asks OpenSSL whether it knows the group | not seen |
+| [pqtrace](https://crates.io/crates/pqtrace-cli)¹ 0.2.0 | yes, also for containers and with eBPF | not seen | handshakes are watched, the library is named |
+| [pq-verify](https://pypi.org/project/pq-verify/)¹ 2.24.0 | not seen | yes, for a file you name; OpenSSL is not among the libraries it lists | checks the bytes of one hybrid handshake that you supply |
+| [pqstatus](https://pypi.org/project/pqstatus/)¹ 2026.12.21 | no: a database of products and versions | known-answer tests per release | handshakes with official images |
+
+PQLatte does this for programs that load OpenSSL as a shared library, on Linux, on the
+machine where the server runs. pq-doctor and pqtrace recognise more kinds of programs.
+
 ## Where PQLatte is behind
 
 - **Depth of library tests**: pq-verify runs all of NIST's ACVP vectors, covers LMS and
@@ -69,6 +85,8 @@ In the pages we read, no other tool has these:
 - a verdict **range over the offers of real clients on both TLS and SSH** (seven clients on
   TLS, two OpenSSH generations on SSH), where each result is a handshake of its own and not
   derived from what the server lists,
+- a verdict on **one running server** that joins its handshakes with a test of **the very
+  library file its process has loaded**,
 - the **exact rejection key** demanded at **every byte** of an ML-KEM ciphertext,
 - a change in **every hash value** of an SLH-DSA signature,
 - a **mandatory scope file together with a rate limit and an audit log**.
