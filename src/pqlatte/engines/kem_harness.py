@@ -15,6 +15,8 @@ lowercase hex.
     < ok <k>
     < err <reason>                     any request may fail this way
 
+``bench`` is described in pqlatte.engines.harness.
+
 The harness is started without a shell; the caller passes its argv (for
 example ``docker run --rm -i <image>``). Each answer must arrive within the
 timeout, or the harness is killed.

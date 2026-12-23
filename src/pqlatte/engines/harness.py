@@ -4,19 +4,31 @@ PQLatte writes one request per line to the harness's stdin and reads one line
 back: ``ok <hex>...`` or ``err <reason>``. The library under test runs in that
 other process, so a crash or a hang there is an error here and nothing more.
 What the requests are is up to each protocol: see kem_harness and sig_harness
-in this package.
+in this package. One is shared and optional, for benchmarks:
+
+    > bench <count> <request>          count: 1 to 1000
+    < ok <cpu us> <wall us> <peak KiB> <ns>...
+
+It runs the request ``count`` times and gives the time of each. Only the
+harness can time itself: a trip through the pipe takes longer than an ML-KEM
+operation. Timed is the library's work from input bytes to output bytes,
+without the hex. The CPU and wall time are of the whole batch, the peak is the
+harness's resident memory since its start (0 if unknown). A harness without
+this request answers ``err``, like to any other it does not know.
 """
 
 import os
 import re
 import selectors
 import subprocess
+from dataclasses import dataclass
 from types import TracebackType
 from typing import Self
 
 from pqlatte.engines import EngineUnavailable
 
 MAX_LINE = 1 << 18  # an SLH-DSA signature is up to 49856 bytes, twice that in hex
+MAX_BATCH = 1000
 _HEX = re.compile(r"^(?:[0-9a-f]{2})+$")
 
 
@@ -26,6 +38,14 @@ class HarnessError(Exception):
 
 class HarnessRefused(HarnessError):
     """The harness answered ``err``: it is alive but cannot do this request."""
+
+
+@dataclass(frozen=True)
+class Timing:
+    cpu_us: int
+    wall_us: int
+    peak_kib: int
+    ns: tuple[int, ...]
 
 
 class LineHarness:
@@ -106,6 +126,13 @@ class LineHarness:
         if answer[:1] != ["ok"]:
             raise HarnessError(f"{words[0]}: unexpected answer {' '.join(answer)[:80]!r}")
         return answer[1:]
+
+    def bench(self, count: int, *words: str) -> Timing:
+        fields = self.request("bench", str(count), *words)
+        if len(fields) != count + 3 or not all(f.isascii() and f.isdigit() for f in fields):
+            raise HarnessError(f"bench: expected {count + 3} numbers, got {len(fields)} fields")
+        cpu, wall, peak, *ns = map(int, fields)
+        return Timing(cpu_us=cpu, wall_us=wall, peak_kib=peak, ns=tuple(ns))
 
     def hex_fields(self, op: str, fields: list[str], n: int) -> list[bytes]:
         if len(fields) != n or not all(_HEX.fullmatch(f) for f in fields):
