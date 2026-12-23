@@ -5,8 +5,8 @@ A framework for security researchers and auditors: test packs, engines and
 evidence-backed verdicts, so that "we support ML-KEM" becomes a claim you can
 prove or disprove on the wire and in the code.
 
-> Status: **pre-alpha (0.0.x)**. The verdict model, the plugin API, nine packs
-> and the JSON, SARIF and CBOM reports work. See [Not built yet](#not-built-yet)
+> Status: **pre-alpha (0.0.x)**. The verdict model, the plugin API, ten packs
+> and the JSON, SARIF, CBOM and HTML reports work. See [Not built yet](#not-built-yet)
 > for the planned parts that do not exist. Interfaces may change.
 
 Background research: [Supported, Not Negotiated](https://maseclab.com/research/supported-not-negotiated/).
@@ -56,7 +56,7 @@ targets ─► scope ─► attack packs ─► engines ─► evidence ─► f
 
 Part of the v0.1.0 plan, absent from the code today:
 
-- HTML reports and benchmarks.
+- benchmarks.
 
 ## Built-in packs
 
@@ -262,6 +262,20 @@ is `classical` in the JSON report. PQ hybrids are not in it.
 `-f json` writes the full report with every finding and its evidence; `-f sarif`
 writes SARIF 2.1.0 where an ABSENT floor is an error, SUPPORTED a warning,
 NEGOTIATED and above a pass, and inconclusive or crashed runs stay open.
+
+`-f html -o report.html` writes one page for people: proven vulnerabilities, worst
+first, the verdict range of each target with the clients behind it, what could
+not be assessed and why, the classical cryptography to replace, every piece of
+evidence, and the command to run it again. It has no overall score. Names sent
+by the target are escaped, invisible and direction-changing characters are shown
+as codes, and the page has no script and loads nothing.
+
+A saved JSON report can be turned into any other format without a new scan:
+
+```bash
+pqlatte scan example.com -f json -o scan.json
+pqlatte report scan.json -o report.html        # or -f sarif, cbom, text
+```
 
 `-f cbom` writes a CycloneDX 1.7 CBOM with what the scan observed: endpoints
 with the key exchanges they actually selected per client, the certificates they
