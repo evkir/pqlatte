@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC
 from typing import Any
 
-from pqlatte import fo
+from pqlatte import fo, mldsa
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.fo import Scheme
 from pqlatte.packs import Surface
@@ -234,6 +234,11 @@ def _algorithm(name: str) -> _Algorithm:
 def _library_algorithm(ev: Evidence) -> _Algorithm | None:
     """The parameter set a check ran on; None if a pack does not say."""
     name, level = ev.data.get("scheme"), ev.data.get("level")
+    if name == mldsa.SCHEME and level in mldsa.LEVELS:
+        alg = _signature_algorithm(f"ML-DSA-{level}", f"ML-DSA-{level}")
+        return _Algorithm(
+            alg.name, {**alg.properties, "cryptoFunctions": ["keygen", "sign", "verify"]}
+        )
     if name not in set(Scheme) or level not in _ML_KEM_CATEGORY or not isinstance(level, int):
         return None
     scheme = Scheme(str(name))

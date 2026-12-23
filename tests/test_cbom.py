@@ -9,7 +9,7 @@ import pytest
 from jsonschema import Draft7Validator, FormatChecker
 from referencing import Registry, Resource
 
-from pqlatte import tls
+from pqlatte import mldsa, tls
 from pqlatte.builtin_packs._harness import not_checked
 from pqlatte.builtin_packs.ssh_inventory import SshInventoryPack
 from pqlatte.builtin_packs.tls_inventory import TlsInventoryPack
@@ -257,6 +257,20 @@ def test_library_provides_checked_levels_and_carries_the_vulnerability() -> None
     assert entry["affects"] == [{"ref": "library:harness:x"}]
     assert entry["ratings"][0]["severity"] == "high"
     assert entry["references"][0]["id"] == "CVE-2026-10097"
+
+
+def test_signature_library_provides_ml_dsa() -> None:
+    check = mldsa.to_evidence(mldsa.SigResult(level=65, verified=210), "harness:liboqs")
+    doc = cbom(PackRun.from_results("sig", "1", "sig-harness:x", [check]))
+    assert props(component(doc, "library:sig-harness:x"))["check:sig:ML-DSA-65"] == "passed"
+    algorithm = component(doc, "algorithm:ML-DSA-65")["cryptoProperties"]["algorithmProperties"]
+    assert algorithm == {
+        "primitive": "signature",
+        "algorithmFamily": "ML-DSA",
+        "parameterSetIdentifier": "65",
+        "cryptoFunctions": ["keygen", "sign", "verify"],
+        "nistQuantumSecurityLevel": 3,
+    }
 
 
 def test_kyber_round_3_is_not_listed_as_ml_kem() -> None:
