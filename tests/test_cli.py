@@ -68,6 +68,19 @@ def test_text_shows_control_characters_instead_of_sending_them(tmp_path: Path) -
     )
 
 
+def test_a_new_report_is_readable_by_its_owner_only(tmp_path: Path) -> None:
+    source, new, old = (tmp_path / name for name in ("source.json", "new.txt", "old.txt"))
+    run = PackRun.failed("p", "1", "t", "e")
+    source.write_text(Report(started_at=datetime.now(UTC), runs=(run,)).to_json())
+    old.write_text("longer than the report " * 1000)
+    old.chmod(0o640)
+    for path in (new, old):
+        result = runner.invoke(app, ["report", str(source), "-f", "text", "-o", str(path)])
+        assert result.exit_code == 0
+        assert path.read_text() == "t\tp\tERROR\te\n"
+    assert [p.stat().st_mode & 0o777 for p in (new, old)] == [0o600, 0o640]
+
+
 def test_version_short_flag() -> None:
     result = runner.invoke(app, ["-V"])
     assert result.exit_code == 0

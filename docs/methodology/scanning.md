@@ -115,6 +115,8 @@ or client that was not checked is named there.
 | `sarif` | SARIF 2.1.0. A floor of `absent` is an error, `supported` a warning, `negotiated` a pass; what is unclear stays open |
 | `cbom` | CycloneDX 1.7 with what the scan saw. Marked incomplete, because source code and files are not looked at |
 
+A file written with `-o` is readable by you only, unless it was there before.
+
 Save JSON once and convert it as often as you like:
 
 ```bash

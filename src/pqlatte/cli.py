@@ -1,6 +1,7 @@
 """Command-line entry point."""
 
 import json
+import os
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -177,6 +178,16 @@ def _render(report: Report, fmt: Format, infos: dict[str, packs.PackInfo]) -> st
     return _text(report)
 
 
+def _save(path: Path, text: str) -> None:
+    """Readable by the owner only, like the audit log: a report names targets and holes.
+
+    A file that is already there keeps its permissions.
+    """
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as file:
+        file.write(text)
+
+
 def _write(
     report: Report, fmt: Format, output: Path | None, infos: dict[str, packs.PackInfo]
 ) -> None:
@@ -184,7 +195,7 @@ def _write(
     if output is None:
         typer.echo(rendered, nl=False)
         return
-    output.write_text(rendered, encoding="utf-8")
+    _save(output, rendered)
     if fmt is not Format.TEXT:
         typer.echo(_text(report), nl=False, err=True)
 
@@ -370,6 +381,6 @@ def bench_(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     if output is None:
         typer.echo(rendered, nl=False)
     else:
-        output.write_text(rendered, encoding="utf-8")
+        _save(output, rendered)
     if any(r.note for r in result.results):
         raise typer.Exit(code=EXIT_UNASSESSED)
