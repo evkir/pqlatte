@@ -1,0 +1,41 @@
+# Limitations
+
+What a result does not mean. The limits of single packs are in [Packs](packs.md).
+
+**`negotiated` is about the key exchange.** The certificate can still be classical, and
+so can other ports of the same host.
+
+**`absent` is about one host and port on one day**, for the groups the engine can offer.
+It does not show that an organisation has no post-quantum cryptography.
+
+**A passed library check covers the build that ran.** The same version can be safe in C
+and broken in AVX2: wolfSSL 5.9.1 is. Test the build you ship, on the processor you ship
+it to.
+
+**Library checks and network checks are not connected.** That a server negotiates ML-KEM
+and that you tested a library with the same version are two separate facts. This is why
+no built-in pack reports [`verified`](../architecture/evidence-and-verdicts.md).
+
+**Vectors and bit flips find known kinds of mistakes.** A pass is not a proof of
+correctness and not a FIPS 140 validation.
+
+**No side channels.** Timing, power, faults and the quality of random numbers are not
+tested.
+
+**No discovery.** PQLatte tests the `host:port` pairs you name. It does not look for
+services, read source code or search files for cryptography.
+
+**No STARTTLS, QUIC, IKE or WireGuard.** TLS on a TCP port and SSH only.
+
+**One address.** A name is tested at the address the engine connects to. Other servers
+behind the same name may differ.
+
+**The inventory packs have been tested against the lab only**, not yet against a range of
+real servers on the Internet.
+
+**Client offers age.** Browsers and languages change theirs. The versions covered are
+in `src/pqlatte/clients.py`.
+
+**The report does not say which OpenSSL or OpenSSH made the connections**, only that it
+was `openssl-s_client` or `openssh-ssh`. Note the version yourself if you need to repeat
+a scan exactly.

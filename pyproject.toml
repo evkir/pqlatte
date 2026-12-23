@@ -56,6 +56,7 @@ tls-x509 = "pqlatte.builtin_packs.tls_x509:TlsX509Pack"
 
 [project.urls]
 Homepage = "https://maseclab.com/research/supported-not-negotiated/"
+Documentation = "https://github.com/evkir/pqlatte/blob/main/docs/README.md"
 Source = "https://github.com/evkir/pqlatte"
 Issues = "https://github.com/evkir/pqlatte/issues"
 
@@ -74,7 +75,7 @@ xfail_strict = true
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests"]
+src = ["src", "tests", "examples/custom-pack"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "S", "BLE", "PT", "C4", "PL", "TID"]
@@ -94,7 +95,7 @@ python_version = "3.12"
 strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
-files = ["src", "tests", "lab", "tools"]
+files = ["src", "tests", "lab", "tools", "examples"]
 # Runs only inside the lab image, against tlsfuzzer and tlslite, which are not
 # installed here; type-checked there, not in the package's dev environment.
 exclude = ['lab/tlsfuzzer/wrapper\.py$']

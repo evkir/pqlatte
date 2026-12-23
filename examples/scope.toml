@@ -1,0 +1,23 @@
+# A scope file: what you are authorized to test, and how. Copy it and change
+# every value; the addresses below are reserved for documentation.
+#
+#     pqlatte scope check 192.0.2.7:8443 -s examples/scope.toml
+version = 1
+name = "ACME staging, contract 2026-118"
+expires = 2036-12-31              # last valid day; use the end of your contract
+exclude = ["pay.example.com", "192.0.2.5"]
+connections_per_minute = 30       # all targets together; default 60
+audit_log = "pqlatte-audit.jsonl" # next to this file
+
+# Only what a normal client sends (the default).
+[[target]]
+host = "example.com"
+subdomains = true
+ports = [443]
+allow = ["discovery"]
+
+# Malformed input as well: ask for this permission explicitly.
+[[target]]
+host = "192.0.2.0/28"
+ports = [22, 8443]
+allow = ["discovery", "active"]

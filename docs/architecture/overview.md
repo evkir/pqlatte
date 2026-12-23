@@ -1,0 +1,70 @@
+# Architecture
+
+PQLatte runs test packs against targets you are authorized to test and turns what
+they saw into verdicts that never claim more than the evidence shows.
+
+```
+targets ─► scope ─► packs ─► engines ─► evidence ─► findings ─► verdict engine ─► reports
+```
+
+## What happens in a scan
+
+1. **Command line** (`src/pqlatte/cli.py`) loads the installed packs and the scope
+   file.
+2. **Plan** (`plan_scan` in `src/pqlatte/scan.py`): every target and pack is checked
+   against the scope. If one target is refused, the scan stops before the first
+   connection.
+3. **Run** (`run_scan`): packs run one after the other. A pack asks the rate limiter
+   before each connection, and the audit log gets a line before and after each run.
+4. **Results**: a pack yields findings, evidence and vulnerabilities. If it raises an
+   exception, that becomes the run's error and the scan goes on.
+5. **Verdict engine** (`src/pqlatte/engine.py`) combines the findings of one target
+   into a range over all clients.
+6. **Report** (`src/pqlatte/report.py`): one model, written as text, JSON, SARIF, CBOM
+   or HTML. `pqlatte report` turns a saved JSON report into the other formats.
+
+## Parts
+
+| Part | Files | Task |
+|---|---|---|
+| Scope, limits, audit | `src/pqlatte/scope.py`, `src/pqlatte/limits.py`, `src/pqlatte/audit.py` | who may be tested, how fast, and a record of it |
+| Pack API | `src/pqlatte/packs.py` | what a pack is and how it is found |
+| Built-in packs | `src/pqlatte/builtin_packs/` | the tests; see [Packs](../methodology/packs.md) |
+| Engines | `src/pqlatte/engines/` | external programs that do the protocol work: OpenSSL, OpenSSH, tlsfuzzer, harnesses |
+| Evidence model | `src/pqlatte/evidence.py`, `src/pqlatte/verdict.py`, `src/pqlatte/vuln.py` | what may be claimed; see [Evidence and verdicts](evidence-and-verdicts.md) |
+| Protocol logic | `src/pqlatte/tls.py`, `src/pqlatte/ssh.py`, `src/pqlatte/pki.py`, `src/pqlatte/keyshare.py` | reads results; no input or output of its own |
+| Library checks | `src/pqlatte/rejection.py`, `src/pqlatte/wycheproof.py`, `src/pqlatte/mldsa.py`, `src/pqlatte/slhdsa.py` | the checks behind the library packs |
+| Adapter | `src/pqlatte/adapters/liboqs.py` | connects liboqs, in a process of its own |
+
+## Decisions
+
+**Packs are plugins.** The built-in packs use the same `pqlatte.packs` entry point as
+yours. A pack that cannot be loaded is listed as an error and does not stop the others.
+
+**Engines are existing tools.** PQLatte has no TLS or SSH stack of its own. A
+handshake made by OpenSSL is one that a real client could make. The price is that
+PQLatte can only offer what the engine can offer.
+
+**Libraries run in another process.** A library under test sits behind a
+[harness](writing-a-harness.md), so a crash or a hang there is an error in the report
+and nothing more. The core does not depend on liboqs, and any language works.
+
+**No pack is trusted to stay in scope.** `run_scan` checks the scope, not the pack.
+The rate limit is different: it relies on packs calling `ctx.before_connection()`.
+
+**No score.** A number from 0 to 100 would hide which client got what, and nobody could
+check it against the evidence.
+
+## Differences from the original specification
+
+PQLatte began as a specification under the working name Q-Strike. The code differs
+from it in these points:
+
+| Specification | Code | Why |
+|---|---|---|
+| packages `core/`, `modules/`, `reporting/` | flat modules, tests as packs in `src/pqlatte/builtin_packs/` | third parties can add a pack the way the built-in ones are added |
+| three levels: absent, supported, verified | four levels and `inconclusive` | "selected in a handshake" and "the implementation is sound" are different claims |
+| TLS through Python's `ssl` and oqs-provider | `openssl` 3.5 or newer as a program | OpenSSL has ML-KEM built in since 3.5; `s_client` can set the key shares |
+| discovery of services and dependencies | not built: you name each `host:port` | |
+| configuration in TOML | only the scope file | the rest are command line options |
+| error handling and serialization tests of libraries | only what the vectors cover | |

@@ -130,6 +130,28 @@ def test_kyber_harness_is_not_checked() -> None:
     assert ev.summary == "Kyber-768: not checked, mlkem-wycheproof needs ML-KEM"
 
 
+class No512(KemHarness):
+    def __init__(self, argv: list[str], timeout_s: float = 10.0) -> None:
+        super().__init__([sys.executable, str(REF), "correct"], timeout_s)
+
+    def keygen(self, level: int, seed: bytes) -> tuple[bytes, bytes]:
+        # The reference has no ML-KEM-256, so it refuses like a library without this level.
+        return super().keygen(256 if level == 512 else level, seed)
+
+
+def test_a_level_the_library_lacks_is_not_checked_and_no_vulnerability() -> None:
+    results = list(
+        KemWycheproofPack(No512).run(RunContext(target="harness:x", peer_profiles=("512", "768")))
+    )
+    assert all(isinstance(r, Evidence) for r in results)
+    missing, present = results
+    assert isinstance(missing, Evidence)
+    assert missing.outcome is Outcome.OBSERVED
+    assert missing.summary == "ML-KEM-512: not checked, harness refused: keygen: KeyError"
+    assert isinstance(present, Evidence)
+    assert present.outcome is Outcome.PASSED
+
+
 def test_level_digests_cover_every_check_kind() -> None:
     kat = wycheproof.to_evidence(KatResult(level=1024, total=202, failed=(201, 202)), "e")
     skipped = Evidence(kind=EvidenceKind.ERROR, engine="e", summary="s", data={"level": 512})

@@ -1,0 +1,146 @@
+# Scanning
+
+How to authorize, run and read a scan. The commands with output on this page run in the
+test suite, some of them against the [lab](../../lab/README.md).
+
+## Engines
+
+| Needed for | Program | Taken from |
+|---|---|---|
+| `tls-pq-negotiation`, `tls-x509`, `tls-inventory` | OpenSSL 3.5 or newer | `$PQLATTE_OPENSSL`, else `openssl` on `PATH` |
+| `ssh-pq-kex`, `ssh-inventory` | OpenSSH 9.9 or newer | `$PQLATTE_SSH`, else `ssh` on `PATH` |
+| `tls-key-share-checks` | tlsfuzzer | the command in `$PQLATTE_TLSFUZZER` |
+| library packs | a [harness](../architecture/writing-a-harness.md) | the target itself |
+
+An older version is refused. `make engine` copies the lab's OpenSSL 3.5.10 and OpenSSH
+10.6 clients to `.lab/bin/`; it needs the lab images (`make build`). Those builds can
+also offer SSL 3.0, RC4 and 3DES, which most distributions leave out, and RSA and ECDSA
+host keys:
+
+```bash
+make build engine
+export PQLATTE_OPENSSL=$PWD/.lab/bin/openssl PQLATTE_SSH=$PWD/.lab/bin/ssh
+```
+
+## Scope
+
+A network target is tested only if a scope file authorizes it. No flag turns this off.
+[`examples/scope.toml`](../../examples/scope.toml) shows every field.
+
+- **`host`** is a name, an address or a network. `*` is refused, and so is a network
+  that covers the whole Internet. A name covers its subdomains only with
+  `subdomains = true`.
+- **`ports`** is mandatory: a list, or `"any"`.
+- **`allow`** is `["discovery"]` unless you say otherwise. Discovery packs send only what
+  a normal client sends. Active packs send malformed input. Both connect to the target;
+  PQLatte has no purely passive pack. A third-party pack that does not say what it does
+  counts as active.
+- **`exclude`** wins over every target and covers subdomains. If an address is excluded,
+  names are looked up first and refused if they point to it.
+- **`expires`** is the last valid day.
+- **`connections_per_minute`** holds for all targets together. The default is 60.
+- **`audit_log`** gets one JSON line for the request, before and after each pack run and
+  for each refusal. The report has the scope's name and SHA-256.
+
+Ask before you scan. This connects to no target:
+
+<!-- run: exit 2 -->
+```console
+$ pqlatte scope check 192.0.2.7:8443 pay.example.com -p tls-x509 -s examples/scope.toml
+192.0.2.7:8443	tls-x509	allowed
+pay.example.com	tls-x509	refused	pay.example.com is excluded
+```
+
+One refused target stops the whole scan. If you did not pick packs with `-p`, a pack the
+scope does not allow is `SKIPPED`, as long as another one is allowed on that target.
+
+What the scope does not do:
+
+- A name authorizes whatever address it resolves to, and the engine looks it up again
+  after the check.
+- It stops mistakes, not an operator who edits the file. The audit log is not
+  tamper-proof.
+- `harness:` targets are local programs and need no scope.
+
+## Running
+
+```bash
+export PQLATTE_SCOPE=scope.toml
+pqlatte scan example.com 10.0.0.5:8443 '[2001:db8::1]:443'
+pqlatte scan example.com -p tls-pq-negotiation --peer chrome-158 --peer java-25.0.5
+```
+
+Without `-p`, every installed pack that accepts the target runs, except opt-in packs.
+TLS and SSH packs both accept any network target, so pick packs when a scan mixes TLS
+and SSH ports. The harness of a library you test runs with your privileges.
+
+## Reading the text output
+
+Fields are separated by tabs. Three kinds of lines matter most:
+
+<!-- run: lab, exit 4 -->
+```console
+$ pqlatte scan 127.0.0.1:14453 -p tls-x509 -s lab/scope.toml
+127.0.0.1:14453	tls-x509	failed	rsa: RSA-1024, signed RSA/SHA-1, until 2021-01-01, chain of 2 classical; ... | ecc: refused (handshake_failure) | ml-dsa: refused (handshake_failure)
+127.0.0.1:14453	tls-x509	VULNERABLE	medium: certificate key below 112 bits of security
+127.0.0.1:14453	tls-x509	VULNERABLE	medium: certificate signed with a hash that is not collision resistant
+127.0.0.1:14453	tls-x509	VULNERABLE	low: certificate outside its validity period
+127.0.0.1:14453	classical	RSA	certificate key: RSA-1024; issuer key: RSA-2048
+```
+
+1. **One line per target and pack**: a verdict range such as `supported..negotiated`
+   with the clients behind it, or `passed`, `failed` or `unchecked` for packs that make
+   checks.
+2. **`VULNERABLE`**: proven, with severity.
+3. **`classical`**: RSA, elliptic curves, finite-field Diffie-Hellman and DSA that all
+   packs together saw used, accepted or listed. It is what a migration has to replace on
+   that port. Post-quantum hybrids are not in it.
+
+`passed` means no check failed and at least one ran. Read the details: a parameter set
+or client that was not checked is named there.
+
+## Formats
+
+| `-f` | Content |
+|---|---|
+| `text` | the lines above |
+| `json` | everything, with all evidence; the only format that can be converted later |
+| `html` | one page for people, without scripts or anything to load; no overall score |
+| `sarif` | SARIF 2.1.0. A floor of `absent` is an error, `supported` a warning, `negotiated` a pass; what is unclear stays open |
+| `cbom` | CycloneDX 1.7 with what the scan saw. Marked incomplete, because source code and files are not looked at |
+
+Save JSON once and convert it as often as you like:
+
+```bash
+pqlatte scan example.com -s scope.toml -f json -o scan.json
+pqlatte report scan.json -o report.html
+pqlatte report scan.json -f sarif -o pqlatte.sarif
+```
+
+## Exit codes
+
+| Exit | Meaning |
+|---|---|
+| 0 | the scan ran; no threshold was given or every target met it |
+| 2 | bad arguments, a target is not authorized, or a pack failed on some target |
+| 3 | a target's floor is below `--fail-under`, or some client was inconclusive |
+| 4 | a pack proved a vulnerability |
+| 5 | a target got no conclusive result: from any pack, or from a pack named with `-p` |
+
+They are checked in the order 2, 4, 3, 5, and the first that applies is returned. An
+SSH port scanned as TLS gives 5, not 0:
+
+<!-- run: lab, exit 5 -->
+```console
+$ pqlatte scan 127.0.0.1:12221 -p tls-pq-negotiation --peer chrome-158 -s lab/scope.toml
+127.0.0.1:12221	tls-pq-negotiation	inconclusive..inconclusive (incomplete)	chrome-158=inconclusive
+```
+
+In CI, `--fail-under negotiated` makes a job fail as soon as one of the replayed clients
+falls back to classical key exchange.
+
+## Repeating a scan
+
+The report holds the command, the versions of PQLatte and of each pack, the scope's
+hash and the time of every observation. The HTML report prints the command. Library
+checks use fixed inputs, so the same build gives the same answers.
