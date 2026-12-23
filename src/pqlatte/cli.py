@@ -116,6 +116,19 @@ class Format(StrEnum):
     CBOM = "cbom"
 
 
+def _classical(report: Report) -> list[str]:
+    """One line per target and family: what a PQ migration has to replace there."""
+    grouped: dict[tuple[str, str], dict[str, list[str]]] = {}
+    for u in report.classical:
+        roles = grouped.setdefault((u.target, u.family.value), {})
+        roles.setdefault(u.role.value, []).append(u.algorithm)
+    return [
+        f"{target}\tclassical\t{family}\t"
+        + "; ".join(f"{role}: {', '.join(names)}" for role, names in roles.items())
+        for (target, family), roles in grouped.items()
+    ]
+
+
 def _text(report: Report) -> str:
     lines = []
     for r in report.runs:
@@ -135,6 +148,7 @@ def _text(report: Report) -> str:
             f"{r.target}\t{r.pack}\tVULNERABLE\t{x.severity.value}: {x.title}"
             for x in r.vulnerabilities
         ]
+    lines += _classical(report)
     lines += [f"{x.target}\t{x.pack}\tSKIPPED\t{x.reason}" for x in report.skipped]
     return "\n".join(lines) + "\n"
 

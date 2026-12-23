@@ -75,6 +75,15 @@ def test_classical_server_is_absent() -> None:
     assert engine.calls[0][1] == 22
 
 
+def test_nist_curve_hybrid_no_default_client_offers_is_supported() -> None:
+    listed = ("mlkem768nistp256-sha256", CLASSIC)
+    forced = kx(False, refused=True, server=listed)
+    assert pq_capability(forced) is True
+    assert "lists mlkem768nistp256-sha256" in capability_evidence(forced, "e").summary
+    engine = server(forced, kx(True, CLASSIC), kx(True, CLASSIC))
+    assert set(verdicts(engine).values()) == {Verdict.SUPPORTED}
+
+
 def test_host_key_mismatch_is_inconclusive_not_absent() -> None:
     engine = server(kx(False, server=(MLKEM,)), kx(True, CLASSIC), kx(False))
     findings = list(

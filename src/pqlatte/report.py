@@ -16,6 +16,7 @@ from typing import Any, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from pqlatte import __version__
+from pqlatte.classical import ClassicalUse, uses
 from pqlatte.engine import TargetVerdict, aggregate
 from pqlatte.evidence import Evidence, Finding, Outcome
 from pqlatte.verdict import Verdict
@@ -131,6 +132,15 @@ class PackRun(BaseModel):
         return self.checks_state == "unchecked"
 
 
+def classical_uses(runs: Iterable[PackRun]) -> tuple[ClassicalUse, ...]:
+    """What all packs together saw, per target."""
+    seen: dict[str, list[Evidence]] = {}
+    for r in runs:
+        found = [e for f in r.findings for e in f.evidence]
+        seen.setdefault(r.target, []).extend([*found, *r.checks])
+    return tuple(u for target, evidence in seen.items() for u in uses(target, evidence))
+
+
 class Skipped(BaseModel):
     """A pack the scope does not allow on a target the scope does list."""
 
@@ -161,6 +171,8 @@ class Report(BaseModel):
     scope: ScopeRef | None = None  # None: only local library targets
     runs: tuple[PackRun, ...] = ()
     skipped: tuple[Skipped, ...] = ()
+    # RSA, ECC and finite-field cryptography the targets used, accepted or listed.
+    classical: tuple[ClassicalUse, ...] = ()
 
     @property
     def errors(self) -> list[PackRun]:

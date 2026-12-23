@@ -11,18 +11,26 @@ from referencing import Registry, Resource
 
 from pqlatte import tls
 from pqlatte.builtin_packs._harness import not_checked
+from pqlatte.builtin_packs.ssh_inventory import SshInventoryPack
+from pqlatte.builtin_packs.tls_inventory import TlsInventoryPack
 from pqlatte.builtin_packs.tls_negotiation import FORCED, capability_evidence
 from pqlatte.builtin_packs.tls_x509 import PROFILES as X509_PROFILES
 from pqlatte.builtin_packs.tls_x509 import TlsX509Pack
-from pqlatte.cbom import _signature_algorithm, to_cbom
+from pqlatte.cbom import _CIPHERS, _signature_algorithm, to_cbom
+from pqlatte.engines.openssh import HostKey
 from pqlatte.engines.openssl import Handshake, PeerCertificates
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.fo import Scheme
-from pqlatte.packs import RunContext, Surface
+from pqlatte.packs import AttackPack, RunContext, Surface
 from pqlatte.report import PackRun, Report
 from pqlatte.ssh import PQ_KEX
+from pqlatte.tls_suites import TLS13_SUITES, Version
 from pqlatte.vuln import Severity, Vulnerability
 from tests.fixtures.certs import NOW
+from tests.test_ssh_inventory_pack import LEGACY
+from tests.test_ssh_inventory_pack import Server as SshServer
+from tests.test_tls_inventory_pack import LISTED
+from tests.test_tls_inventory_pack import Server as SuiteServer
 from tests.test_tls_x509_pack import FakeEngine, saved
 
 FIXTURES = Path(__file__).parent / "fixtures" / "cyclonedx"
@@ -332,3 +340,55 @@ def test_refused_certificates_are_not_covered() -> None:
 def test_signature_algorithms(family: str, properties: tuple[str | None, int | None]) -> None:
     alg = _signature_algorithm("x", family).properties
     assert (alg.get("algorithmFamily"), alg.get("nistQuantumSecurityLevel")) == properties
+
+
+def inventory(pack: AttackPack, name: str, target: str) -> PackRun:
+    ctx = RunContext(target=target, peer_profiles=pack.default_profiles)
+    return PackRun.from_results(name, "1", target, pack.run(ctx))
+
+
+def test_every_accepted_version_is_an_endpoint_with_its_suites() -> None:
+    accepts = {Version.SSL3: ["RC4-SHA"], Version.TLS1_3: ["TLS_AES_128_GCM_SHA256"]}
+    server = SuiteServer(accepts)
+    doc = cbom(inventory(TlsInventoryPack(lambda: server), "tls", "h:443"), tls_run(a=PQ))
+    old = component(doc, "protocol:tls-SSL3.0:h:443")
+    assert old["name"] == "SSL 3.0 at h:443"
+    (suite,) = old["cryptoProperties"]["protocolProperties"]["cipherSuites"]
+    assert suite == {
+        "name": "RC4-SHA",
+        "algorithms": ["algorithm:RSA key transport", "algorithm:RC4"],
+        "identifiers": ["0x00", "0x05"],
+    }
+    new = component(doc, "protocol:tls:h:443")["cryptoProperties"]["protocolProperties"]
+    assert [a["ref"] for a in new["relatedCryptographicAssets"]] == [
+        "algorithm:AES-128-GCM",
+        "algorithm:X25519MLKEM768",
+    ]
+    assert [v["affects"] for v in doc["vulnerabilities"]] == [
+        [{"ref": "protocol:tls-SSL3.0:h:443"}]
+    ] * 2
+
+
+def test_every_openssl_cipher_name_is_mapped() -> None:
+    names = {s.cipher for s in (*LISTED, *TLS13_SUITES)} - {"None"}
+    assert names <= set(_CIPHERS)
+
+
+def test_ssh_host_keys_are_assets_and_lists_are_properties() -> None:
+    server = SshServer(LEGACY, {"ssh-rsa": HostKey("ssh-rsa", 1024)})
+    doc = cbom(inventory(SshInventoryPack(lambda: server), "ssh", "h:22"))
+    endpoint = component(doc, "protocol:ssh:h:22")
+    protocol = endpoint["cryptoProperties"]["protocolProperties"]
+    assert [a["ref"] for a in protocol["relatedCryptographicAssets"]] == ["algorithm:RSA-1024"]
+    assert props(endpoint)["listed:cipher"] == "3des-cbc,aes128-ctr"
+    assert props(endpoint)["check:ssh:kex"] == "failed"
+    assert len(doc["vulnerabilities"]) == 4
+
+
+def test_an_inventory_without_an_answer_is_not_covered() -> None:
+    doc = cbom(
+        inventory(SshInventoryPack(lambda: SshServer(None)), "ssh", "h:22"),
+        inventory(TlsInventoryPack(lambda: SuiteServer({})), "tls", "h:443"),
+    )
+    assert doc["components"] == []
+    assert len(doc["metadata"]["properties"]) == 2

@@ -7,3 +7,7 @@ fake and a real run can swap OpenSSL for another implementation.
 
 class EngineUnavailable(RuntimeError):
     """The engine's binary is missing or too old to do the job."""
+
+
+class TargetBlocked(RuntimeError):
+    """The target refuses this address for now, so its silence says nothing."""

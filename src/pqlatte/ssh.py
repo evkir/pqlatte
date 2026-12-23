@@ -10,11 +10,14 @@ import re
 
 from pqlatte.tls import Observation
 
-# PQ/T hybrid key exchanges in OpenSSH. sntrup761 is not a NIST algorithm;
+# PQ/T hybrid key exchanges: the three of RFC 10042 and OpenSSH's sntrup761.
+# sntrup761 is not a NIST algorithm;
 # whether it satisfies a policy (FIPS 203, CNSA 2.0) is a separate question.
 PQ_KEX = frozenset(
     {
         "mlkem768x25519-sha256",
+        "mlkem768nistp256-sha256",
+        "mlkem1024nistp384-sha384",
         "sntrup761x25519-sha512",
         "sntrup761x25519-sha512@openssh.com",
     }

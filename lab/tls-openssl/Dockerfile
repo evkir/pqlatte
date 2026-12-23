@@ -10,8 +10,12 @@ ADD --checksum=sha256:${OPENSSL_SHA256} \
     https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}/openssl-${OPENSSL_VERSION}.tar.gz \
     /src/openssl.tar.gz
 WORKDIR /src
+# SSL 3.0, RC4 and 3DES are off in a default build. The client needs them to ask
+# a server about them, and the tls-legacy target to accept them. no-module puts
+# the legacy provider (RC4) into the binary, so it can be copied out alone.
 RUN tar xzf openssl.tar.gz --strip-components=1 \
- && ./Configure --prefix=/opt/openssl --libdir=lib no-shared no-docs no-tests \
+ && ./Configure --prefix=/opt/openssl --libdir=lib no-shared no-module no-docs no-tests \
+      enable-weak-ssl-ciphers enable-ssl3 enable-ssl3-method \
  && make -j"$(nproc)" >/dev/null \
  && make install_sw install_ssldirs >/dev/null \
  && /opt/openssl/bin/openssl version

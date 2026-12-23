@@ -1,0 +1,116 @@
+Connecting to 127.0.0.1
+CONNECTED(00000003)
+>>> TLS 1.0, RecordHeader [length 0005]
+    16 03 01 00 90
+>>> TLS 1.1, Handshake [length 0090], ClientHello
+    01 00 00 8c 03 02 b0 a0 e2 68 5b e0 ff b0 c8 28
+    8c 00 d4 af 80 00 08 1d 34 e3 7a 33 7a b5 7f 80
+    15 89 0b 3a 12 e9 00 00 3a c0 0a c0 14 00 39 00
+    38 00 88 00 87 c0 19 00 3a 00 89 c0 09 c0 13 00
+    33 00 32 00 45 00 44 c0 18 00 34 00 46 c0 08 c0
+    12 00 16 00 13 c0 17 00 1b 00 35 00 84 00 2f 00
+    41 00 0a 01 00 00 29 ff 01 00 01 00 00 0b 00 04
+    03 00 01 02 00 0a 00 0c 00 0a 00 1d 00 17 00 1e
+    00 18 00 19 00 23 00 00 00 16 00 00 00 17 00 00
+<<< TLS 1.1, RecordHeader [length 0005]
+    16 03 02 00 45
+<<< TLS 1.1, Handshake [length 0045], ServerHello
+    02 00 00 41 03 02 4d 0f de 1d 84 eb 05 32 e9 2e
+    a8 1b aa ee fb 04 ba 28 9f 44 99 36 ec df 44 4f
+    57 4e 47 52 44 00 00 c0 18 00 00 19 ff 01 00 01
+    00 00 0b 00 04 03 00 01 02 00 23 00 00 00 16 00
+    00 00 17 00 00
+Can't use SSL_get_servername
+<<< TLS 1.1, RecordHeader [length 0005]
+    16 03 02 00 28
+<<< TLS 1.1, Handshake [length 0028], ServerKeyExchange
+    0c 00 00 24 03 00 1d 20 ae f9 ef 60 4d 8c 27 29
+    38 47 4d cf ba 4e 26 16 ce f6 ad dd 0f aa 84 de
+    fd 05 c3 2f 3d 87 f8 78
+<<< TLS 1.1, RecordHeader [length 0005]
+    16 03 02 00 04
+<<< TLS 1.1, Handshake [length 0004], ServerHelloDone
+    0e 00 00 00
+>>> TLS 1.1, RecordHeader [length 0005]
+    16 03 02 00 25
+>>> TLS 1.1, Handshake [length 0025], ClientKeyExchange
+    10 00 00 21 20 1c f6 91 4d f9 54 41 b0 ac 98 e6
+    40 80 f0 15 c2 c9 aa c6 ee e3 42 c1 86 0c 22 e6
+    a5 22 7c b7 23
+>>> TLS 1.1, RecordHeader [length 0005]
+    14 03 02 00 01
+>>> TLS 1.1, ChangeCipherSpec [length 0001]
+    01
+>>> TLS 1.1, RecordHeader [length 0005]
+    16 03 02 00 44
+>>> TLS 1.1, Handshake [length 0010], Finished
+    14 00 00 0c d9 c7 55 cf 54 cb a6 31 5a 77 cd bd
+<<< TLS 1.1, RecordHeader [length 0005]
+    16 03 02 00 ba
+<<< TLS 1.1, Handshake [length 00ba], NewSessionTicket
+    04 00 00 b6 00 00 1c 20 00 b0 5d c3 b8 17 6b d3
+    2a de f8 e3 46 c0 ed 33 64 d7 69 2a 3a ad a8 68
+    d1 0d 27 f5 b0 33 1e b4 d9 de 37 b5 be 9c ca 80
+    ae 0e a5 d9 10 13 74 2d f6 69 3d f0 71 ee a9 f2
+    d8 97 21 92 12 d7 73 fc c5 cb e1 9a 6b b3 8e 6c
+    ca 9a 87 c8 01 70 1a 46 ba cd b8 a8 43 e8 b2 75
+    68 b7 61 f8 f1 ac 82 21 89 94 4d 71 17 59 69 fd
+    01 72 ca bf 3f 6b 9e 65 76 15 e5 93 08 02 a5 49
+    c1 13 71 e8 87 42 2a b9 c9 9d ef c1 be 9c 01 ac
+    42 ce b6 a9 d9 c2 6e 8b ba f4 51 c8 87 76 f8 cc
+    03 fe 10 66 ad e6 23 47 7a 9f 5e 0f 82 86 33 e9
+    fc 8b 8b 15 cf 6d 7e 1f a0 dc
+<<< TLS 1.1, RecordHeader [length 0005]
+    14 03 02 00 01
+<<< TLS 1.1, RecordHeader [length 0005]
+    16 03 02 00 44
+<<< TLS 1.1, Handshake [length 0010], Finished
+    14 00 00 0c 6b d6 97 4f 59 5d f6 99 98 45 3f 62
+---
+no peer certificate available
+---
+No client certificate CA names sent
+Peer Temp Key: X25519, 253 bits
+---
+SSL handshake has read 398 bytes and written 270 bytes
+Verification: OK
+---
+New, TLSv1.0, Cipher is AECDH-AES128-SHA
+Protocol: TLSv1.1
+Secure Renegotiation IS supported
+Compression: NONE
+Expansion: NONE
+No ALPN negotiated
+SSL-Session:
+    Protocol  : TLSv1.1
+    Cipher    : AECDH-AES128-SHA
+    Session-ID: EC7E7A244660D49634AAAC0017B1226938E109C976437EDFE9AB553BB26CFA0F
+    Session-ID-ctx: 
+    Master-Key: 2C543DD7D032550FEF0DB1211DA6FDE10D9B5007B058FA270E4C9E48986BB1BCEF8EE08611452D4B9EA4E4356ED53BEC
+    PSK identity: None
+    PSK identity hint: None
+    SRP username: None
+    TLS session ticket lifetime hint: 7200 (seconds)
+    TLS session ticket:
+    0000 - 5d c3 b8 17 6b d3 2a de-f8 e3 46 c0 ed 33 64 d7   ]...k.*...F..3d.
+    0010 - 69 2a 3a ad a8 68 d1 0d-27 f5 b0 33 1e b4 d9 de   i*:..h..'..3....
+    0020 - 37 b5 be 9c ca 80 ae 0e-a5 d9 10 13 74 2d f6 69   7...........t-.i
+    0030 - 3d f0 71 ee a9 f2 d8 97-21 92 12 d7 73 fc c5 cb   =.q.....!...s...
+    0040 - e1 9a 6b b3 8e 6c ca 9a-87 c8 01 70 1a 46 ba cd   ..k..l.....p.F..
+    0050 - b8 a8 43 e8 b2 75 68 b7-61 f8 f1 ac 82 21 89 94   ..C..uh.a....!..
+    0060 - 4d 71 17 59 69 fd 01 72-ca bf 3f 6b 9e 65 76 15   Mq.Yi..r..?k.ev.
+    0070 - e5 93 08 02 a5 49 c1 13-71 e8 87 42 2a b9 c9 9d   .....I..q..B*...
+    0080 - ef c1 be 9c 01 ac 42 ce-b6 a9 d9 c2 6e 8b ba f4   ......B.....n...
+    0090 - 51 c8 87 76 f8 cc 03 fe-10 66 ad e6 23 47 7a 9f   Q..v.....f..#Gz.
+    00a0 - 5e 0f 82 86 33 e9 fc 8b-8b 15 cf 6d 7e 1f a0 dc   ^...3......m~...
+
+    Start Time: 1798013871
+    Timeout   : 7200 (sec)
+    Verify return code: 0 (ok)
+    Extended master secret: yes
+---
+DONE
+>>> TLS 1.1, RecordHeader [length 0005]
+    15 03 02 00 34
+>>> TLS 1.1, Alert [length 0002], warning close_notify
+    01 00

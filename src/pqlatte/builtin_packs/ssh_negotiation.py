@@ -4,7 +4,8 @@ In SSH the client's KexAlgorithms order decides. One forced probe offers only
 PQ hybrids to learn whether the server can do PQ at all; then each realistic
 client order is replayed. A PQ-capable server that shares none of an older
 client's PQ choices (for example ML-KEM only against an sntrup-first client)
-falls back to curve25519: SUPPORTED, not NEGOTIATED.
+falls back to curve25519: SUPPORTED, not NEGOTIATED. The same goes for a server
+whose only PQ hybrid is one no default client offers (mlkem768nistp256-sha256).
 """
 
 from collections.abc import Callable, Iterator
@@ -32,17 +33,26 @@ PROFILES: dict[str, tuple[str, ...]] = {
 }
 
 
+def advertised(r: KexResult) -> list[str]:
+    """PQ hybrids in the server's own list, including ones this client cannot offer."""
+    return [k for k in r.server_kex if k in PQ_KEX]
+
+
 def pq_capability(r: KexResult) -> bool | None:
     if r.ok:
         return True
-    if r.refused:
-        return False
-    return None
+    # Without a common key exchange the server's own list decides.
+    return bool(advertised(r)) if r.refused else None
 
 
 def capability_evidence(r: KexResult, engine: str) -> Evidence:
     """Evidence of the forced probe, attached to the verdicts that rest on it."""
-    outcome = f"selected {r.kex}" if r.ok else "refused (no common key exchange)"
+    if r.ok:
+        outcome = f"selected {r.kex}"
+    elif advertised(r):
+        outcome = f"no key exchange, but the server lists {','.join(advertised(r))}"
+    else:
+        outcome = "refused (no common key exchange)"
     return Evidence(
         kind=EvidenceKind.SELECTED_GROUP if r.ok else EvidenceKind.ERROR,
         engine=engine,
@@ -59,7 +69,7 @@ def capability_evidence(r: KexResult, engine: str) -> Evidence:
 class SshPqKexPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="ssh-pq-kex",
-        version="0.1.0",
+        version="0.2.0",
         summary="SSH: is a PQ hybrid key exchange negotiated for real client orders",
         surfaces=frozenset({Surface.SSH}),
         references=(

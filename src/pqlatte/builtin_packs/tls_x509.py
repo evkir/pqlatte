@@ -163,7 +163,7 @@ def digests(checks: tuple[Evidence, ...]) -> dict[str, str]:
 class TlsX509Pack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="tls-x509",
-        version="0.1.0",
+        version="0.1.1",
         summary="TLS: which certificates are served for RSA, ECC and ML-DSA clients",
         surfaces=frozenset({Surface.TLS}),
         references=(

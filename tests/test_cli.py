@@ -3,6 +3,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Iterable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -10,11 +11,13 @@ import pytest
 from typer.testing import CliRunner
 
 from pqlatte import __version__, packs
+from pqlatte.classical import ClassicalUse, Family, Role
 from pqlatte.cli import (
     EXIT_BELOW_THRESHOLD,
     EXIT_PACK_ERROR,
     EXIT_UNASSESSED,
     EXIT_VULNERABLE,
+    _text,
     app,
 )
 from pqlatte.evidence import Finding
@@ -178,6 +181,24 @@ def test_scan_text_implementation_checks(monkeypatch: pytest.MonkeyPatch) -> Non
     assert result.output.splitlines() == [
         "harness:x\tkem\tfailed\tok | broken",
         "harness:x\tkem\tVULNERABLE\thigh: bypass",
+    ]
+
+
+def test_text_lists_classical_use_by_family() -> None:
+    use = [
+        ClassicalUse(target="h:1", family=f, role=r, algorithm=a)
+        for f, r, a in (
+            (Family.ECC, Role.KEY_EXCHANGE, "X25519"),
+            (Family.ECC, Role.KEY_EXCHANGE, "secp256r1"),
+            (Family.RSA, Role.CERTIFICATE_KEY, "RSA-2048"),
+            (Family.RSA, Role.KEY_EXCHANGE, "RSA key transport in TLS 1.2"),
+        )
+    ]
+    report = Report(started_at=datetime.now(UTC), classical=tuple(use))
+    assert _text(report).splitlines() == [
+        "h:1\tclassical\tECC\tkey exchange: X25519, secp256r1",
+        "h:1\tclassical\tRSA\t"
+        "certificate key: RSA-2048; key exchange: RSA key transport in TLS 1.2",
     ]
 
 

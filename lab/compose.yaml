@@ -40,12 +40,14 @@ x-build-ssh-1062: &build-ssh-1062
   context: ./ssh-openssh
   args:
     OPENSSH_VERSION: "10.6p2"
+    OPENSSH_CRYPTO: openssl
     OPENSSH_SHA256: 9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
 
 x-build-ssh-961: &build-ssh-961
   context: ./ssh-openssh
   args:
     OPENSSH_VERSION: "9.6p1"
+    OPENSSH_CRYPTO: builtin
     OPENSSH_SHA256: 910211c07255a8c5ad654391b40ee59800710dd8119dd5362de09385aa7a777c
 
 x-openssh-1062: &openssh-1062
@@ -136,6 +138,21 @@ services:
     environment: { PKI: "weak" }
     ports: ["127.0.0.1:14453:4433"]
 
+  # --- Inventory (tls-inventory pack); tls-classical and tls-x509-classical serve
+  # as the TLS 1.3 only and the sound TLS 1.2 + 1.3 server.
+
+  # SSL 3.0 to TLS 1.2 with RC4, 3DES, NULL and anonymous suites.
+  tls-legacy:
+    <<: *openssl-3510
+    entrypoint: ["/usr/local/bin/pki.sh"]
+    environment: { PKI: "legacy" }
+    healthcheck:
+      test: openssl s_client -connect 127.0.0.1:4433 -tls1_2 -brief </dev/null 2>&1 | grep -q "Protocol version"
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports: ["127.0.0.1:14454:4433"]
+
   # --- Key-share checks (tls-key-share-checks pack): wolfSSL's example server.
   # All three negotiate ML-KEM; they differ in what they check first.
 
@@ -204,6 +221,14 @@ services:
     <<: *openssh-1062
     environment: { SSH_KEX: "curve25519-sha256" }
     ports: ["127.0.0.1:12224:2222"]
+
+  # RSA-1024 and Ed25519 host keys; ssh-rsa, group1, 3des-cbc and hmac-md5.
+  ssh-legacy:
+    <<: *openssh-1062
+    environment:
+      SSH_KEX: "curve25519-sha256,diffie-hellman-group14-sha256,diffie-hellman-group1-sha1"
+      SSH_LEGACY: "1"
+    ports: ["127.0.0.1:12225:2222"]
 
   # --- KEM implementations: harness images (profile "kem"), built but never
   # started; verify.py and the KEM packs run them with `docker run -i`.

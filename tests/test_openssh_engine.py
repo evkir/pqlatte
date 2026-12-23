@@ -1,10 +1,19 @@
+import base64
 import stat
 from pathlib import Path
 
 import pytest
 
-from pqlatte.engines import EngineUnavailable
-from pqlatte.engines.openssh import ENV_BINARY, OpenSSHEngine, parse_ssh, parse_version
+from pqlatte.engines import EngineUnavailable, TargetBlocked
+from pqlatte.engines.openssh import (
+    ENV_BINARY,
+    HostKey,
+    OpenSSHEngine,
+    parse_algorithms,
+    parse_known_host,
+    parse_ssh,
+    parse_version,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "ssh"
 SERVER_10_6 = (
@@ -87,8 +96,8 @@ def test_engine_runs_ssh_hardened(tmp_path: Path) -> None:
         assert opt in argv
     assert "ConnectTimeout=4" in argv
     assert "KexAlgorithms=mlkem768x25519-sha256,x" in argv
-    assert argv[argv.index("-p") + 1] == "2222"
-    assert argv[-5:] == ["-l", "pqlatte", "--", "::1", "true"]
+    assert int(argv[argv.index("-p") + 1]) != 2222  # the relay's port
+    assert argv[-5:] == ["-l", "pqlatte", "--", "127.0.0.1", "true"]
 
 
 def test_engine_timeout_is_not_a_refusal(tmp_path: Path) -> None:
@@ -113,3 +122,65 @@ def test_engine_missing_binary(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PATH", "")
     with pytest.raises(EngineUnavailable, match="not found"):
         OpenSSHEngine()
+
+
+def test_lists_are_the_servers_even_without_agreement() -> None:
+    seen = parse_algorithms(transcript("legacy_no_cipher"))
+    assert seen is not None
+    assert seen.software == "OpenSSH_10.6"
+    assert seen.kex[-1] == "diffie-hellman-group1-sha1"
+    assert seen.host_keys[:3] == ("rsa-sha2-512", "rsa-sha2-256", "ssh-rsa")
+    assert (seen.ciphers, seen.macs) == (("3des-cbc",), ("hmac-md5", "hmac-sha2-256"))
+    assert parse_algorithms(transcript("connect_refused")) is None
+
+
+def known_host(key_type: str, *fields: bytes) -> str:
+    blob = b"".join(len(f).to_bytes(4) + f for f in (key_type.encode(), *fields))
+    return f"[127.0.0.1]:22 {key_type} {base64.b64encode(blob).decode()}"
+
+
+def test_known_host_key_sizes() -> None:
+    modulus = b"\x00" + (1 << 1023).to_bytes(128)
+    assert parse_known_host(known_host("ssh-rsa", b"\x03", modulus)) == HostKey("ssh-rsa", 1024)
+    assert parse_known_host(known_host("ssh-ed25519", b"k" * 32)) == HostKey("ssh-ed25519", None)
+
+
+@pytest.mark.parametrize("line", ["", "h ssh-rsa", "h ssh-rsa !!", "h ssh-rsa AAAACQ=="])
+def test_bad_known_hosts_line(line: str) -> None:
+    with pytest.raises(ValueError, match="not a known_hosts line"):
+        parse_known_host(line)
+
+
+# Answers -Q, and like ssh writes the host key to the first UserKnownHostsFile.
+INVENTORY_SSH = """
+case "$2" in HostKeyAlgorithms) echo ssh-ed25519; exit;; kex|cipher|mac) echo "$2-a"; exit;; esac
+for a in "$@"; do case "$a" in
+  UserKnownHostsFile=/dev/null) exit 0;;
+  UserKnownHostsFile=*) echo 'KEY' > "${a#*=}"; exit 0;;
+esac; done
+"""
+
+
+def test_host_key_offers_everything_and_reads_the_file(tmp_path: Path) -> None:
+    body = INVENTORY_SSH.replace("KEY", known_host("ssh-ed25519", b"k" * 32))
+    engine = OpenSSHEngine(fake_ssh(tmp_path, "10.6p2", body))
+    assert engine.host_key("h", 22, ("ssh-ed25519", "ssh-new"), 5) == HostKey("ssh-ed25519", None)
+    argv = (tmp_path / "argv").read_text().splitlines()
+    for opt in ("HostKeyAlgorithms=ssh-ed25519", "KexAlgorithms=kex-a", "Ciphers=cipher-a"):
+        assert opt in argv
+    assert "PubkeyAuthentication=no" in argv
+    assert engine.host_key("h", 22, ("ssh-new",), 5) is None
+
+
+def test_no_host_key_without_a_key_exchange(tmp_path: Path) -> None:
+    body = 'if [ "$1" = -Q ]; then echo ssh-ed25519; fi; exit 255'
+    engine = OpenSSHEngine(fake_ssh(tmp_path, "10.6p2", body))
+    assert engine.host_key("h", 22, ("ssh-ed25519",), 5) is None
+    assert engine.algorithms("h", 22, 5) is None
+
+
+def test_a_blocked_address_is_an_error_not_an_answer(tmp_path: Path) -> None:
+    line = "debug1: kex_exchange_identification: banner line 0: Not allowed at this time"
+    engine = OpenSSHEngine(fake_ssh(tmp_path, "10.6p2", f"echo '{line}' >&2; exit 255"))
+    with pytest.raises(TargetBlocked, match="connections_per_minute"):
+        engine.key_exchange("h", 22, ("curve25519-sha256",), 5)
