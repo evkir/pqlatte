@@ -93,7 +93,7 @@ python_version = "3.12"
 strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
-files = ["src", "tests", "lab"]
+files = ["src", "tests", "lab", "tools"]
 # Runs only inside the lab image, against tlsfuzzer and tlslite, which are not
 # installed here; type-checked there, not in the package's dev environment.
 exclude = ['lab/tlsfuzzer/wrapper\.py$']
