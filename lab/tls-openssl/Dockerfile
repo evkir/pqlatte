@@ -23,9 +23,10 @@ LABEL org.opencontainers.image.title="pqlatte-lab-tls-openssl" \
 COPY --from=build /opt/openssl /opt/openssl
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY probe.sh /usr/local/bin/pqlab-probe
+COPY pki.sh /usr/local/bin/pki.sh
 RUN useradd -r -u 10001 target \
  && mkdir /srv/tls && chown target /srv/tls \
- && chmod 0755 /usr/local/bin/entrypoint.sh /usr/local/bin/pqlab-probe
+ && chmod 0755 /usr/local/bin/entrypoint.sh /usr/local/bin/pqlab-probe /usr/local/bin/pki.sh
 USER target
 WORKDIR /srv/tls
 ENV PATH=/opt/openssl/bin:$PATH \

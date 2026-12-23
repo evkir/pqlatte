@@ -33,10 +33,10 @@ build: ## Build all lab images (targets, KEM probes, clients)
 
 up: doctor build ## Build and start the lab, then verify it against ground truth
 	$(COMPOSE) up -d --wait
-	$(PY) lab/verify.py
+	@$(MAKE) --no-print-directory verify
 	@$(MAKE) --no-print-directory lab-test
 
-verify: ## Verify a running lab against ground truth
+verify: engine ## Verify a running lab against ground truth
 	$(PY) lab/verify.py
 
 engine: ## Copy the lab's OpenSSL 3.5.10 and OpenSSH 10.6 clients to .lab/bin for the packs

@@ -76,6 +76,17 @@ What the real clients show:
 - `tls-pq-p384`: `go-1.26` gets PQ, `go-1.26.12` does not. The newer Go sends a
   P-384 share, the flat list accepts it, and the connection stays classical.
 
+## Certificate targets (tls-x509 pack)
+
+The certificates are made when the container starts (`tls-openssl/pki.sh`), so
+keys and dates differ on every start and the ground truth lists only algorithms.
+
+| Service | Port | Certificates | Expected |
+|---|---|---|---|
+| `tls-x509-classical` | 14451 | P-256 signed by an RSA-3072 CA | ECC clients served, RSA and ML-DSA clients refused |
+| `tls-x509-dual` | 14452 | P-256, and ML-DSA-65 signed by an ML-DSA-87 CA | the client's offer decides: classical or **post-quantum** chain |
+| `tls-x509-weak` | 14453 | RSA-1024 signed with SHA-1, expired in 2021 | **three vulnerabilities** |
+
 ## Key-share targets (tls-key-share-checks pack)
 
 wolfSSL's example server, three releases that all negotiate ML-KEM. The pack

@@ -461,6 +461,46 @@
           "vulnerabilities": []
         }
       }
+    },
+    "tls-x509": {
+      "mode": "checks",
+      "pack": "tls-x509",
+      "env": {
+        "PQLATTE_OPENSSL": ".lab/bin/openssl"
+      },
+      "targets": {
+        "tls-x509-classical": {
+          "port": 14451,
+          "expect": {
+            "rsa": "refused",
+            "ecc": "passed ecdsa_secp256r1_sha256 [EC secp256r1:RSA/SHA-256 < RSA-3072:RSA/SHA-256] weak=none",
+            "ml-dsa": "refused"
+          },
+          "vulnerabilities": []
+        },
+        "tls-x509-dual": {
+          "port": 14452,
+          "expect": {
+            "rsa": "refused",
+            "ecc": "passed ecdsa_secp256r1_sha256 [EC secp256r1:ECDSA/SHA-256 < EC secp256r1:ECDSA/SHA-256] weak=none",
+            "ml-dsa": "passed mldsa65 [ML-DSA-65:ML-DSA-87 < ML-DSA-87:ML-DSA-87] weak=none"
+          },
+          "vulnerabilities": []
+        },
+        "tls-x509-weak": {
+          "port": 14453,
+          "expect": {
+            "rsa": "failed rsa_pss_rsae_sha256 [RSA-1024:RSA/SHA-1 < RSA-2048:RSA/SHA-256] weak=key,signature,validity",
+            "ecc": "refused",
+            "ml-dsa": "refused"
+          },
+          "vulnerabilities": [
+            "x509-weak-key",
+            "x509-weak-signature-hash",
+            "x509-outside-validity"
+          ]
+        }
+      }
     }
   }
 }

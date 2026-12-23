@@ -1,0 +1,119 @@
+Connecting to 127.0.0.1
+CONNECTED(00000003)
+>>> TLS 1.0, RecordHeader [length 0005]
+>>> TLS 1.3, Handshake [length 05f8], ClientHello
+<<< TLS 1.2, RecordHeader [length 0005]
+<<< TLS 1.3, Handshake [length 04ba], ServerHello
+<<< TLS 1.2, RecordHeader [length 0005]
+<<< TLS 1.3, ChangeCipherSpec [length 0001]
+    01
+<<< TLS 1.2, RecordHeader [length 0005]
+<<< TLS 1.3, InnerContent [length 0001]
+    16
+<<< TLS 1.3, Handshake [length 0006], EncryptedExtensions
+Can't use SSL_get_servername
+<<< TLS 1.2, RecordHeader [length 0005]
+<<< TLS 1.3, InnerContent [length 0001]
+    16
+<<< TLS 1.3, Handshake [length 05ce], Certificate
+depth=1 CN=pqlatte-lab ca
+verify error:num=19:self-signed certificate in certificate chain
+verify return:1
+depth=1 CN=pqlatte-lab ca
+verify return:1
+depth=0 CN=pqlatte-lab server
+verify error:num=10:certificate has expired
+notAfter=Jan  1 00:00:00 2021 GMT
+verify return:1
+depth=0 CN=pqlatte-lab server
+notAfter=Jan  1 00:00:00 2021 GMT
+verify return:1
+<<< TLS 1.2, RecordHeader [length 0005]
+<<< TLS 1.3, InnerContent [length 0001]
+    16
+<<< TLS 1.3, Handshake [length 0088], CertificateVerify
+<<< TLS 1.2, RecordHeader [length 0005]
+<<< TLS 1.3, InnerContent [length 0001]
+    16
+<<< TLS 1.3, Handshake [length 0034], Finished
+>>> TLS 1.2, RecordHeader [length 0005]
+>>> TLS 1.3, ChangeCipherSpec [length 0001]
+    01
+>>> TLS 1.2, RecordHeader [length 0005]
+>>> TLS 1.2, InnerContent [length 0001]
+    16
+>>> TLS 1.3, Handshake [length 0034], Finished
+---
+Certificate chain
+ 0 s:CN=pqlatte-lab server
+   i:CN=pqlatte-lab ca
+   a:PKEY: RSA, 1024 (bit); sigalg: sha1WithRSAEncryption
+   v:NotBefore: Jan  1 00:00:00 2020 GMT; NotAfter: Jan  1 00:00:00 2021 GMT
+-----BEGIN CERTIFICATE-----
+MIICoTCCAYmgAwIBAgIUN0MZBeCFbG+ANae4IOJReC3tAVEwDQYJKoZIhvcNAQEF
+BQAwGTEXMBUGA1UEAwwOcHFsYXR0ZS1sYWIgY2EwHhcNMjAwMTAxMDAwMDAwWhcN
+MjEwMTAxMDAwMDAwWjAdMRswGQYDVQQDDBJwcWxhdHRlLWxhYiBzZXJ2ZXIwgZ8w
+DQYJKoZIhvcNAQEBBQADgY0AMIGJAoGBAOqiLDtYZGAqia9hwmdXc21qnvOx1Zha
+cYkSUK/TbSKFbaP4i3W0Nl/Knp1NSeuKkDjFTaoNmogAORf/8loxhuTGGoa3c7b4
+Xwt0Jf4SoAJKNmbFmLPWcJNvLM8L9S41mRrN72AKeg1qs15pjFoumlXGW9yEmYUC
+CkcOAxxmznxJAgMBAAGjYTBfMB0GA1UdDgQWBBQOrSiNy/b+YHzEDnC+8eymBtx8
+GjAfBgNVHSMEGDAWgBRuiKnZXw6jV+23CRU2FKImx3/n5TAMBgNVHRMBAf8EAjAA
+MA8GA1UdEQQIMAaHBH8AAAEwDQYJKoZIhvcNAQEFBQADggEBAHSvb4FMTGyDWb94
+3QeYvnD0lwZbpCUcdr+zOUOuFMO9LgeQZOxJ9Rhi9F5/ar29vdlJ75TQ+H5A79r2
+b0bm7Ea3ybdNjTMtQenVViZZcrhzTtrjXIip+wsn2mLqnf39ZLsCjR6UrjM3eowR
+xmB91LnfWJhoteF4mpS7VxnB7g2U3V+qxY3liai/6g77FeXCosEuHh2ZAdtQfZnr
+Yj6DVuHviJWZajeRyVVxjG7HUOnl5+IcDFR08/0kbOnpOleZsgdVPkcxW2sKwsGa
+y7lwbkrHpMxMkjXs4Fse44/Hf25cPT6Ug9J4SxXx8qQNouxoMA9OXTO/rsslzkqe
+opILxiQ=
+-----END CERTIFICATE-----
+ 1 s:CN=pqlatte-lab ca
+   i:CN=pqlatte-lab ca
+   a:PKEY: RSA, 2048 (bit); sigalg: sha256WithRSAEncryption
+   v:NotBefore: Dec 22 16:03:17 2026 GMT; NotAfter: Jan 21 16:03:17 2027 GMT
+-----BEGIN CERTIFICATE-----
+MIIDEzCCAfugAwIBAgIUbAv/fyC4PxuSqW6g1YHekXsOhe8wDQYJKoZIhvcNAQEL
+BQAwGTEXMBUGA1UEAwwOcHFsYXR0ZS1sYWIgY2EwHhcNMjYxMjIyMTYwMzE3WhcN
+MjcwMTIxMTYwMzE3WjAZMRcwFQYDVQQDDA5wcWxhdHRlLWxhYiBjYTCCASIwDQYJ
+KoZIhvcNAQEBBQADggEPADCCAQoCggEBALJrQVMuaaxznyO1a4gTdQQm6Z2Mb5Di
+9w+p85Ukr+HBINxMEoKJEgilyA+0c5Sp125LlliaaaxvtGwq+snw1Lxh8N6B5YYI
+cdX+hwoZdWoVpTQJNFPy3/T/bpdqEAVjExXHMs5gh3h1RnY5YZIKeJZi9733NkmE
+WSFuYomn+nFSamlStXFRRQfPmdg7cDPx/3qi7idixHYOgxU7B22t+rC4rhQ4NO0D
+hQexBhkNW3MxRBlZDSuwj9Hr4t3ge8diBBQ64A8hhIDHeZiqK0rIJVmJX93kGya3
+uKxAwXIqkH529ZBvBOByQZJSO+Wqspn9snNv2/qWS6Yi+YJvaJ7ho7ECAwEAAaNT
+MFEwHQYDVR0OBBYEFG6IqdlfDqNX7bcJFTYUoibHf+flMB8GA1UdIwQYMBaAFG6I
+qdlfDqNX7bcJFTYUoibHf+flMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQEL
+BQADggEBADTqLAaCun1IOF6Cz6Zmy1HaTe0SK+Cu4siIYkWY4E4aMKgdUcUGDBrH
+4NGWun5UhzQ8qadu/7+n7TxoqFzeqDFRv0FBh2e2alR8IU3E/JSo2qKQJmVCYSut
+r1vv440qbE54skTJMjSPraW3K7btynLp7DWfxYOD0YbPnfrwMdDtItgo8T+wAk0s
+7szFOUseqweLAjNLxqIfoK8R7nv0e7dwSZDk6qSqQVTMX561qB1sdkFoc0zWQnJK
+jVBLCA3FeBDvru7rLKbcT/Raq8oLy+QnKkQxn3lMPBGzj4/lq4eacNYQtUrNJ09A
+OP5QUeBCkobu4qrWuvSBdecr0rdvI94=
+-----END CERTIFICATE-----
+---
+Server certificate
+subject=CN=pqlatte-lab server
+issuer=CN=pqlatte-lab ca
+---
+No client certificate CA names sent
+Peer signing digest: SHA256
+Peer signature type: rsa_pss_rsae_sha256
+Negotiated TLS1.3 group: X25519MLKEM768
+---
+SSL handshake has read 2989 bytes and written 1613 bytes
+Verification error: certificate has expired
+---
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Protocol: TLSv1.3
+Server public key is 1024 bit
+This TLS version forbids renegotiation.
+Compression: NONE
+Expansion: NONE
+No ALPN negotiated
+Early data was not sent
+Verify return code: 10 (certificate has expired)
+---
+DONE
+>>> TLS 1.2, RecordHeader [length 0005]
+>>> TLS 1.2, InnerContent [length 0001]
+    15
+>>> TLS 1.3, Alert [length 0002], warning close_notify

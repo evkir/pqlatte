@@ -84,6 +84,20 @@ def test_harness_exit_is_reported() -> None:
         h.request("hello")
 
 
+def test_exit_before_the_first_request_is_reported_the_same_way() -> None:
+    with sh("exit 3") as h:
+        h._proc.wait()
+        with pytest.raises(HarnessError, match="rc=3"):
+            h.request("hello")
+
+
+def test_closed_input_of_a_live_harness() -> None:
+    with sh("exec <&-; echo ready; sleep 5") as h:
+        assert h._readline() == "ready"
+        with pytest.raises(HarnessError, match="closed its input"):
+            h.request("hello")
+
+
 def test_silent_harness_times_out() -> None:
     with sh("sleep 30", timeout_s=0.2) as h, pytest.raises(HarnessError, match="no answer"):
         h.request("hello")

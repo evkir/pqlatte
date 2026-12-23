@@ -23,6 +23,7 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
+  "cryptography>=49",
   "pydantic>=2.11,<3",
   "typer>=0.16,<1",
 ]
@@ -47,6 +48,7 @@ mlkem-wycheproof = "pqlatte.builtin_packs.kem_wycheproof:KemWycheproofPack"
 ssh-pq-kex = "pqlatte.builtin_packs.ssh_negotiation:SshPqKexPack"
 tls-key-share-checks = "pqlatte.builtin_packs.tls_key_share:TlsKeyShareChecksPack"
 tls-pq-negotiation = "pqlatte.builtin_packs.tls_negotiation:TlsPqNegotiationPack"
+tls-x509 = "pqlatte.builtin_packs.tls_x509:TlsX509Pack"
 
 [project.urls]
 Homepage = "https://maseclab.com/research/supported-not-negotiated/"
