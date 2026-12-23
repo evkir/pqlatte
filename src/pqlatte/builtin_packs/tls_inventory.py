@@ -129,6 +129,7 @@ def version_evidence(
         data={
             "profile": version.value,
             "ok": True,
+            "version": version.label,
             "complete": complete,
             "offered": len(offered),
             "suites": [s.model_dump() for s in accepted],

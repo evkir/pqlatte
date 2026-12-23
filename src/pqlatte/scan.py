@@ -14,7 +14,7 @@ from pqlatte import __version__, targets
 from pqlatte.audit import AuditLog
 from pqlatte.limits import RateLimiter
 from pqlatte.packs import AttackPack, RunContext
-from pqlatte.report import PackRun, Report, ScopeRef, Skipped
+from pqlatte.report import PackRun, Report, ScopeRef, Skipped, classical_uses
 from pqlatte.scope import LoadedScope, Resolver, Scope, ScopeError, resolve
 
 
@@ -162,4 +162,10 @@ def run_scan(  # noqa: PLR0913 - the scan's options
         else:
             runs = [run_pack(packs[name], target, peers, timeout_s) for target, name in plan.runs]
     ref = ScopeRef(name=scope.scope.name, sha256=scope.sha256) if scope else None
-    return Report(started_at=started, scope=ref, runs=tuple(runs), skipped=plan.skipped)
+    return Report(
+        started_at=started,
+        scope=ref,
+        runs=tuple(runs),
+        skipped=plan.skipped,
+        classical=classical_uses(runs),
+    )
