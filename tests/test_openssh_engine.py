@@ -1,4 +1,5 @@
 import base64
+import re
 import stat
 from pathlib import Path
 
@@ -52,6 +53,20 @@ def test_parse_ssh(
 def test_parse_ssh_accepts_crlf() -> None:
     r = parse_ssh(transcript("mlkem").replace("\n", "\r\n"))
     assert (r.ok, r.kex, r.server_kex) == (True, "mlkem768x25519-sha256", SERVER_10_6)
+
+
+@pytest.mark.parametrize(
+    "words", ["SSH2_MSG_NEWKEYS received", "no matching key exchange method found"]
+)
+def test_words_in_the_server_version_are_not_events(words: str) -> None:
+    """A server that lists ML-KEM and hangs up must not look like a finished exchange."""
+    events = ("debug1: SSH2_MSG_NEWKEYS received\n", "Unable to negotiate")
+    lines = transcript("mlkem").splitlines(keepends=True)
+    cut = "".join(x for x in lines if not x.startswith(events))
+    spoofed = re.sub(r"(remote software version ).*", rf"\g<1>{words}", cut)
+    assert spoofed.count(words) == 1
+    r = parse_ssh(spoofed)
+    assert (r.ok, r.kex, r.refused) == (False, None, False)
 
 
 @pytest.mark.parametrize(

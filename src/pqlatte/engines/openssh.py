@@ -39,8 +39,12 @@ _LIST = re.compile(
 )
 _PEER_LISTS = "debug2: peer server KEXINIT proposal\n"
 _BLOCKED = "banner line 0: Not allowed at this time"
-_COMPLETED = "SSH2_MSG_NEWKEYS received"
-_NO_KEX = "no matching key exchange method found"
+# Whole lines: the server chooses its own version string, which ssh prints too, so
+# these words can also stand in the middle of a line without having happened.
+_COMPLETED = re.compile(r"^debug1: SSH2_MSG_NEWKEYS received$", re.MULTILINE)
+_NO_KEX = re.compile(
+    r"^Unable to negotiate with .*: no matching key exchange method found\.", re.MULTILINE
+)
 # Not key exchanges: extension and strict-KEX markers carried in the same list.
 _PSEUDO = re.compile(r"^(ext-info-[cs]|kex-strict-[cs]-v00@openssh\.com)$")
 
@@ -122,7 +126,7 @@ def parse_ssh(output: str) -> KexResult:
     """Parse ``ssh -vv`` output. Pure, so it is tested on saved transcripts."""
     # ssh ends its debug lines with CRLF; text-mode pipes usually fold that.
     output = output.replace("\r\n", "\n")
-    ok = _COMPLETED in output
+    ok = _COMPLETED.search(output) is not None
     m = _KEX.search(output)
     kex = m[1] if ok and m is not None and m[1] != "(no match)" else None
     s = _SERVER_KEX.search(output)
@@ -131,7 +135,7 @@ def parse_ssh(output: str) -> KexResult:
         ok=ok and kex is not None,
         kex=kex,
         server_kex=server,
-        refused=_NO_KEX in output,
+        refused=_NO_KEX.search(output) is not None,
         transcript=output,
     )
 
