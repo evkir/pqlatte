@@ -18,7 +18,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Protocol
 
-from pqlatte.engines import EngineUnavailable, TargetBlocked
+from pqlatte.engines import EngineUnavailable, NetworkEngine, TargetBlocked
 from pqlatte.engines.ssh_relay import HandshakeRelay
 
 ENV_BINARY = "PQLATTE_SSH"
@@ -97,9 +97,7 @@ class HostKey:
     bits: int | None  # RSA only: the other types have a fixed size
 
 
-class SshInventoryEngine(Protocol):
-    name: str
-
+class SshInventoryEngine(NetworkEngine, Protocol):
     def algorithms(self, host: str, port: int, timeout_s: float) -> ServerAlgorithms | None: ...
 
     def host_key(
@@ -107,9 +105,7 @@ class SshInventoryEngine(Protocol):
     ) -> HostKey | None: ...
 
 
-class SshEngine(Protocol):
-    name: str
-
+class SshEngine(NetworkEngine, Protocol):
     def key_exchange(
         self, host: str, port: int, kex: tuple[str, ...], timeout_s: float
     ) -> KexResult: ...
@@ -190,6 +186,7 @@ class OpenSSHEngine:
     name = "openssh-ssh"
 
     def __init__(self, binary: str | None = None) -> None:
+        self.addresses: tuple[str, ...] = ()
         path = binary or os.environ.get(ENV_BINARY) or shutil.which("ssh")
         if not path or not os.access(path, os.X_OK):
             raise EngineUnavailable(f"ssh not found (set {ENV_BINARY})")
@@ -228,7 +225,7 @@ class OpenSSHEngine:
         for option in options:
             args += ["-o", option]
         args += [*_HARDENING, "-o", f"ConnectTimeout={max(1, int(timeout_s))}"]
-        with HandshakeRelay(host, port, timeout_s) as relay:
+        with HandshakeRelay(self.addresses or (host,), port, timeout_s) as relay:
             args += ["-p", str(relay.port), "-l", PROBE_USER, "--", "127.0.0.1", "true"]
             try:
                 proc = self._run(args, timeout_s=timeout_s + 1)

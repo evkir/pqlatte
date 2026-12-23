@@ -7,7 +7,7 @@ unauthorized target does not half run.
 
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from pqlatte import __version__, targets
@@ -15,7 +15,7 @@ from pqlatte.audit import AuditLog
 from pqlatte.limits import RateLimiter
 from pqlatte.packs import AttackPack, RunContext
 from pqlatte.report import PackRun, Report, Reproduction, ScopeRef, Skipped, classical_uses
-from pqlatte.scope import LoadedScope, Resolver, Scope, ScopeError, resolve
+from pqlatte.scope import LoadedScope, Lookup, Resolver, Scope, ScopeError, resolve
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,9 @@ class Plan:
     runs: tuple[tuple[str, str], ...]  # (target, pack)
     skipped: tuple[Skipped, ...]
     refused: tuple[Skipped, ...]
+    # Target -> the addresses the scope check looked at. Missing if the check
+    # did not depend on them.
+    addresses: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def require_authorized(self) -> None:
         if self.refused:
@@ -64,28 +67,35 @@ def plan_scan(
     runs: list[tuple[str, str]] = []
     skipped: list[Skipped] = []
     refused: list[Skipped] = []
+    lookup = Lookup(resolver)
+    addresses: dict[str, tuple[str, ...]] = {}
     for target in names:
         denied = []
         allowed = []
         for name in sorted(packs):
             if not packs[name].accepts(target):
                 continue
-            reason = _refusal(packs[name], target, scope, resolver)
+            reason = _refusal(packs[name], target, scope, lookup)
             if reason is None:
                 allowed.append((target, name))
             else:
                 denied.append(Skipped(pack=name, target=target, reason=reason))
         runs += allowed
+        if allowed and not targets.is_harness(target):
+            found = lookup.seen(targets.parse_target(target, 0)[0])
+            if found:
+                addresses[target] = found
         (refused if explicit or not allowed else skipped).extend(denied)
-    return Plan(runs=tuple(runs), skipped=tuple(skipped), refused=tuple(refused))
+    return Plan(tuple(runs), tuple(skipped), tuple(refused), addresses)
 
 
-def run_pack(
+def run_pack(  # noqa: PLR0913, PLR0917 - what to run and how
     cls: type[AttackPack],
     target: str,
     peers: Sequence[str] | None,
     timeout_s: float,
     limiter: RateLimiter | None = None,
+    addresses: tuple[str, ...] = (),
 ) -> PackRun:
     """One pack against one target, without a scope check: use run_scan for that.
 
@@ -98,6 +108,7 @@ def run_pack(
             peer_profiles=tuple(peers) if peers else cls.default_profiles,
             timeout_s=timeout_s,
             limiter=limiter,
+            addresses=addresses,
         )
         return PackRun.from_results(info.name, info.version, target, cls().run(ctx))
     except Exception as exc:  # noqa: BLE001 - one broken pack must not stop the scan
@@ -111,11 +122,19 @@ def _run_logged(  # noqa: PLR0913, PLR0917 - run_pack plus the log
     timeout_s: float,
     limiter: RateLimiter,
     log: AuditLog,
+    addresses: tuple[str, ...],
 ) -> PackRun:
     ids = {"target": target, "pack": cls.info.name}
-    log.write("run_started", **ids, pack_version=cls.info.version, activity=cls.activity.value)
+    pinned = {"addresses": addresses} if addresses else {}
+    log.write(
+        "run_started",
+        **ids,
+        pack_version=cls.info.version,
+        activity=cls.activity.value,
+        **pinned,
+    )
     before = limiter.count
-    run = run_pack(cls, target, peers, timeout_s, limiter)
+    run = run_pack(cls, target, peers, timeout_s, limiter, addresses)
     log.write("run_finished", **ids, connections=limiter.count - before, error=run.error)
     return run
 
@@ -128,6 +147,7 @@ def run_scan(  # noqa: PLR0913 - the scan's options
     *,
     scope: LoadedScope | None = None,
     explicit: bool = True,
+    resolver: Resolver = resolve,
 ) -> Report:
     """Run the packs the scope allows. Raises ScopeError before any connection.
 
@@ -145,7 +165,7 @@ def run_scan(  # noqa: PLR0913 - the scan's options
                 targets=list(names),
                 packs=sorted(packs),
             )
-        plan = plan_scan(names, packs, scope.scope if scope else None, explicit)
+        plan = plan_scan(names, packs, scope.scope if scope else None, explicit, resolver)
         if log:
             for event, items in (("refused", plan.refused), ("skipped", plan.skipped)):
                 for item in items:
@@ -155,7 +175,15 @@ def run_scan(  # noqa: PLR0913 - the scan's options
         if scope and log:
             limiter = RateLimiter(scope.scope.connections_per_minute)
             runs = [
-                _run_logged(packs[name], target, peers, timeout_s, limiter, log)
+                _run_logged(
+                    packs[name],
+                    target,
+                    peers,
+                    timeout_s,
+                    limiter,
+                    log,
+                    plan.addresses.get(target, ()),
+                )
                 for target, name in plan.runs
             ]
             log.write("scan_finished", runs=len(runs), connections=limiter.count)

@@ -61,8 +61,9 @@ What the scope does not do:
 - It does not know the addresses of an excluded name's subdomains. Exclude them by
   address if you scan a network. Two names on one address are told apart by name only, so
   one of them can be a target while the other is excluded.
-- A name authorizes whatever address it resolves to, and the engine looks it up again
-  after the check.
+- A name authorizes whatever address it resolves to. If the scope excludes an address,
+  the name is looked up once, the scan connects only to the addresses that were checked,
+  and the audit log names them.
 - It stops mistakes, not an operator who edits the file. The audit log is not
   tamper-proof.
 - `harness:` targets are local programs and need no scope.

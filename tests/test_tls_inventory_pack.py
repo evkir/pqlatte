@@ -30,6 +30,7 @@ class Server:
     listed: tuple[Suite, ...] = LISTED
     unsupported: tuple[Version, ...] = ()
     name: str = "fake"
+    addresses: tuple[str, ...] = ()
     hellos: list[int] = field(default_factory=list)
 
     def suites(self, version: Version) -> tuple[Suite, ...]:

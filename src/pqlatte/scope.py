@@ -112,8 +112,30 @@ def _covers(entry: str, host: str, subdomains: bool) -> bool:
 
 
 def resolve(host: str) -> list[str]:
+    """The addresses of ``host``, best first."""
     infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-    return sorted({str(info[4][0]).partition("%")[0] for info in infos})
+    return list(dict.fromkeys(str(info[4][0]).partition("%")[0] for info in infos))
+
+
+class Lookup:
+    """A resolver that asks once per name.
+
+    DNS may answer the next question differently, so the addresses that were
+    checked have to be the ones the scan connects to.
+    """
+
+    def __init__(self, resolver: Resolver = resolve) -> None:
+        self._resolver = resolver
+        self._found: dict[str, list[str]] = {}
+
+    def __call__(self, host: str) -> list[str]:
+        if host not in self._found:
+            self._found[host] = self._resolver(host)
+        return self._found[host]
+
+    def seen(self, host: str) -> tuple[str, ...]:
+        """What was found for ``host``; nothing if nobody had to ask."""
+        return tuple(self._found.get(_canonical(host), ()))
 
 
 Port = Annotated[int, Field(ge=1, le=65535, strict=True)]

@@ -124,6 +124,20 @@ def test_data_from_the_server_is_not_read_as_a_report(tmp_path: Path, name: str)
         assert [p.splitlines()[1] for p in seen.pems] == ["cmVhbA=="]
 
 
+def test_engine_connects_to_the_given_addresses_only(tmp_path: Path) -> None:
+    """The first does not answer; the name goes into SNI and is not looked up again."""
+    log = tmp_path / "log"
+    body = f"echo \"$*\" >> '{log}'; case \"$*\" in *192.0.2.2*) echo 'CONNECTED(3)';; esac"
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", body))
+    engine.addresses = ("2001:db8::1", "192.0.2.2", "192.0.2.3")
+    engine.handshake("a.test.", 443, offer("X25519"), 5)
+    calls = [x.split(" -tls1_3")[0] for x in log.read_text().splitlines()]
+    assert calls == [
+        "s_client -connect [2001:db8::1]:443 -servername a.test",
+        "s_client -connect 192.0.2.2:443 -servername a.test",
+    ]
+
+
 def test_engine_runs_s_client_and_parses(tmp_path: Path) -> None:
     fixture = FIXTURES / "hrr_to_pq.txt"
     engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", f"cat '{fixture}'; exit 0"))

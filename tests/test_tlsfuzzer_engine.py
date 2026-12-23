@@ -38,6 +38,14 @@ def test_engine_sends_sni_for_a_host_name_but_not_for_an_ip(
         assert f"-h {ip}" in got
 
 
+def test_engine_stays_with_the_address_that_works(script: Callable[[str], str]) -> None:
+    answer = 'case "$*" in *192.0.2.2*) echo OK;; *) echo FAIL;; esac; exit 1'
+    engine = TlsFuzzerEngine(script(f'echo "$3 ${{10}}: args ..."; {answer}'))
+    engine.addresses = ("192.0.2.1", "192.0.2.2")
+    assert engine.run("a.test", 1, ["a: b"], 1) == {"192.0.2.2 a.test: args": None}
+    assert list(engine.addresses) == ["192.0.2.2"]
+
+
 def test_engine_keeps_what_was_printed_before_the_limit(
     script: Callable[[str], str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

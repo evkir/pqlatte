@@ -21,6 +21,7 @@ class FakeEngine:
     errors: dict[str, str] = field(default_factory=dict)
     dies: bool = False
     name: str = "fake"
+    addresses: tuple[str, ...] = ()
     calls: list[list[str]] = field(default_factory=list)
 
     def run(

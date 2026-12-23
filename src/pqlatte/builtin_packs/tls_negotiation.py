@@ -106,7 +106,7 @@ class TlsPqNegotiationPack(AttackPack):
         if unknown:
             raise ValueError(f"unknown peer profiles: {', '.join(unknown)}")
         host, port = parse_target(ctx.target)
-        engine = self._engine_factory()
+        engine = ctx.engine(self._engine_factory)
 
         ctx.before_connection()
         forced = engine.handshake(host, port, FORCED, ctx.timeout_s)

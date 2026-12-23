@@ -70,6 +70,7 @@ class FakeServer:
     """Picks the first group it knows among the key shares, then among the groups."""
 
     name = "fake-tls"
+    addresses: tuple[str, ...] = ()
 
     def __init__(self, *groups: str, alert: str = "handshake_failure") -> None:
         self.groups = groups

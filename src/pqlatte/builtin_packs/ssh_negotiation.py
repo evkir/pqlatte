@@ -90,7 +90,7 @@ class SshPqKexPack(AttackPack):
         if unknown:
             raise ValueError(f"unknown peer profiles: {', '.join(unknown)}")
         host, port = targets.parse_target(ctx.target, DEFAULT_PORT)
-        engine = self._engine_factory()
+        engine = ctx.engine(self._engine_factory)
 
         ctx.before_connection()
         forced = engine.key_exchange(host, port, FORCED, ctx.timeout_s)

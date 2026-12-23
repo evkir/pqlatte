@@ -8,17 +8,19 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Protocol
 
-from pqlatte.engines import EngineUnavailable
+from pqlatte.engines import EngineUnavailable, NetworkEngine
 from pqlatte.tls import Offer
 from pqlatte.tls_suites import TLS13_SUITES, Suite, Version, parse_suites
 
 ENV_BINARY = "PQLATTE_OPENSSL"
 MIN_VERSION = (3, 5, 0)
 
+_CONNECTED = re.compile(r"^CONNECTED\(", re.MULTILINE)
 _VERSION = re.compile(r"^OpenSSL (\d+)\.(\d+)\.(\d+)\b")
 _GROUP = re.compile(r"^Negotiated TLS1\.3 group: (\S+)$", re.MULTILINE)
 # "X25519, 253 bits" or, for NIST curves, "ECDH, secp384r1, 384 bits".
@@ -81,9 +83,7 @@ class Selection:
     error: str | None
 
 
-class SuiteEngine(Protocol):
-    name: str
-
+class SuiteEngine(NetworkEngine, Protocol):
     def suites(self, version: Version) -> tuple[Suite, ...]: ...
 
     def select(
@@ -91,17 +91,13 @@ class SuiteEngine(Protocol):
     ) -> Selection: ...
 
 
-class CertificateEngine(Protocol):
-    name: str
-
+class CertificateEngine(NetworkEngine, Protocol):
     def certificates(
         self, host: str, port: int, sigalgs: tuple[str, ...], timeout_s: float
     ) -> PeerCertificates: ...
 
 
-class TlsEngine(Protocol):
-    name: str
-
+class TlsEngine(NetworkEngine, Protocol):
     def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake: ...
 
 
@@ -207,6 +203,7 @@ class OpenSSLEngine:
     name = "openssl-s_client"
 
     def __init__(self, binary: str | None = None) -> None:
+        self.addresses: tuple[str, ...] = ()
         path = binary or os.environ.get(ENV_BINARY) or shutil.which("openssl")
         if not path or not os.access(path, os.X_OK):
             raise EngineUnavailable(f"openssl not found (set {ENV_BINARY})")
@@ -228,16 +225,24 @@ class OpenSSLEngine:
             check=False,
         )
 
-    def _connect(self, args: list[str], timeout_s: float) -> str:
+    def _connect(self, host: str, port: int, args: list[str], timeout_s: float) -> str:
         """What s_client says about one connection. Raises TimeoutExpired."""
-        proc = self._run(["s_client", *args], timeout_s=timeout_s)
-        return without_peer_data(proc.stdout) + proc.stderr
+        deadline = time.monotonic() + timeout_s
+        output = ""
+        for where in self.addresses or (host,):
+            # s_client sends SNI by itself only if it is given the name to connect to.
+            sni = ["-servername", host.removesuffix(".")] if self.addresses else []
+            command = ["s_client", "-connect", _host_port(where, port), *sni, *args]
+            proc = self._run(command, timeout_s=max(0.001, deadline - time.monotonic()))
+            output = without_peer_data(proc.stdout) + proc.stderr
+            if _CONNECTED.search(output):
+                break
+        return output
 
     def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake:
-        args = ["-connect", _host_port(host, port), "-tls1_3"]
-        args += ["-groups", groups_arg(offer), "-msg"]
+        args = ["-tls1_3", "-groups", groups_arg(offer), "-msg"]
         try:
-            output = self._connect(args, timeout_s)
+            output = self._connect(host, port, args, timeout_s)
         except subprocess.TimeoutExpired:
             return Handshake(ok=False, group=None, hrr=False, peer_alert=None, transcript="")
         return parse_s_client(output)
@@ -252,10 +257,10 @@ class OpenSSLEngine:
         certificate. s_client does not stop at a chain it cannot verify, and
         it sends SNI for host names.
         """
-        args = ["-connect", _host_port(host, port), "-showcerts", "-msg"]
+        args = ["-showcerts", "-msg"]
         args += ["-cipher", "ALL:!aNULL:@SECLEVEL=0", "-sigalgs", ":".join(sigalgs)]
         try:
-            output = self._connect(args, timeout_s)
+            output = self._connect(host, port, args, timeout_s)
         except subprocess.TimeoutExpired:
             return PeerCertificates(False, None, None, (), None, "timed out")
         return parse_certificates(output)
@@ -280,14 +285,13 @@ class OpenSSLEngine:
     ) -> Selection:
         """Offer ``suites`` in ``version`` alone and see which one the server takes."""
         names = ":".join(s.name for s in suites)
-        args = ["-connect", _host_port(host, port), _FLAG[version], "-msg"]
-        args += self._providers
+        args = [_FLAG[version], "-msg", *self._providers]
         if version is Version.TLS1_3:
             args += ["-ciphersuites", names]
         else:
             args += ["-cipher", f"{names}:@SECLEVEL=0"]
         try:
-            output = self._connect(args, timeout_s)
+            output = self._connect(host, port, args, timeout_s)
         except subprocess.TimeoutExpired:
             return Selection(None, None, None, "timed out")
         return parse_selection(output)
