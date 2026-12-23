@@ -5,7 +5,7 @@ A framework for security researchers and auditors: test packs, engines and
 evidence-backed verdicts, so that "we support ML-KEM" becomes a claim you can
 prove or disprove on the wire and in the code.
 
-> Status: **pre-alpha (0.0.x)**. The verdict model, the plugin API, eight packs
+> Status: **pre-alpha (0.0.x)**. The verdict model, the plugin API, nine packs
 > and the JSON, SARIF and CBOM reports work. See [Not built yet](#not-built-yet)
 > for the planned parts that do not exist. Interfaces may change.
 
@@ -43,7 +43,7 @@ run was **complete**.
 ```
 targets ─► scope ─► attack packs ─► engines ─► evidence ─► findings ─► verdict engine ─► report
                        (plugins)     (OpenSSL 3.5, OpenSSH,           (per peer)   (floor/ceiling)
-                                      tlsfuzzer, KEM harness)
+                                      tlsfuzzer, harnesses)
 ```
 
 - **Scope** decides what may be tested before anything connects.
@@ -56,8 +56,8 @@ targets ─► scope ─► attack packs ─► engines ─► evidence ─► f
 
 Part of the v0.1.0 plan, absent from the code today:
 
-- checks of ML-DSA and SLH-DSA implementations;
-- a liboqs adapter, HTML reports and benchmarks.
+- checks of SLH-DSA implementations;
+- HTML reports and benchmarks.
 
 ## Built-in packs
 
@@ -71,6 +71,7 @@ Part of the v0.1.0 plan, absent from the code today:
 | `ssh-pq-kex` | SSH | OpenSSH 9.9+ `ssh -vv` | Do ML-KEM-first and sntrup-first clients both end up on a PQ hybrid key exchange? |
 | `mlkem-implicit-rejection` | KEM library | `harness:<command>` speaking `pqlatte-kem-harness/1` | Does every mutated ciphertext decapsulate to the FIPS 203 rejection key `J(z‖c)` (Kyber r3: `KDF(z‖H(c))`)? |
 | `mlkem-wycheproof` | KEM library | same harness | Does the library pass every Wycheproof ML-KEM vector (keygen from seed, decapsulation incl. malleable ciphertexts, refusal of malformed input)? |
+| `mldsa-wycheproof` | ML-DSA library | `sig-harness:<command>` speaking `pqlatte-sig-harness/1` | Does the library accept every valid and refuse every invalid Wycheproof ML-DSA signature, and are its keys and signatures exact? |
 
 The TLS client profiles (`src/pqlatte/clients.py`) reproduce each client's group
 order and key shares, not its whole ClientHello: a server that reacts to JA3/JA4
@@ -142,6 +143,27 @@ ciphertext (CVE-2026-10097 class). It is a library test: over TLS or SSH the
 client decapsulates with ephemeral keys, so this cannot be observed remotely.
 A harness is a small program per library; see
 `src/pqlatte/engines/kem_harness.py` for the protocol.
+
+`mldsa-wycheproof` runs the Wycheproof vectors of FIPS 204: verification, key
+generation from a seed and the exact signature. Accepting an invalid signature
+is HIGH. MEDIUM is for accepting only a second encoding of a genuine signature,
+for refusing a valid one, or for a wrong key or signature. It finds both
+verification bugs published for RustCrypto's ml-dsa 0.1.0-rc.3 (CVE-2026-24850
+and GHSA-h37v-hp6w-2pp8). Not checked: signing vectors that give only the hash
+mu, HashML-DSA, private keys in expanded form, how a library draws its
+randomness, and timing. The protocol is in `src/pqlatte/engines/sig_harness.py`.
+
+liboqs needs no harness of its own. PQLatte ships an adapter that loads the
+shared library in a separate process:
+
+```bash
+export PQLATTE_LIBOQS=/usr/local/lib/liboqs.so   # or let it find the system's
+pqlatte scan "harness:python -m pqlatte.adapters.liboqs kem"
+pqlatte scan "sig-harness:python -m pqlatte.adapters.liboqs sig"
+```
+
+liboqs takes keys and ciphertexts without a length, so the adapter checks those
+lengths itself; a pass on such a vector says nothing about liboqs.
 
 The OpenSSL engine uses `$PQLATTE_OPENSSL` or `openssl` on `PATH` and refuses
 anything older than 3.5; the OpenSSH engine uses `$PQLATTE_SSH` or `ssh` and

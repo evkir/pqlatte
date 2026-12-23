@@ -43,6 +43,7 @@ dev = [
 pqlatte = "pqlatte.cli:app"
 
 [project.entry-points."pqlatte.packs"]
+mldsa-wycheproof = "pqlatte.builtin_packs.mldsa_wycheproof:MlDsaWycheproofPack"
 mlkem-implicit-rejection = "pqlatte.builtin_packs.kem_rejection:KemImplicitRejectionPack"
 mlkem-wycheproof = "pqlatte.builtin_packs.kem_wycheproof:KemWycheproofPack"
 ssh-inventory = "pqlatte.builtin_packs.ssh_inventory:SshInventoryPack"

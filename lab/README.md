@@ -168,6 +168,7 @@ harness cannot do is `unchecked`, never a failure.
 | `wolfssl:5.9.2-avx2` | wolfSSL 5.9.2, AVX2 | all levels pass |
 | `pqc-kyber:0.7.1-avx2` | pqc_kyber 0.7.1 (Kyber r3), AVX2 | 768: **all 1088 mutations give a key other than the rejection key**; vulnerable (RUSTSEC-2026-0290) |
 | `pqc-kyber:0.7.1-ref` | pqc_kyber 0.7.1, reference | 768 passes; 512/1024 unchecked (one level per build) |
+| `liboqs:0.17.0` (`kem`) | liboqs 0.17.0 through PQLatte's adapter | all levels pass |
 
 `pqc-kyber:0.7.1-avx2` is the reason the pack checks the rejection key and
 not only the original secret: its `cmov` never copies `z`, so decapsulation
@@ -188,9 +189,28 @@ ground truth requires an AVX2 host.
 The same images run the vendored Wycheproof ML-KEM vectors (200/201/202 per
 level). wolfSSL 5.9.1 AVX2 fails tcId 201 and 202 of ML-KEM-1024, both
 MalleableCiphertext vectors that modify the ciphertext tail: an independent
-confirmation of CVE-2026-10097. 5.9.1 C and 5.9.2 AVX2 pass all 603.
+confirmation of CVE-2026-10097. 5.9.1 C, 5.9.2 AVX2 and
+liboqs 0.17.0 pass all 603.
 pqc_kyber is Kyber round 3, so the FIPS 203 vectors do not apply and every
 level is `unchecked`.
+
+## Signature harness targets (mldsa-wycheproof pack)
+
+The pack talks `pqlatte-sig-harness/1` and runs the vendored Wycheproof ML-DSA
+vectors: 180/210/241 for verification and 78/88/79 for signing.
+
+| Image | Library | Expected |
+|---|---|---|
+| `ml-dsa:0.1.0-rc.3` | RustCrypto ml-dsa 0.1.0-rc.3 | per level **1 repeated hint accepted, 1 valid signature refused**; vulnerable |
+| `ml-dsa:0.1.3` | RustCrypto ml-dsa 0.1.3 | all levels pass |
+| `liboqs:0.17.0` (`sig`) | liboqs 0.17.0 through PQLatte's adapter | all levels pass |
+
+The two failures of 0.1.0-rc.3 are its two published verification bugs. tcId
+18/19/21 ("signature with a repeated hint") is CVE-2026-24850: indices were
+compared with `<=` instead of `<`. tcId 147/161/174 ("signature that calls
+use_hint(1, 0)") is GHSA-h37v-hp6w-2pp8: zero low bits were treated as positive.
+The vector uses a crafted key; the advisory says honest signatures can hit the
+same case, rarely.
 
 ## Adding a target
 
@@ -202,5 +222,6 @@ level is `unchecked`.
    confirm it fails.
 
 Images: OpenSSL and OpenSSH built from release tarballs pinned by sha256,
-wolfSSL and tlsfuzzer from git pinned by commit; base images
+wolfSSL, liboqs and tlsfuzzer from git pinned by commit, Rust crates by
+Cargo.lock; base images
 pinned by digest; containers read-only, no capabilities, non-root.
