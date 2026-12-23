@@ -306,3 +306,23 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
         raise typer.Exit(code=EXIT_BELOW_THRESHOLD)
     if report.unassessed(explicit=bool(pack)):
         raise typer.Exit(code=EXIT_UNASSESSED)
+
+
+@app.command("report")
+def report_(
+    source: Annotated[
+        Path, typer.Argument(metavar="FILE", help="A report saved with --format json.")
+    ],
+    fmt: FormatOption = Format.HTML,
+    output: OutputOption = None,
+) -> None:
+    """Show a saved JSON report in another format, without scanning again.
+
+    Exit codes: 0 converted, 2 not a readable report. What the scan found does
+    not change the code.
+    """
+    try:
+        report = Report.model_validate_json(source.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(f"not a PQLatte JSON report: {exc}", param_hint="FILE") from None
+    _write(report, fmt, output, {n: c.info for n, c in packs.load_packs().packs.items()})
