@@ -35,8 +35,10 @@ A network target is tested only if a scope file authorizes it. No flag turns thi
   a normal client sends. Active packs send malformed input. Both connect to the target;
   PQLatte has no purely passive pack. A third-party pack that does not say what it does
   counts as active.
-- **`exclude`** wins over every target and covers subdomains. If an address is excluded,
-  names are looked up first and refused if they point to it.
+- **`exclude`** wins over every target. An excluded name covers its subdomains and the
+  addresses it resolves to; an excluded address covers the names that resolve to it. If a
+  name that this needs does not resolve, the target is refused: exclude the address
+  instead.
 - **`expires`** is the last valid day.
 - **`connections_per_minute`** holds for all targets together. The default is 60.
 - **`audit_log`** gets one JSON line for the request, before and after each pack run and
@@ -46,9 +48,9 @@ Ask before you scan. This connects to no target:
 
 <!-- run: exit 2 -->
 ```console
-$ pqlatte scope check 192.0.2.7:8443 pay.example.com -p tls-x509 -s examples/scope.toml
+$ pqlatte scope check 192.0.2.7:8443 192.0.2.5:8443 -p tls-x509 -s examples/scope.toml
 192.0.2.7:8443	tls-x509	allowed
-pay.example.com	tls-x509	refused	pay.example.com is excluded
+192.0.2.5:8443	tls-x509	refused	192.0.2.5 is excluded
 ```
 
 One refused target stops the whole scan. If you did not pick packs with `-p`, a pack the
@@ -56,6 +58,9 @@ scope does not allow is `SKIPPED`, as long as another one is allowed on that tar
 
 What the scope does not do:
 
+- It does not know the addresses of an excluded name's subdomains. Exclude them by
+  address if you scan a network. Two names on one address are told apart by name only, so
+  one of them can be a target while the other is excluded.
 - A name authorizes whatever address it resolves to, and the engine looks it up again
   after the check.
 - It stops mistakes, not an operator who edits the file. The audit log is not

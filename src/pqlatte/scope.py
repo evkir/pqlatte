@@ -14,7 +14,8 @@ wildcards, no subdomains unless ``subdomains = true``, no ports unless listed
     allow = ["discovery"]
 
 ``host`` is a name, an IP address or a CIDR network. ``exclude`` wins over
-every target, and an excluded name covers its subdomains.
+every target. An excluded name covers its subdomains and the addresses it
+resolves to, but not the addresses of its subdomains, which nobody can list.
 """
 
 import hashlib
@@ -172,8 +173,8 @@ class Scope(BaseModel):
         """Why this test is not authorized, or None if it is.
 
         One target entry has to allow the host, the port and the activity
-        together. A name is looked up only once it is authorized, and only
-        if an address is excluded.
+        together. Names are looked up only once the target is authorized, and
+        only to compare names with addresses across target and exclusions.
         """
         if self.expires is not None and (today or date.today()) > self.expires:
             return f"the scope expired on {self.expires}"
@@ -184,7 +185,11 @@ class Scope(BaseModel):
         if any(_covers(x, wanted, subdomains=True) for x in self.exclude):
             return f"{host} is excluded"
         reason = self._not_allowed(host, wanted, port, activity)
-        return reason or self._excluded_address(wanted, resolver)
+        if reason is not None:
+            return reason
+        if _network(wanted) is None:
+            return self._excluded_address(wanted, resolver)
+        return self._excluded_name(host, wanted, resolver)
 
     def _not_allowed(self, host: str, wanted: str, port: int, activity: Activity) -> str | None:
         entries = [t for t in self.target if _covers(t.host, wanted, t.subdomains)]
@@ -199,7 +204,7 @@ class Scope(BaseModel):
 
     def _excluded_address(self, host: str, resolver: Resolver) -> str | None:
         networks = [x for x in self.exclude if _network(x) is not None]
-        if not networks or _network(host) is not None:
+        if not networks:
             return None
         try:
             addresses = resolver(host)
@@ -208,6 +213,17 @@ class Scope(BaseModel):
         for address in addresses:
             if any(_covers(x, _canonical(address), subdomains=False) for x in networks):
                 return f"{host} resolves to excluded address {address}"
+        return None
+
+    def _excluded_name(self, host: str, address: str, resolver: Resolver) -> str | None:
+        """The same question the other way round: ``host`` is an address."""
+        for name in (x for x in self.exclude if _network(x) is None):
+            try:
+                found = {_canonical(a) for a in resolver(name)}
+            except OSError as exc:
+                return f"excluded {name} does not resolve, exclude its address instead ({exc})"
+            if address in found:
+                return f"{host} is an address of excluded {name}"
         return None
 
 

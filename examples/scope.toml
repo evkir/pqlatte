@@ -5,7 +5,7 @@
 version = 1
 name = "ACME staging, contract 2026-118"
 expires = 2036-12-31              # last valid day; use the end of your contract
-exclude = ["pay.example.com", "192.0.2.5"]
+exclude = ["192.0.2.5"]             # wins over every target; a name must resolve
 connections_per_minute = 30       # all targets together; default 60
 audit_log = "pqlatte-audit.jsonl" # next to this file
 
