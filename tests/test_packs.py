@@ -1,11 +1,20 @@
 from importlib.metadata import EntryPoint
+from typing import ClassVar
 
 import pytest
 from pydantic import ValidationError
 
 from pqlatte.engine import aggregate
 from pqlatte.evidence import Finding
-from pqlatte.packs import ENTRY_POINT_GROUP, PackInfo, RunContext, Surface, load_packs
+from pqlatte.packs import (
+    ENTRY_POINT_GROUP,
+    AttackPack,
+    PackInfo,
+    Result,
+    RunContext,
+    Surface,
+    load_packs,
+)
 from pqlatte.verdict import Verdict
 
 MOD = "tests.fixtures.fake_packs"
@@ -68,3 +77,24 @@ def test_run_context_validation() -> None:
         RunContext(target="t", peer_profiles=())
     with pytest.raises(ValidationError):
         RunContext(target="t", peer_profiles=("a",), timeout_s=0)
+
+
+@pytest.mark.parametrize(
+    ("surface", "accepted"),
+    [
+        (Surface.KEM, "harness:x"),
+        (Surface.SIGNATURE, "sig-harness:x"),
+        (Surface.TLS, "h:443"),
+    ],
+)
+def test_each_surface_takes_its_own_targets(surface: Surface, accepted: str) -> None:
+    class Pack(AttackPack):
+        info: ClassVar[PackInfo] = PackInfo(
+            name="some-pack", version="1", summary="s", surfaces=frozenset({surface})
+        )
+
+        def run(self, ctx: RunContext) -> list[Result]:
+            return []
+
+    taken = [t for t in ("harness:x", "sig-harness:x", "h:443") if Pack.accepts(t)]
+    assert taken == [accepted]

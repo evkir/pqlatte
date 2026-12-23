@@ -96,7 +96,7 @@ def packs_show(name: str) -> None:
     default_profiles = ",".join(cls.default_profiles)
     typer.echo(f"default peer profiles: {default_profiles}")
 
-    if not info.surfaces <= packs.LIBRARY_SURFACES:
+    if not info.surfaces <= packs.LIBRARY_SURFACES.keys():
         port = "" if cls.default_port is None else f", default port {cls.default_port}"
         typer.echo(f"needs scope permission: {cls.activity.value}{port}")
 
@@ -182,7 +182,8 @@ def _check_targets(names: list[str], selected: dict[str, type[packs.AttackPack]]
     for target in names:
         if not any(c.accepts(target) for c in selected.values()):
             raise typer.BadParameter(
-                f"no selected pack accepts {target!r} (library packs take harness:<command>)",
+                f"no selected pack accepts {target!r} "
+                " (library packs take harness:<command> or sig-harness:<command>)",
                 param_hint="TARGETS",
             )
 

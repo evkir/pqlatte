@@ -1,8 +1,9 @@
 """Target strings.
 
 Network targets: ``host``, ``host:port``, ``[v6]:port`` or a bare IPv6.
-Harness targets: ``harness:<command>``, a local program that speaks a
-harness protocol for a library under test (see pqlatte.engines.kem_harness).
+Harness targets: a local program that speaks a harness protocol for a library
+under test. ``harness:<command>`` tests a KEM (pqlatte.engines.kem_harness),
+``sig-harness:<command>`` a signature scheme (pqlatte.engines.sig_harness).
 The command is split like a shell would split it but never run by a shell,
 and it runs with the caller's privileges, like any command they type.
 """
@@ -10,18 +11,22 @@ and it runs with the caller's privileges, like any command they type.
 import ipaddress
 import shlex
 
-HARNESS_PREFIX = "harness:"
+KEM_PREFIX = "harness:"
+SIGNATURE_PREFIX = "sig-harness:"
 
 
 def is_harness(target: str) -> bool:
-    return target.startswith(HARNESS_PREFIX)
+    return target.startswith((KEM_PREFIX, SIGNATURE_PREFIX))
 
 
 def harness_argv(target: str) -> list[str]:
     if not is_harness(target):
-        raise ValueError(f"not a harness target: {target!r} (expected {HARNESS_PREFIX}<command>)")
+        raise ValueError(
+            f"not a harness target: {target!r}"
+            f" (expected {KEM_PREFIX}<command> or {SIGNATURE_PREFIX}<command>)"
+        )
     try:
-        argv = shlex.split(target[len(HARNESS_PREFIX) :])
+        argv = shlex.split(target.partition(":")[2])
     except ValueError as exc:
         raise ValueError(f"bad harness command in {target!r}: {exc}") from None
     if not argv:

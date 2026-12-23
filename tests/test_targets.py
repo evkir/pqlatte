@@ -26,7 +26,9 @@ def test_option_like_or_spaced_hosts_are_rejected(target: str) -> None:
 
 def test_harness_targets() -> None:
     assert targets.is_harness("harness:./h")
+    assert targets.is_harness("sig-harness:./h")
     assert not targets.is_harness("h:443")
+    assert targets.harness_argv("sig-harness:./h --x=a:b") == ["./h", "--x=a:b"]
     assert targets.harness_argv("harness:docker run --rm -i 'img:1 x'") == [
         "docker",
         "run",

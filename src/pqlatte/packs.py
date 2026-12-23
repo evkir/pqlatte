@@ -40,8 +40,12 @@ class Surface(StrEnum):
     WEB3 = "web3"  # reserved for v0.2
 
 
-# Surfaces tested through a local harness rather than over the network.
-LIBRARY_SURFACES = frozenset({Surface.KEM, Surface.SIGNATURE})
+# Surfaces tested through a local harness rather than over the network, and
+# the target prefix that names such a harness.
+LIBRARY_SURFACES = {
+    Surface.KEM: targets.KEM_PREFIX,
+    Surface.SIGNATURE: targets.SIGNATURE_PREFIX,
+}
 
 
 class PackInfo(BaseModel):
@@ -90,8 +94,9 @@ class AttackPack(ABC):
 
     @classmethod
     def accepts(cls, target: str) -> bool:
-        """Library packs take ``harness:`` targets, the others network targets."""
-        return targets.is_harness(target) == bool(cls.info.surfaces & LIBRARY_SURFACES)
+        """Library packs take their surface's harness targets, the others network targets."""
+        prefixes = tuple(p for s, p in LIBRARY_SURFACES.items() if s in cls.info.surfaces)
+        return target.startswith(prefixes) if prefixes else not targets.is_harness(target)
 
     @abstractmethod
     def run(self, ctx: RunContext) -> Iterable[Result]:
