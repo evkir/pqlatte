@@ -9,6 +9,7 @@ import typer
 
 from pqlatte import __version__, packs, targets
 from pqlatte.cbom import to_cbom
+from pqlatte.html_report import to_html
 from pqlatte.report import Report, to_sarif
 from pqlatte.scan import plan_scan, run_scan
 from pqlatte.scope import LoadedScope, ScopeError, load_scope
@@ -114,6 +115,7 @@ class Format(StrEnum):
     JSON = "json"
     SARIF = "sarif"
     CBOM = "cbom"
+    HTML = "html"
 
 
 def _classical(report: Report) -> list[str]:
@@ -162,6 +164,8 @@ def _render(report: Report, fmt: Format, infos: dict[str, packs.PackInfo]) -> st
     if fmt is Format.CBOM:
         surfaces = {n: i.surfaces for n, i in infos.items()}
         return json.dumps(to_cbom(report, surfaces), indent=2) + "\n"
+    if fmt is Format.HTML:
+        return to_html(report)
     return _text(report)
 
 

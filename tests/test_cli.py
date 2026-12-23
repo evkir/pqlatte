@@ -385,3 +385,12 @@ def test_scope_check(monkeypatch: pytest.MonkeyPatch, scope: Path) -> None:
     assert result.exit_code == 2
     assert "h:2\tgood\trefused\tport 2 is not listed for h" in result.output
     assert not (scope.parent / "pqlatte-audit.jsonl").exists()
+
+
+def test_scan_html(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    use_packs(monkeypatch, good=GoodPack)
+    out = tmp_path / "r.html"
+    result = runner.invoke(app, ["scan", "h", "-f", "html", "-o", str(out)])
+    assert result.exit_code == 0
+    assert out.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+    assert "supported" in result.stderr
