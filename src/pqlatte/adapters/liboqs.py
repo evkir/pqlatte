@@ -12,13 +12,21 @@ signatures, messages and contexts do reach the library.
 
 Seeds and signing randomness are fed in as the library's random source, which
 is how a deterministic answer is obtained from a randomized API.
+
+``bench`` times the C call as Python makes it. That adds the cost of a ctypes
+call, and for key generation and signing also of the random source here: about a
+microsecond each, which matters for ML-KEM and not for SLH-DSA.
 """
 
 import ctypes
 import ctypes.util
 import os
+import resource
 import sys
+import time
 from collections.abc import Callable
+from functools import partial
+from pathlib import Path
 from typing import NoReturn
 
 # FIPS 203, table 3: ek, dk, ciphertext.
@@ -34,6 +42,7 @@ for _hash in ("SHA2", "SHAKE"):
         f"{_hash}-256s": (64, 128, 29792),
         f"{_hash}-256f": (64, 128, 49856),
     }
+MAX_BATCH = 1000  # as in pqlatte.engines.harness
 _RANDOM = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_size_t)
 _PTR = ctypes.c_void_p
 _SIZE = ctypes.c_size_t
@@ -73,6 +82,7 @@ class Liboqs:
         self._handles: dict[tuple[str, str], int] = {}
         self._pool = b""
         self._short = False
+        self.elapsed = 0  # of the last call into the library, ns
         self._callback = _RANDOM(self._random)  # kept alive: the library holds the pointer
         self._call("OQS_init")
 
@@ -82,7 +92,10 @@ class Liboqs:
         except AttributeError:
             raise Refused("unsupported") from None  # an older liboqs
         func.restype, func.argtypes = _SIGNATURES[name]
-        return func(*args)
+        start = time.perf_counter_ns()
+        result = func(*args)
+        self.elapsed = time.perf_counter_ns() - start
+        return result
 
     def _ok(self, name: str, *args: object) -> None:
         if self._call(name, *args) != 0:
@@ -198,9 +211,19 @@ def _unhex(word: str) -> bytes:
 
 def answer(oqs: Liboqs, mode: str, line: str) -> str:
     op, *args = line.split() or [""]
+    if op == "bench":
+        return _bench(oqs, mode, args)
     if op == "hello" and not args:
         scheme = "ml-kem" if mode == "kem" else "ml-dsa,slh-dsa"
         return f"pqlatte-{mode}-harness/1 scheme={scheme} impl=liboqs-{oqs.version()}"
+    try:
+        run = _operation(oqs, mode, op, args)
+        return " ".join(["ok", *(b.hex() for b in run())])
+    except Refused as exc:
+        return f"err {exc}"
+
+
+def _operation(oqs: Liboqs, mode: str, op: str, args: list[str]) -> Callable[[], tuple[bytes, ...]]:
     table: dict[str, tuple[Callable[..., tuple[bytes, ...]], int]] = {
         "kem keygen": (oqs.kem_keygen, 2),
         "kem encaps": (oqs.kem_encaps, 3),
@@ -210,12 +233,41 @@ def answer(oqs: Liboqs, mode: str, line: str) -> str:
         "sig verify": (oqs.sig_verify, 5),
     }
     func, count = table.get(f"{mode} {op}", (None, 0))
+    if func is None or len(args) != count:
+        raise Refused("request")
+    return partial(func, args[0], *map(_unhex, args[1:]))
+
+
+def _cpu_us() -> int:
+    used = resource.getrusage(resource.RUSAGE_SELF)
+    return round((used.ru_utime + used.ru_stime) * 1e6)
+
+
+def _peak_kib() -> int:
+    """Not ru_maxrss: that one starts at the size of the process that launched us."""
     try:
-        if func is None or len(args) != count:
-            raise Refused("request")
-        return " ".join(["ok", *(b.hex() for b in func(args[0], *map(_unhex, args[1:])))])
+        status = Path("/proc/self/status").read_text(encoding="ascii", errors="replace")
+    except OSError:
+        return 0
+    return next((int(x.split()[1]) for x in status.splitlines() if x.startswith("VmHWM:")), 0)
+
+
+def _bench(oqs: Liboqs, mode: str, words: list[str]) -> str:
+    count, op, *args = words if len(words) > 1 else ["", ""]
+    try:
+        if not count.isdigit() or not 1 <= int(count) <= MAX_BATCH:
+            raise Refused("count")
+        run = _operation(oqs, mode, op, args)
+        ns = []
+        wall, cpu = time.perf_counter_ns(), _cpu_us()
+        for _ in range(int(count)):
+            run()
+            ns.append(oqs.elapsed)
+        cpu_us = _cpu_us() - cpu
+        wall_us = (time.perf_counter_ns() - wall) // 1000
     except Refused as exc:
         return f"err {exc}"
+    return " ".join(map(str, ["ok", cpu_us, wall_us, _peak_kib(), *ns]))
 
 
 def _die(why: str) -> NoReturn:
