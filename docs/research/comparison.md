@@ -1,0 +1,70 @@
+# Comparison with other tools
+
+**As of 2026-12-23.** Read from each project's own pages, linked below. We did not run
+the other tools, and "not mentioned" means just that: the page we read does not say so.
+Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
+
+## Servers
+
+| | TLS | SSH | Several client offers | Limits on what may be scanned |
+|---|---|---|---|---|
+| **PQLatte** | yes, no STARTTLS | key exchange made | yes, TLS and SSH, as a range | scope file required, rate limit, audit log |
+| [pqprobe](https://github.com/admiralhr99/pqprobe) 0.10.1 | yes, STARTTLS, QUIC | key exchange made | default client plus separate probes; for SSH, OpenSSH versions derived from the server's list | not mentioned |
+| [KEMtrail](https://github.com/Nextron-Labs/KEMtrail) | yes, STARTTLS | yes | a browser-like and a classical client | not mentioned |
+| [qProbe](https://www.npmjs.com/package/@quantakrypto/qprobe) 0.12.0 | yes, STARTTLS | reads the server's lists | not mentioned | confirmation or list of own hosts required |
+| [pqaudit](https://docs.rs/crate/pqaudit/0.2.0/source/README.md) 0.2.0 | yes, STARTTLS | not mentioned | says it is out of scope | not mentioned |
+| [qryx](https://pkg.go.dev/github.com/TAIPANBOX/qryx) 1.2.2 | yes | reads the server's lists | not mentioned | only the exact targets given |
+| [QU.I.R.K.](https://pypi.org/project/quirk-scanner/) 5.31.0 | yes | yes, with ssh-audit | not mentioned | optional list of allowed targets |
+| [kemprobe](https://github.com/mhammaddiranyeng-cell/kemprobe) 0.4.1 | yes, SMTP STARTTLS | reads the server's lists | one ClientHello per group | not mentioned |
+
+The newest pqaudit is 0.4.0; the page we read in full is that of 0.2.0.
+
+Replaying several clients is not our idea alone. [testssl.sh](https://testssl.sh/) has
+simulated clients for years, and two papers from 2026 study how post-quantum negotiation
+depends on the client: [arXiv 2609.07849](https://arxiv.org/abs/2609.07849) and
+[arXiv 2612.05462](https://arxiv.org/pdf/2612.05462), which tests four TLS scanners against
+a lab with known answers.
+
+## Libraries
+
+| | ML-KEM | ML-DSA | SLH-DSA | Implicit rejection | Timing |
+|---|---|---|---|---|---|
+| **PQLatte** | yes | yes | yes | exact key, at every byte of the ciphertext | no |
+| [Crucible](https://github.com/symbolicsoft/crucible) | 78 tests | 51 tests | not mentioned | 4 decapsulation tests cover it; whether they ask for the exact key was not read | 2 tests on whether ML-DSA signing is deterministic |
+| [Sieve](https://www.npmjs.com/package/@quantakrypto/sieve) 0.12.0 | yes | yes | yes, by self-consistency | a different key and no error; no exact value | advisory only |
+| [crypto-condor](https://quarkslab.github.io/crypto-condor/latest/) 2025.09.08 | yes | yes | yes | not read | not mentioned |
+| [pqc-scanner](https://pypi.org/project/pqc-scanner/) 1.3.2 | timing | timing | timing | not mentioned | yes, statistical test (TVLA) |
+
+Crucible, Sieve and crypto-condor connect a library through a small program or wrapper,
+as PQLatte does. Sieve needs NIST vectors that you download; PQLatte ships its vectors.
+
+## Where PQLatte is behind
+
+- **Depth of ML-KEM and ML-DSA tests**: Crucible also tests internals such as the NTT,
+  compression and sampling, and ships harnesses for 19 implementations.
+- **Side channels**: pqc-scanner measures timing. PQLatte does not.
+- **Network checks**: pqprobe does more than our TLS and SSH packs. It covers STARTTLS,
+  QUIC and WireGuard, checks trust in the certificate chain, tests ML-DSA certificates,
+  rates the evidence behind each result, confirms refusals with a control host and
+  explains how to fix what it finds.
+- **Reach**: qProbe, pqaudit, KEMtrail and QU.I.R.K. cover mail protocols, and kemprobe
+  industrial ones. QU.I.R.K. and qProbe's
+  sibling qScan also read source code, and QU.I.R.K. covers cloud services and
+  containers.
+- **Around the scan**: qryx signs its evidence and shows trends, pqaudit compares with an
+  earlier scan, QU.I.R.K. writes a migration roadmap. PQLatte does none of this.
+- **Maturity**: PQLatte is at 0.x and new.
+
+## What we did not see elsewhere
+
+In the pages we read, no other tool has these:
+
+- a verdict **range over the offers of real clients on both TLS and SSH** (seven clients on
+  TLS, two OpenSSH generations on SSH), where each result is a handshake of its own and not
+  derived from what the server lists,
+- the **exact rejection key** demanded at **every byte** of an ML-KEM ciphertext,
+- a change in **every hash value** of an SLH-DSA signature,
+- a **mandatory scope file together with a rate limit and an audit log**.
+
+That is not proof that none exists. Testing servers and libraries is not on the list:
+quantakrypto offers both, as qProbe and Sieve.
