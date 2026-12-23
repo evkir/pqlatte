@@ -200,8 +200,6 @@ _EVERYTHING = "ALL:COMPLEMENTOFALL:@SECLEVEL=0"
 
 
 class OpenSSLEngine:
-    name = "openssl-s_client"
-
     def __init__(self, binary: str | None = None) -> None:
         self.addresses: tuple[str, ...] = ()
         path = binary or os.environ.get(ENV_BINARY) or shutil.which("openssl")
@@ -210,8 +208,9 @@ class OpenSSLEngine:
         self.binary = path
         out = self._run(["version"], timeout_s=10).stdout
         self.version = parse_version(out)
+        have = ".".join(map(str, self.version))
+        self.name = f"openssl-s_client {have}"
         if self.version < MIN_VERSION:
-            have = ".".join(map(str, self.version))
             raise EngineUnavailable(f"OpenSSL {have} has no ML-KEM; need 3.5+ (set {ENV_BINARY})")
 
     def _run(self, args: list[str], timeout_s: float) -> subprocess.CompletedProcess[str]:

@@ -183,8 +183,6 @@ def parse_known_host(line: str) -> HostKey:
 
 
 class OpenSSHEngine:
-    name = "openssh-ssh"
-
     def __init__(self, binary: str | None = None) -> None:
         self.addresses: tuple[str, ...] = ()
         path = binary or os.environ.get(ENV_BINARY) or shutil.which("ssh")
@@ -192,7 +190,10 @@ class OpenSSHEngine:
             raise EngineUnavailable(f"ssh not found (set {ENV_BINARY})")
         self.binary = path
         proc = self._run(["-V"], timeout_s=10)
-        self.version = parse_version(proc.stderr or proc.stdout)
+        text = proc.stderr or proc.stdout
+        self.version = parse_version(text)
+        # "OpenSSH_10.6p2, OpenSSL ...": the patch level counts too
+        self.name = f"openssh-ssh {text.split()[0].removeprefix('OpenSSH_').rstrip(',')}"
         if self.version < MIN_VERSION:
             have = ".".join(map(str, self.version))
             raise EngineUnavailable(

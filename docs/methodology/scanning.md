@@ -149,6 +149,7 @@ falls back to classical key exchange.
 
 ## Repeating a scan
 
-The report holds the command, the versions of PQLatte and of each pack, the scope's
+The report holds the command, the versions of PQLatte, of each pack
+and of the OpenSSL or OpenSSH used, the scope's
 hash and the time of every observation. The HTML report prints the command. Library
 checks use fixed inputs, so the same build gives the same answers.

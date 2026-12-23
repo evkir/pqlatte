@@ -138,6 +138,10 @@ def test_engine_connects_to_the_given_addresses_only(tmp_path: Path) -> None:
     ]
 
 
+def test_engine_name_has_the_version(tmp_path: Path) -> None:
+    assert OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", "")).name == "openssl-s_client 3.5.10"
+
+
 def test_engine_runs_s_client_and_parses(tmp_path: Path) -> None:
     fixture = FIXTURES / "hrr_to_pq.txt"
     engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", f"cat '{fixture}'; exit 0"))

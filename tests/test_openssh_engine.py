@@ -103,6 +103,7 @@ def test_engine_runs_ssh_hardened(tmp_path: Path) -> None:
     fixture = FIXTURES / "mlkem.txt"
     engine = OpenSSHEngine(fake_ssh(tmp_path, "10.6p2", f"cat '{fixture}' >&2; exit 255"))
     assert engine.version == (10, 6)
+    assert engine.name == "openssh-ssh 10.6p2"
     r = engine.key_exchange("::1", 2222, ("mlkem768x25519-sha256", "x"), timeout_s=4.7)
     assert (r.ok, r.kex) == (True, "mlkem768x25519-sha256")
     argv = (tmp_path / "argv").read_text().splitlines()

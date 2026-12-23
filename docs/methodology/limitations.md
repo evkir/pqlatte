@@ -36,6 +36,6 @@ real servers on the Internet.
 **Client offers age.** Browsers and languages change theirs. The versions covered are
 in `src/pqlatte/clients.py`.
 
-**The report does not say which OpenSSL or OpenSSH made the connections**, only that it
-was `openssl-s_client` or `openssh-ssh`. Note the version yourself if you need to repeat
-a scan exactly.
+**The report names the OpenSSL or OpenSSH that made the connections by its version**, not
+by its build. Distributions patch both. For `tls-key-share-checks` it says `tlsfuzzer-mlkem`
+without a version: that is whatever `$PQLATTE_TLSFUZZER` starts.
