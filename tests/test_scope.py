@@ -165,15 +165,6 @@ def test_missing_file(tmp_path: Path) -> None:
         load_scope(tmp_path / "nope.toml")
 
 
-def test_the_readme_example_is_valid(tmp_path: Path) -> None:
-    readme = (Path(__file__).parents[1] / "README.md").read_text()
-    f = tmp_path / "scope.toml"
-    f.write_text(readme.split("```toml\n# scope.toml\n", 1)[1].split("```", 1)[0])
-    s = load_scope(f).scope
-    assert refusal(s, "10.0.0.7", 8443, A) is None
-    assert refusal(s, "www.example.com") == "www.example.com is not listed"
-
-
 def test_the_example_file_is_valid() -> None:
     s = load_scope(Path(__file__).parents[1] / "examples" / "scope.toml").scope
     assert refusal(s, "192.0.2.7", 8443, A) is None

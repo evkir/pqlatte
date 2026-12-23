@@ -56,6 +56,7 @@ tls-x509 = "pqlatte.builtin_packs.tls_x509:TlsX509Pack"
 
 [project.urls]
 Homepage = "https://maseclab.com/research/supported-not-negotiated/"
+Documentation = "https://github.com/evkir/pqlatte/blob/main/docs/README.md"
 Source = "https://github.com/evkir/pqlatte"
 Issues = "https://github.com/evkir/pqlatte/issues"
 

@@ -95,6 +95,11 @@ def test_links_and_paths_exist(page: Path) -> None:
     assert not broken
 
 
+def test_readme_has_no_relative_links() -> None:
+    links = _LINK.findall(_FENCE.sub("", (ROOT / "README.md").read_text()))
+    assert [x for x in links if "://" not in x] == []
+
+
 def test_every_page_is_in_the_index() -> None:
     index = ROOT / "docs" / "README.md"
     linked = {(index.parent / x).resolve() for x in _LINK.findall(index.read_text())}
