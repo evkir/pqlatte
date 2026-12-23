@@ -1,6 +1,6 @@
 #!/bin/sh
 # Starts an s_server whose certificates are built from $PKI at container start.
-# Entrypoint of the tls-x509-* targets.
+# Entrypoint of the tls-x509-* targets and of tls-legacy.
 set -eu
 umask 077
 
@@ -47,6 +47,15 @@ case "$PKI" in
     leaf server ca "-sha1 -not_before 20200101000000Z -not_after 20210101000000Z" \
       RSA -pkeyopt rsa_keygen_bits:1024
     set -- -cert server.pem -key server.key -cert_chain ca.pem -cipher "ALL:@SECLEVEL=0"
+    ;;
+  # A server nobody updated: SSL 3.0 to TLS 1.2, with RC4, 3DES, NULL and
+  # anonymous suites next to one sound suite. ECDHE needs TLS 1.0, GCM TLS 1.2.
+  legacy)
+    ca ca RSA -pkeyopt rsa_keygen_bits:2048
+    leaf server ca "-days 7" RSA -pkeyopt rsa_keygen_bits:2048
+    suites=ECDHE-RSA-AES128-GCM-SHA256:AES128-SHA:DES-CBC3-SHA:RC4-SHA:AECDH-AES128-SHA:NULL-SHA
+    set -- -cert server.pem -key server.key -cert_chain ca.pem -no_tls1_3 \
+      -provider legacy -provider default -cipher "$suites:@SECLEVEL=0"
     ;;
   *)
     echo "unknown PKI: $PKI" >&2

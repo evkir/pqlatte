@@ -501,6 +501,97 @@
           ]
         }
       }
+    },
+    "tls-inventory": {
+      "mode": "checks",
+      "pack": "tls-inventory",
+      "env": {
+        "PQLATTE_OPENSSL": ".lab/bin/openssl"
+      },
+      "targets": {
+        "tls-legacy": {
+          "port": 14454,
+          "expect": {
+            "ssl3": "failed AES128-SHA DES-CBC3-SHA NULL-SHA RC4-SHA",
+            "tls1.0": "failed AECDH-AES128-SHA AES128-SHA DES-CBC3-SHA NULL-SHA RC4-SHA",
+            "tls1.1": "failed AECDH-AES128-SHA AES128-SHA DES-CBC3-SHA NULL-SHA RC4-SHA",
+            "tls1.2": "failed AECDH-AES128-SHA AES128-SHA DES-CBC3-SHA ECDHE-RSA-AES128-GCM-SHA256 NULL-SHA RC4-SHA",
+            "tls1.3": "refused"
+          },
+          "vulnerabilities": [
+            "tls-no-encryption",
+            "tls-anonymous",
+            "tls-weak-cipher",
+            "tls-deprecated-version"
+          ]
+        },
+        "tls-x509-classical": {
+          "port": 14451,
+          "expect": {
+            "ssl3": "refused",
+            "tls1.0": "refused",
+            "tls1.1": "refused",
+            "tls1.2": "passed ECDHE-ECDSA-AES128-GCM-SHA256 ECDHE-ECDSA-AES128-SHA ECDHE-ECDSA-AES128-SHA256 ECDHE-ECDSA-AES256-GCM-SHA384 ECDHE-ECDSA-AES256-SHA ECDHE-ECDSA-AES256-SHA384 ECDHE-ECDSA-CHACHA20-POLY1305",
+            "tls1.3": "passed TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384 TLS_CHACHA20_POLY1305_SHA256"
+          },
+          "vulnerabilities": []
+        },
+        "tls-classical": {
+          "port": 14434,
+          "expect": {
+            "ssl3": "refused",
+            "tls1.0": "refused",
+            "tls1.1": "refused",
+            "tls1.2": "refused",
+            "tls1.3": "passed TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384 TLS_CHACHA20_POLY1305_SHA256"
+          },
+          "vulnerabilities": []
+        }
+      }
+    },
+    "ssh-inventory": {
+      "mode": "checks",
+      "pack": "ssh-inventory",
+      "env": {
+        "PQLATTE_SSH": ".lab/bin/ssh"
+      },
+      "targets": {
+        "ssh-legacy": {
+          "port": 12225,
+          "expect": {
+            "kex": "failed curve25519-sha256 diffie-hellman-group14-sha256 diffie-hellman-group1-sha1 weak=1",
+            "host-key": "failed ssh-ed25519 rsa-sha2-256 ssh-rsa [RSA-1024 ssh-ed25519] weak=2",
+            "cipher": "failed 3des-cbc aes128-ctr weak=1",
+            "mac": "failed hmac-md5 hmac-sha2-256 weak=1"
+          },
+          "vulnerabilities": [
+            "ssh-weak-kex",
+            "ssh-weak-host-key",
+            "ssh-weak-cipher",
+            "ssh-weak-mac"
+          ]
+        },
+        "ssh-openssh-9.6": {
+          "port": 12221,
+          "expect": {
+            "kex": "passed sntrup761x25519-sha512@openssh.com curve25519-sha256 curve25519-sha256@libssh.org weak=0",
+            "host-key": "passed ssh-ed25519 [ssh-ed25519] weak=0",
+            "cipher": "passed chacha20-poly1305@openssh.com aes128-ctr aes192-ctr aes256-ctr weak=0",
+            "mac": "passed umac-64-etm@openssh.com umac-128-etm@openssh.com hmac-sha2-256-etm@openssh.com hmac-sha2-512-etm@openssh.com hmac-sha1-etm@openssh.com umac-64@openssh.com umac-128@openssh.com hmac-sha2-256 hmac-sha2-512 hmac-sha1 weak=0"
+          },
+          "vulnerabilities": []
+        },
+        "ssh-openssh-10.6": {
+          "port": 12222,
+          "expect": {
+            "kex": "passed mlkem768x25519-sha256 sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com curve25519-sha256 curve25519-sha256@libssh.org ecdh-sha2-nistp256 ecdh-sha2-nistp384 ecdh-sha2-nistp521 weak=0",
+            "host-key": "passed ssh-ed25519 [ssh-ed25519] weak=0",
+            "cipher": "passed chacha20-poly1305@openssh.com aes128-gcm@openssh.com aes256-gcm@openssh.com aes128-ctr aes192-ctr aes256-ctr weak=0",
+            "mac": "passed umac-64-etm@openssh.com umac-128-etm@openssh.com hmac-sha2-256-etm@openssh.com hmac-sha2-512-etm@openssh.com hmac-sha1-etm@openssh.com umac-64@openssh.com umac-128@openssh.com hmac-sha2-256 hmac-sha2-512 hmac-sha1 weak=0"
+          },
+          "vulnerabilities": []
+        }
+      }
     }
   }
 }

@@ -7,19 +7,30 @@ ARG OPENSSH_SHA256=9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29
 FROM buildpack-deps:trixie@sha256:9ee2912b56201d736f585ef31f2ded84cd003b072c500d771d754d02c7f66dcc AS build
 ARG OPENSSH_VERSION
 ARG OPENSSH_SHA256
+ARG OPENSSH_CRYPTO
 ADD --checksum=sha256:${OPENSSH_SHA256} \
     https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-${OPENSSH_VERSION}.tar.gz \
     /src/openssh.tar.gz
 WORKDIR /src
-# --without-openssl: only built-in crypto (curve25519, ed25519, sntrup761,
-# ML-KEM in 10.x), so the runtime image needs no libcrypto.
+# OPENSSH_CRYPTO=builtin: only the crypto OpenSSH ships (curve25519, ed25519,
+# sntrup761, ML-KEM in 10.x). 9.6p1 needs it: its configure refuses OpenSSL 3.5.
+# OPENSSH_CRYPTO=openssl adds RSA, ECDSA and the old algorithms. libcrypto is
+# linked statically (the linker script below), so the client still runs when
+# copied out of the image.
 # auth-passwd.c in 10.6p2 calls free() without <stdlib.h>; with OpenSSL the
 # header arrives transitively, without it GCC 14 stops on the implicit
 # declaration. Add the include only where it is missing.
 RUN tar xzf openssh.tar.gz --strip-components=1 \
  && { grep -q '<stdlib.h>' auth-passwd.c \
       || sed -i 's|^#include <stdio.h>$|#include <stdio.h>\n#include <stdlib.h>|' auth-passwd.c; } \
- && ./configure --prefix=/opt/openssh --without-openssl --without-zlib \
+ && case "$OPENSSH_CRYPTO" in \
+      openssl) lib=$(dirname "$(find /usr/lib -name libcrypto.a)"); set --; \
+               rm "$lib/libcrypto.so"; \
+               echo 'GROUP ( -l:libcrypto.a -l:libz.a -l:libzstd.a )' > "$lib/libcrypto.so" ;; \
+      builtin) set -- --without-openssl ;; \
+      *) echo "OPENSSH_CRYPTO must be openssl or builtin" >&2; exit 1 ;; \
+    esac \
+ && ./configure --prefix=/opt/openssh --without-zlib "$@" \
       --with-privsep-path=/var/empty --with-privsep-user=nobody >/dev/null \
  && make -j"$(nproc)" >/dev/null \
  && make install-nokeys >/dev/null \

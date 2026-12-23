@@ -7,8 +7,9 @@ ground_truth.json, then build verdicts with pqlatte's own classifier and
 engine and compare those too. Harness
 suites (kem-harness): run the suite's pack against each target's harness
 command and compare every level's digest and the vulnerability flag. Check
-suites (tls-key-share, tls-x509): run the pack against the server's published port and
-compare every profile's digest and the vulnerability ids.
+suites (tls-key-share, tls-x509, tls-inventory, ssh-inventory): run the pack
+against the server's published port and compare every profile's digest and the
+vulnerability ids.
 Exit 0 only if everything matches; exit 2 if the lab is not running.
 
 Usage (lab running):  make verify
@@ -23,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from pqlatte import ssh, tls
-from pqlatte.builtin_packs import tls_key_share, tls_x509
+from pqlatte.builtin_packs import ssh_inventory, tls_inventory, tls_key_share, tls_x509
 from pqlatte.builtin_packs._harness import level_digests
 from pqlatte.engine import aggregate
 from pqlatte.evidence import Evidence, Finding
@@ -42,6 +43,8 @@ PARSERS: dict[str, Callable[[str, str, tuple[str, ...]], Observation]] = {
 DIGESTS: dict[str, Callable[[tuple[Evidence, ...]], dict[str, str]]] = {
     "tls-key-share-checks": tls_key_share.digests,
     "tls-x509": tls_x509.digests,
+    "tls-inventory": tls_inventory.digests,
+    "ssh-inventory": ssh_inventory.digests,
 }
 
 
