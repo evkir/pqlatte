@@ -50,7 +50,8 @@ PQLatte can only offer what the engine can offer.
 and nothing more. The core does not depend on liboqs, and any language works.
 
 **No pack is trusted to stay in scope.** `run_scan` checks the scope, not the pack.
-The rate limit is different: it relies on packs calling `ctx.before_connection()`.
+Two things rely on the pack: the rate limit on `ctx.before_connection()`, and connecting
+only to the addresses that were checked on `ctx.engine()`.
 
 **No score.** A number from 0 to 100 would hide which client got what, and nobody could
 check it against the evidence.

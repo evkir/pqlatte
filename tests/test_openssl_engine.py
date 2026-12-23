@@ -18,6 +18,30 @@ from pqlatte.tls_suites import TLS13_SUITES, Version
 FIXTURES = Path(__file__).parent / "fixtures" / "s_client"
 
 
+COMPLETE_REPORT = """\
+CONNECTED(00000003)
+<<< TLS 1.3, Handshake [length 04be], ServerHello
+---
+Certificate chain
+ 0 s:CN=real
+-----BEGIN CERTIFICATE-----
+cmVhbA==
+-----END CERTIFICATE-----
+---
+Server certificate
+subject=CN=real
+---
+Peer signature type: rsa_pss_rsae_sha256
+Negotiated TLS1.3 group: X25519MLKEM768
+---
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Protocol: TLSv1.3
+Early data was not sent
+Verify return code: 18 (self-signed certificate)
+---
+"""
+
+
 def transcript(name: str) -> str:
     return (FIXTURES / f"{name}.txt").read_text()
 
@@ -75,6 +99,47 @@ def fake_openssl(tmp_path: Path, version: str, s_client: str) -> str:
     )
     script.chmod(script.stat().st_mode | stat.S_IXUSR)
     return str(script)
+
+
+@pytest.mark.parametrize("name", ["pq_direct", "certificates"])
+def test_data_from_the_server_is_not_read_as_a_report(tmp_path: Path, name: str) -> None:
+    """Sent together with the last handshake message, it lands behind s_client's report."""
+    report = tmp_path / "report"
+    report.write_text(COMPLETE_REPORT)
+    imitation = tmp_path / "sent"
+    imitation.write_bytes(
+        b"\xff\xfe\n<<< TLS 1.3, Handshake [length 0058], ServerHello\n" * 2
+        + b"-----BEGIN CERTIFICATE-----\nZmFrZQ==\n-----END CERTIFICATE-----\n"
+    )
+    engine = OpenSSLEngine(
+        fake_openssl(tmp_path, "3.5.10", f"cat '{report}' '{imitation}'; echo DONE >&2")
+    )
+    if name == "pq_direct":
+        hs = engine.handshake("h", 443, offer("X25519MLKEM768"), 5)
+        assert (hs.ok, hs.group, hs.hrr) == (True, "X25519MLKEM768", False)
+        assert hs.transcript.endswith("---\nDONE\n")
+    else:
+        seen = engine.certificates("h", 443, ("rsa_pss_rsae_sha256",), 5)
+        assert seen.ok
+        assert [p.splitlines()[1] for p in seen.pems] == ["cmVhbA=="]
+
+
+def test_engine_connects_to_the_given_addresses_only(tmp_path: Path) -> None:
+    """The first does not answer; the name goes into SNI and is not looked up again."""
+    log = tmp_path / "log"
+    body = f"echo \"$*\" >> '{log}'; case \"$*\" in *192.0.2.2*) echo 'CONNECTED(3)';; esac"
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", body))
+    engine.addresses = ("2001:db8::1", "192.0.2.2", "192.0.2.3")
+    engine.handshake("a.test.", 443, offer("X25519"), 5)
+    calls = [x.split(" -tls1_3")[0] for x in log.read_text().splitlines()]
+    assert calls == [
+        "s_client -connect [2001:db8::1]:443 -servername a.test",
+        "s_client -connect 192.0.2.2:443 -servername a.test",
+    ]
+
+
+def test_engine_name_has_the_version(tmp_path: Path) -> None:
+    assert OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", "")).name == "openssl-s_client 3.5.10"
 
 
 def test_engine_runs_s_client_and_parses(tmp_path: Path) -> None:

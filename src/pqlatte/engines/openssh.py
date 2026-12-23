@@ -18,7 +18,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Protocol
 
-from pqlatte.engines import EngineUnavailable, TargetBlocked
+from pqlatte.engines import EngineUnavailable, NetworkEngine, TargetBlocked
 from pqlatte.engines.ssh_relay import HandshakeRelay
 
 ENV_BINARY = "PQLATTE_SSH"
@@ -39,8 +39,12 @@ _LIST = re.compile(
 )
 _PEER_LISTS = "debug2: peer server KEXINIT proposal\n"
 _BLOCKED = "banner line 0: Not allowed at this time"
-_COMPLETED = "SSH2_MSG_NEWKEYS received"
-_NO_KEX = "no matching key exchange method found"
+# Whole lines: the server chooses its own version string, which ssh prints too, so
+# these words can also stand in the middle of a line without having happened.
+_COMPLETED = re.compile(r"^debug1: SSH2_MSG_NEWKEYS received$", re.MULTILINE)
+_NO_KEX = re.compile(
+    r"^Unable to negotiate with .*: no matching key exchange method found\.", re.MULTILINE
+)
 # Not key exchanges: extension and strict-KEX markers carried in the same list.
 _PSEUDO = re.compile(r"^(ext-info-[cs]|kex-strict-[cs]-v00@openssh\.com)$")
 
@@ -93,9 +97,7 @@ class HostKey:
     bits: int | None  # RSA only: the other types have a fixed size
 
 
-class SshInventoryEngine(Protocol):
-    name: str
-
+class SshInventoryEngine(NetworkEngine, Protocol):
     def algorithms(self, host: str, port: int, timeout_s: float) -> ServerAlgorithms | None: ...
 
     def host_key(
@@ -103,9 +105,7 @@ class SshInventoryEngine(Protocol):
     ) -> HostKey | None: ...
 
 
-class SshEngine(Protocol):
-    name: str
-
+class SshEngine(NetworkEngine, Protocol):
     def key_exchange(
         self, host: str, port: int, kex: tuple[str, ...], timeout_s: float
     ) -> KexResult: ...
@@ -122,7 +122,7 @@ def parse_ssh(output: str) -> KexResult:
     """Parse ``ssh -vv`` output. Pure, so it is tested on saved transcripts."""
     # ssh ends its debug lines with CRLF; text-mode pipes usually fold that.
     output = output.replace("\r\n", "\n")
-    ok = _COMPLETED in output
+    ok = _COMPLETED.search(output) is not None
     m = _KEX.search(output)
     kex = m[1] if ok and m is not None and m[1] != "(no match)" else None
     s = _SERVER_KEX.search(output)
@@ -131,7 +131,7 @@ def parse_ssh(output: str) -> KexResult:
         ok=ok and kex is not None,
         kex=kex,
         server_kex=server,
-        refused=_NO_KEX in output,
+        refused=_NO_KEX.search(output) is not None,
         transcript=output,
     )
 
@@ -183,15 +183,17 @@ def parse_known_host(line: str) -> HostKey:
 
 
 class OpenSSHEngine:
-    name = "openssh-ssh"
-
     def __init__(self, binary: str | None = None) -> None:
+        self.addresses: tuple[str, ...] = ()
         path = binary or os.environ.get(ENV_BINARY) or shutil.which("ssh")
         if not path or not os.access(path, os.X_OK):
             raise EngineUnavailable(f"ssh not found (set {ENV_BINARY})")
         self.binary = path
         proc = self._run(["-V"], timeout_s=10)
-        self.version = parse_version(proc.stderr or proc.stdout)
+        text = proc.stderr or proc.stdout
+        self.version = parse_version(text)
+        # "OpenSSH_10.6p2, OpenSSL ...": the patch level counts too
+        self.name = f"openssh-ssh {text.split()[0].removeprefix('OpenSSH_').rstrip(',')}"
         if self.version < MIN_VERSION:
             have = ".".join(map(str, self.version))
             raise EngineUnavailable(
@@ -203,7 +205,8 @@ class OpenSSHEngine:
             [self.binary, *args],
             stdin=subprocess.DEVNULL,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout_s,
             check=False,
         )
@@ -223,7 +226,7 @@ class OpenSSHEngine:
         for option in options:
             args += ["-o", option]
         args += [*_HARDENING, "-o", f"ConnectTimeout={max(1, int(timeout_s))}"]
-        with HandshakeRelay(host, port, timeout_s) as relay:
+        with HandshakeRelay(self.addresses or (host,), port, timeout_s) as relay:
             args += ["-p", str(relay.port), "-l", PROBE_USER, "--", "127.0.0.1", "true"]
             try:
                 proc = self._run(args, timeout_s=timeout_s + 1)

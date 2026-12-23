@@ -62,7 +62,7 @@ def test_relay_hides_everything_after_the_key_exchange() -> None:
         received.append(read_all(peer))
 
     port, thread = serve(server)
-    with HandshakeRelay("127.0.0.1", port, 5) as relay:
+    with HandshakeRelay(["127.0.0.1"], port, 5) as relay:
         with socket.create_connection(("127.0.0.1", relay.port), 5) as client:
             client.sendall(HANDSHAKE + SECRET)
             assert read_all(client) == HANDSHAKE
@@ -74,7 +74,7 @@ def test_relay_hides_everything_after_the_key_exchange() -> None:
 def test_relay_passes_on_a_refusal() -> None:
     port, _ = serve(lambda peer: peer.sendall(b"Not allowed at this time\r\n"))
     with (
-        HandshakeRelay("127.0.0.1", port, 5) as relay,
+        HandshakeRelay(["127.0.0.1"], port, 5) as relay,
         socket.create_connection(("127.0.0.1", relay.port), 5) as client,
     ):
         assert read_all(client) == b"Not allowed at this time\r\n"
@@ -84,14 +84,24 @@ def test_relay_reports_an_unreachable_server() -> None:
     with socket.create_server(("127.0.0.1", 0)) as unused:
         port = unused.getsockname()[1]
     with (
-        HandshakeRelay("127.0.0.1", port, 5) as relay,
+        HandshakeRelay(["127.0.0.1"], port, 5) as relay,
         socket.create_connection(("127.0.0.1", relay.port), 5) as client,
     ):
         assert read_all(client) == b""
     assert relay.error == "Connection refused"
 
 
+def test_relay_tries_the_next_address() -> None:
+    port, _ = serve(lambda peer: peer.sendall(b"hi\r\n"))  # on 127.0.0.1 only
+    with (
+        HandshakeRelay(["127.0.0.2", "127.0.0.1"], port, 5) as relay,
+        socket.create_connection(("127.0.0.1", relay.port), 5) as client,
+    ):
+        assert read_all(client) == b"hi\r\n"
+    assert relay.error is None
+
+
 def test_relay_ends_without_a_client() -> None:
-    with HandshakeRelay("127.0.0.1", 1, 5) as relay:
+    with HandshakeRelay(["127.0.0.1"], 1, 5) as relay:
         pass
     assert relay.error is None

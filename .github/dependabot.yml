@@ -1,10 +1,15 @@
 version: 2
+# The cooldown leaves time for a hijacked release to be found and withdrawn.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: pip
-    directory: /
+    directories: ["/", "/.github"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7

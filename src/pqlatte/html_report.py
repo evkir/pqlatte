@@ -15,13 +15,13 @@ import base64
 import hashlib
 import json
 import shlex
-import unicodedata
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from html import escape
 
 from pqlatte.evidence import Evidence, Finding, Outcome
 from pqlatte.report import PackRun, Report, Reproduction
+from pqlatte.text import visible
 from pqlatte.verdict import Verdict
 from pqlatte.vuln import Severity, Vulnerability
 
@@ -97,15 +97,9 @@ _MEANING = {
 }
 
 
-def _visible(char: str) -> str:
-    if char in "\n\t" or unicodedata.category(char) not in {"Cc", "Cf", "Cs", "Zl", "Zp"}:
-        return char
-    return f"\\u{{{ord(char):04x}}}"
-
-
 def _t(value: object) -> str:
     """Any value as harmless text."""
-    return escape("".join(map(_visible, str(value))))
+    return escape(visible(value, keep="\n\t"))
 
 
 def _state(css: str, label: object) -> str:

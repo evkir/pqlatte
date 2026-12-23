@@ -22,7 +22,7 @@ from pqlatte.cli import (
 )
 from pqlatte.evidence import Finding
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
-from pqlatte.report import Report
+from pqlatte.report import PackRun, Report
 from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack, KemPack, LoudPack, MutePack
 
 runner = CliRunner()
@@ -54,6 +54,31 @@ def test_version_long_flag() -> None:
     result = runner.invoke(app, ["--version"])
     assert result.exit_code == 0
     assert result.output.strip() == f"pqlatte {__version__}"
+
+
+def test_text_shows_control_characters_instead_of_sending_them(tmp_path: Path) -> None:
+    """A saved report can come from anyone, and the terminal would obey it."""
+    run = PackRun.failed("p", "1", "t", "\x1b[2Jclean\r\nh\tgood\tnegotiated\u202e")
+    saved = tmp_path / "r.json"
+    saved.write_text(Report(started_at=datetime.now(UTC), runs=(run,)).to_json())
+    result = runner.invoke(app, ["report", str(saved), "-f", "text"], color=True)
+    assert result.stdout == (
+        "t\tp\tERROR\t\\u{001b}[2Jclean\\u{000d}\\u{000a}h\\u{0009}good\\u{0009}negotiated"
+        "\\u{202e}\n"
+    )
+
+
+def test_a_new_report_is_readable_by_its_owner_only(tmp_path: Path) -> None:
+    source, new, old = (tmp_path / name for name in ("source.json", "new.txt", "old.txt"))
+    run = PackRun.failed("p", "1", "t", "e")
+    source.write_text(Report(started_at=datetime.now(UTC), runs=(run,)).to_json())
+    old.write_text("longer than the report " * 1000)
+    old.chmod(0o640)
+    for path in (new, old):
+        result = runner.invoke(app, ["report", str(source), "-f", "text", "-o", str(path)])
+        assert result.exit_code == 0
+        assert path.read_text() == "t\tp\tERROR\te\n"
+    assert [p.stat().st_mode & 0o777 for p in (new, old)] == [0o600, 0o640]
 
 
 def test_version_short_flag() -> None:

@@ -1,4 +1,5 @@
 import base64
+import re
 import stat
 from pathlib import Path
 
@@ -55,6 +56,20 @@ def test_parse_ssh_accepts_crlf() -> None:
 
 
 @pytest.mark.parametrize(
+    "words", ["SSH2_MSG_NEWKEYS received", "no matching key exchange method found"]
+)
+def test_words_in_the_server_version_are_not_events(words: str) -> None:
+    """A server that lists ML-KEM and hangs up must not look like a finished exchange."""
+    events = ("debug1: SSH2_MSG_NEWKEYS received\n", "Unable to negotiate")
+    lines = transcript("mlkem").splitlines(keepends=True)
+    cut = "".join(x for x in lines if not x.startswith(events))
+    spoofed = re.sub(r"(remote software version ).*", rf"\g<1>{words}", cut)
+    assert spoofed.count(words) == 1
+    r = parse_ssh(spoofed)
+    assert (r.ok, r.kex, r.refused) == (False, None, False)
+
+
+@pytest.mark.parametrize(
     ("text", "version"),
     [
         ("OpenSSH_10.6p2, without OpenSSL\n", (10, 6)),
@@ -88,6 +103,7 @@ def test_engine_runs_ssh_hardened(tmp_path: Path) -> None:
     fixture = FIXTURES / "mlkem.txt"
     engine = OpenSSHEngine(fake_ssh(tmp_path, "10.6p2", f"cat '{fixture}' >&2; exit 255"))
     assert engine.version == (10, 6)
+    assert engine.name == "openssh-ssh 10.6p2"
     r = engine.key_exchange("::1", 2222, ("mlkem768x25519-sha256", "x"), timeout_s=4.7)
     assert (r.ok, r.kex) == (True, "mlkem768x25519-sha256")
     argv = (tmp_path / "argv").read_text().splitlines()

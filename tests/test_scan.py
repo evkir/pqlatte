@@ -1,7 +1,11 @@
+import json
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
+from pqlatte.evidence import Finding
+from pqlatte.packs import RunContext
 from pqlatte.scan import plan_scan, run_pack, run_scan
 from pqlatte.scope import LoadedScope, Scope, ScopeError
 from pqlatte.verdict import Verdict
@@ -70,6 +74,37 @@ def test_the_library_api_enforces_the_scope_too(tmp_path: Path) -> None:
     with pytest.raises(ScopeError, match="t2 is not listed"):
         run_scan(["t1", "t2"], {"good": Spy}, scope=loaded(tmp_path, "t1"))
     assert ran == []
+
+
+def test_a_scan_connects_to_the_addresses_that_were_checked(tmp_path: Path) -> None:
+    """DNS that answers differently the second time must not lead to an excluded address."""
+    answers = iter([["192.0.2.1"], ["10.0.0.5"]])
+    raw = {
+        "version": 1,
+        "name": "t",
+        "target": [{"host": "a.test", "ports": [443]}],
+        "exclude": ["10.0.0.5"],
+    }
+    scope = LoadedScope(
+        scope=Scope.model_validate(raw), path=tmp_path / "scope.toml", sha256="0" * 64
+    )
+    seen = []
+
+    class Engine:
+        name = "fake"
+        addresses: tuple[str, ...] = ()
+
+    class Spy(GoodPack):
+        def run(self, ctx: RunContext) -> Iterator[Finding]:
+            seen.append(ctx.engine(Engine).addresses)
+            yield from super().run(ctx)
+
+    packs = {"good": Spy, "absent": AbsentPack}
+    run_scan(["A.test"], packs, scope=scope, resolver=lambda _: next(answers))
+    assert seen == [("192.0.2.1",)]
+    log = [json.loads(x) for x in scope.audit_path.read_text().splitlines()]
+    started = [x["addresses"] for x in log if x["event"] == "run_started"]
+    assert started == [["192.0.2.1"]] * 2
 
 
 def test_library_targets_run_without_a_scope() -> None:

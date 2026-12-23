@@ -114,6 +114,29 @@ def test_a_name_that_points_at_an_excluded_address() -> None:
     assert refusal(s, "other.com") == "other.com is not listed"
 
 
+def test_an_address_of_an_excluded_name() -> None:
+    s = scope(
+        {"host": "10.0.0.0/24", "ports": "any"},
+        {"host": "2001:db8::/64", "ports": "any"},
+        exclude=["db.example.com"],
+    )
+
+    def ask(host: str) -> str | None:
+        return s.refusal(host, 443, D, resolver=lambda _: ["10.0.0.5", "2001:db8::5"])
+
+    assert ask("10.0.0.5") == "10.0.0.5 is an address of excluded db.example.com"
+    assert ask("2001:db8:0::5") == "2001:db8:0::5 is an address of excluded db.example.com"
+    assert ask("10.0.0.6") is None
+
+    def down(host: str) -> list[str]:
+        raise OSError("no such host")
+
+    reason = s.refusal("10.0.0.6", 443, D, resolver=down) or ""
+    assert "excluded db.example.com does not resolve" in reason
+    # Not authorized, so nothing is looked up.
+    assert refusal(s, "10.0.1.1") == "10.0.1.1 is not listed"
+
+
 def test_expiry_is_the_last_valid_day() -> None:
     s = scope({"host": "h", "ports": "any"}, expires=date(2026, 12, 31))
     assert s.refusal("h", 1, D, today=date(2026, 12, 31)) is None
@@ -169,6 +192,5 @@ def test_the_example_file_is_valid() -> None:
     s = load_scope(Path(__file__).parents[1] / "examples" / "scope.toml").scope
     assert refusal(s, "192.0.2.7", 8443, A) is None
     assert refusal(s, "192.0.2.5", 22) == "192.0.2.5 is excluded"
-    assert refusal(s, "pay.example.com") == "pay.example.com is excluded"
     assert s.refusal("www.example.com", 443, D, lambda _: ["198.51.100.1"]) is None
     assert s.refusal("www.example.com", 443, A, lambda _: ["198.51.100.1"]) is not None

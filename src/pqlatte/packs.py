@@ -10,7 +10,7 @@ Python distributions:
 
 import re
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from importlib.metadata import EntryPoint, entry_points
@@ -19,6 +19,7 @@ from typing import ClassVar
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from pqlatte import targets
+from pqlatte.engines import NetworkEngine
 from pqlatte.evidence import Evidence, Finding
 from pqlatte.limits import RateLimiter
 from pqlatte.scope import Activity
@@ -72,6 +73,14 @@ class RunContext(BaseModel):
     peer_profiles: tuple[str, ...] = Field(min_length=1)
     timeout_s: float = Field(default=10.0, gt=0)
     limiter: RateLimiter | None = None
+    # Of the target, if the scope check depended on them.
+    addresses: tuple[str, ...] = ()
+
+    def engine[E: NetworkEngine](self, factory: Callable[[], E]) -> E:
+        """Start an engine that connects only to addresses the scope check has seen."""
+        engine = factory()
+        engine.addresses = self.addresses
+        return engine
 
     def before_connection(self) -> None:
         """Call before every connection to the target: waits for the scope's rate limit."""

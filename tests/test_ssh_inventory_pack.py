@@ -33,6 +33,7 @@ class Server:
     lists: ServerAlgorithms | None
     keys: dict[str, HostKey] = field(default_factory=dict)
     name: str = "fake"
+    addresses: tuple[str, ...] = ()
     asked: list[tuple[str, ...]] = field(default_factory=list)
 
     def algorithms(self, host: str, port: int, timeout_s: float) -> ServerAlgorithms | None:

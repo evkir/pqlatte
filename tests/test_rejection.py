@@ -76,6 +76,11 @@ def test_wrong_sizes_from_the_harness_are_refused() -> None:
 
 def test_digest() -> None:
     assert rejection.digest(scan()) == "passed roundtrip=1 checked=1568 accepted=0 wrong=0"
+    refused = scan(refused=(0, 9))
+    assert rejection.digest(refused).endswith("accepted=0 wrong=0 refused=2[0..9]")
+    assert refused.only_refused
+    assert not scan(refused=(0,), wrong=(1,)).only_refused
+    assert not scan(refused=(0,), roundtrip=False).only_refused
     assert (
         rejection.digest(scan(accepted=(1537, 1550, 1567)))
         == "failed roundtrip=1 checked=1568 accepted=3[1537..1567] wrong=0"

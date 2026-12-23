@@ -21,6 +21,7 @@ import os
 import re
 import selectors
 import subprocess
+import time
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Self
@@ -69,8 +70,14 @@ class LineHarness:
         self._stdin = self._proc.stdin
         self._stdout = self._proc.stdout
         self._buf = b""
-        self._sel = selectors.DefaultSelector()
-        self._sel.register(self._stdout, selectors.EVENT_READ)
+        self._deadline = 0.0
+        # A harness that stops reading fills the pipe; a blocking write would then
+        # wait for ever.
+        os.set_blocking(self._stdin.fileno(), False)
+        self._out = selectors.DefaultSelector()
+        self._out.register(self._stdout, selectors.EVENT_READ)
+        self._in = selectors.DefaultSelector()
+        self._in.register(self._stdin, selectors.EVENT_WRITE)
 
     def __enter__(self) -> Self:
         return self
@@ -84,7 +91,8 @@ class LineHarness:
         self.close()
 
     def close(self) -> None:
-        self._sel.close()
+        self._out.close()
+        self._in.close()
         if self._proc.poll() is None:
             try:
                 self._stdin.close()
@@ -93,13 +101,19 @@ class LineHarness:
                 self._proc.kill()
                 self._proc.wait()
 
+    def _wait(self, ready: selectors.BaseSelector, what: str) -> None:
+        """Until the pipe is ready, but not past the time for this request."""
+        left = self._deadline - time.monotonic()
+        if left <= 0 or not ready.select(left):
+            self._proc.kill()
+            raise HarnessError(f"{what} within {self.timeout_s}s")
+
     def readline(self) -> str:
+        """The answer to the last ``send``; both share one time limit."""
         while b"\n" not in self._buf:
             if len(self._buf) > MAX_LINE:
                 raise HarnessError(f"answer longer than {MAX_LINE} bytes")
-            if not self._sel.select(self.timeout_s):
-                self._proc.kill()
-                raise HarnessError(f"no answer within {self.timeout_s}s")
+            self._wait(self._out, "no answer")
             chunk = os.read(self._stdout.fileno(), 65536)
             if not chunk:
                 raise HarnessError(f"harness exited (rc={self._proc.wait()})")
@@ -108,8 +122,12 @@ class LineHarness:
         return line.decode("ascii", errors="replace").rstrip("\r")
 
     def send(self, *words: str) -> None:
+        data = memoryview((" ".join(words) + "\n").encode("ascii"))
+        self._deadline = time.monotonic() + self.timeout_s
         try:
-            self._stdin.write((" ".join(words) + "\n").encode("ascii"))
+            while data:
+                self._wait(self._in, "request not read")
+                data = data[os.write(self._stdin.fileno(), data) :]
         except OSError as exc:
             # The pipe breaks when the harness exits before it reads; say so.
             try:

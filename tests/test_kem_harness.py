@@ -1,4 +1,5 @@
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -94,6 +95,7 @@ def test_exit_before_the_first_request_is_reported_the_same_way() -> None:
 
 def test_closed_input_of_a_live_harness() -> None:
     with sh("exec <&-; echo ready; sleep 5") as h:
+        h._deadline = time.monotonic() + 5
         assert h.readline() == "ready"
         with pytest.raises(HarnessError, match="closed its input"):
             h.request("hello")
@@ -102,6 +104,23 @@ def test_closed_input_of_a_live_harness() -> None:
 def test_silent_harness_times_out() -> None:
     with sh("sleep 30", timeout_s=0.2) as h, pytest.raises(HarnessError, match="no answer"):
         h.request("hello")
+
+
+def test_harness_that_stops_reading_times_out() -> None:
+    """The request is larger than a pipe holds, as an SLH-DSA signature is."""
+    with (
+        sh("exec sleep 30", timeout_s=0.3) as h,
+        pytest.raises(HarnessError, match="request not read within"),
+    ):
+        h.request("verify", "00" * 100_000)
+
+
+def test_time_limit_is_for_the_whole_answer() -> None:
+    drip = "while :; do printf o; sleep 0.1; done"
+    start = time.monotonic()
+    with sh(drip, timeout_s=0.5) as h, pytest.raises(HarnessError, match="no answer within"):
+        h.request("hello")
+    assert time.monotonic() - start < 5
 
 
 def test_overlong_line_is_refused() -> None:

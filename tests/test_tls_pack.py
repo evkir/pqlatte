@@ -35,6 +35,7 @@ class FakeEngine:
 
     answers: dict[Offer, Handshake]
     name: str = "fake-tls"
+    addresses: tuple[str, ...] = ()
     calls: list[tuple[str, int, Offer, float]] = field(default_factory=list)
 
     def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake:

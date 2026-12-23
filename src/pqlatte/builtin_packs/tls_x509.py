@@ -191,7 +191,7 @@ class TlsX509Pack(AttackPack):
             known = ", ".join(PROFILES)
             raise ValueError(f"unknown peer profiles: {', '.join(unknown)} (use {known})")
         host, port = targets.parse_target(ctx.target, DEFAULT_PORT)
-        engine = self._engine_factory()
+        engine = ctx.engine(self._engine_factory)
         checks = []
         for profile in ctx.peer_profiles:
             ctx.before_connection()

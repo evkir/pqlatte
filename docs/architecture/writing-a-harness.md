@@ -25,7 +25,8 @@ liboqs needs no harness of yours: use that adapter.
 has no such function: PQLatte reports "not checked". Any other `err` says the library
 looked at the input and refused it, which is the right answer to a malformed input and
 the wrong one to a valid input. The KEM protocol has no such distinction: a parameter
-set whose key generation fails for a valid seed is "not checked".
+set that cannot do an honest exchange is "not checked". After one, `err` for a changed
+ciphertext of the right length is a failure, because FIPS 203 wants a key there.
 
 ## KEM: `pqlatte-kem-harness/1`
 

@@ -10,6 +10,7 @@ message in the clear, and nothing after it.
 import selectors
 import socket
 import threading
+from collections.abc import Sequence
 from types import TracebackType
 from typing import Self
 
@@ -56,11 +57,12 @@ class HandshakeFilter:
 
 
 class HandshakeRelay:
-    """Listens on a loopback port for one client and connects it to ``host``."""
+    """Listens on a loopback port for one client and connects it to the first host that answers."""
 
-    def __init__(self, host: str, port: int, timeout_s: float) -> None:
+    def __init__(self, hosts: Sequence[str], port: int, timeout_s: float) -> None:
         self.error: str | None = None  # why the server could not be reached
-        self._address = (host, port)
+        self._hosts = hosts
+        self._port = port
         self._timeout_s = timeout_s
         self._listener = socket.create_server(("127.0.0.1", 0), backlog=1)
         self._listener.settimeout(0.1)
@@ -95,16 +97,25 @@ class HandshakeRelay:
         if client is None:
             return
         with client:
-            try:
-                server = socket.create_connection(self._address, self._timeout_s)
-            except OSError as exc:
-                self.error = exc.strerror or str(exc)
+            server = self._reach()
+            if server is None:
                 return
             with server:
                 self._relay(client, server)
             # Closing with unread input would reset the connection and could cost
             # the client the last message, so read until it hangs up.
             self._drain(client)
+
+    def _reach(self) -> socket.socket | None:
+        for host in self._hosts:
+            try:
+                server = socket.create_connection((host, self._port), self._timeout_s)
+            except OSError as exc:
+                self.error = exc.strerror or str(exc)
+            else:
+                self.error = None
+                return server
+        return None
 
     def _relay(self, client: socket.socket, server: socket.socket) -> None:
         ways = {client: (server, HandshakeFilter()), server: (client, HandshakeFilter())}
