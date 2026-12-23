@@ -25,7 +25,7 @@ from pqlatte import fo
 from pqlatte.engines.kem_harness import HarnessRefused
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.fo import Scheme
-from pqlatte.rejection import Kem
+from pqlatte.rejection import SEED, Kem
 
 # Groups whose failure means implicit rejection is broken, not just a wrong key.
 REJECTION_FLAGS = frozenset({"MalleableCiphertext", "Strcmp"})
@@ -72,6 +72,9 @@ def _check(kem: Kem, level: int, t: dict[str, Any]) -> bool:
 
 
 def run(kem: Kem, level: int) -> KatResult:
+    """Raises HarnessRefused if the harness has no such parameter set."""
+    # A valid seed: without this, a missing level looks like failed vectors.
+    kem.keygen(level, SEED)
     tests = vectors(level)
     failed = [t for t in tests if not _check(kem, level, t)]
     return KatResult(

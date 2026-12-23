@@ -24,7 +24,7 @@ from pqlatte.vuln import Severity, Vulnerability
 class KemWycheproofPack(KemHarnessPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="mlkem-wycheproof",
-        version="0.1.0",
+        version="0.1.1",
         summary="ML-KEM: Wycheproof key generation and decapsulation vectors",
         surfaces=frozenset({Surface.KEM}),
         references=(
