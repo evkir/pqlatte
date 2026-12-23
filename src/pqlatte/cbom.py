@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC
 from typing import Any
 
-from pqlatte import fo, mldsa
+from pqlatte import fo, mldsa, slhdsa
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.fo import Scheme
 from pqlatte.packs import Surface
@@ -234,8 +234,10 @@ def _algorithm(name: str) -> _Algorithm:
 def _library_algorithm(ev: Evidence) -> _Algorithm | None:
     """The parameter set a check ran on; None if a pack does not say."""
     name, level = ev.data.get("scheme"), ev.data.get("level")
-    if name == mldsa.SCHEME and level in mldsa.LEVELS:
-        alg = _signature_algorithm(f"ML-DSA-{level}", f"ML-DSA-{level}")
+    signature_sets = {mldsa.SCHEME: mldsa.LEVELS, slhdsa.SCHEME: slhdsa.SETS}
+    if level in signature_sets.get(str(name), ()):
+        full = f"{str(name).upper()}-{level}"
+        alg = _signature_algorithm(full, full)
         return _Algorithm(
             alg.name, {**alg.properties, "cryptoFunctions": ["keygen", "sign", "verify"]}
         )

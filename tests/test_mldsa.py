@@ -41,17 +41,17 @@ class Replay:
             if "msg" in t and t["result"] == "valid"
         }
 
-    def keygen(self, level: int, seed: bytes) -> tuple[bytes, bytes]:
+    def keygen(self, name: str, seed: bytes) -> tuple[bytes, bytes]:
         if len(seed) != 32:
             raise HarnessRefused("keygen: seed length")
         return bytes.fromhex(self.keys[seed.hex()]), seed
 
-    def sign(self, level: int, sk: bytes, msg: bytes, ctx: bytes, rnd: bytes) -> bytes:
+    def sign(self, name: str, sk: bytes, msg: bytes, ctx: bytes, rnd: bytes) -> bytes:
         if len(ctx) > 255:
             raise HarnessRefused("sign: context length")
         return bytes.fromhex(self.sigs[sk.hex(), msg.hex(), ctx.hex(), rnd.hex()])
 
-    def verify(self, level: int, pk: bytes, msg: bytes, ctx: bytes, sig: bytes) -> bool:
+    def verify(self, name: str, pk: bytes, msg: bytes, ctx: bytes, sig: bytes) -> bool:
         return self.valid[pk.hex(), msg.hex(), ctx.hex(), sig.hex()]
 
 
@@ -117,14 +117,14 @@ def test_repeated_hint_is_malleability_and_a_refusal_is_kept_apart() -> None:
 
 
 class WrongKey(Replay):
-    def keygen(self, level: int, seed: bytes) -> tuple[bytes, bytes]:
-        pk, sk = super().keygen(level, seed)
+    def keygen(self, name: str, seed: bytes) -> tuple[bytes, bytes]:
+        pk, sk = super().keygen(name, seed)
         return pk[::-1], sk
 
 
 class LongContext(Replay):
-    def sign(self, level: int, sk: bytes, msg: bytes, ctx: bytes, rnd: bytes) -> bytes:
-        return b"sig" if len(ctx) > 255 else super().sign(level, sk, msg, ctx, rnd)
+    def sign(self, name: str, sk: bytes, msg: bytes, ctx: bytes, rnd: bytes) -> bytes:
+        return b"sig" if len(ctx) > 255 else super().sign(name, sk, msg, ctx, rnd)
 
 
 def test_wrong_public_key_fails_signing() -> None:
@@ -139,7 +139,7 @@ def test_signing_with_an_overlong_context_fails() -> None:
 
 def test_verification_may_be_unsupported() -> None:
     class SignOnly(Replay):
-        def verify(self, level: int, pk: bytes, msg: bytes, ctx: bytes, sig: bytes) -> bool:
+        def verify(self, name: str, pk: bytes, msg: bytes, ctx: bytes, sig: bytes) -> bool:
             raise HarnessUnsupported("verify: unsupported")
 
     result = mldsa.run(SignOnly(), 44)
@@ -173,7 +173,7 @@ def test_pack_forgery_is_high() -> None:
     ],
 )
 def test_pack_everything_else_is_medium(result: SigResult) -> None:
-    vuln = MlDsaWycheproofPack()._vulnerability("sig-harness:x", [mldsa.to_evidence(result, "e")])
+    vuln = MlDsaWycheproofPack().vulnerability("sig-harness:x", [mldsa.to_evidence(result, "e")])
     assert vuln.severity is Severity.MEDIUM
 
 

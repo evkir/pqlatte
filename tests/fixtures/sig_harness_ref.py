@@ -15,19 +15,19 @@ from typing import Any
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric import mldsa
 
-PRIVATE: dict[int, Any] = {
-    44: mldsa.MLDSA44PrivateKey,
-    65: mldsa.MLDSA65PrivateKey,
-    87: mldsa.MLDSA87PrivateKey,
+PRIVATE: dict[str, Any] = {
+    "44": mldsa.MLDSA44PrivateKey,
+    "65": mldsa.MLDSA65PrivateKey,
+    "87": mldsa.MLDSA87PrivateKey,
 }
-PUBLIC: dict[int, Any] = {
-    44: mldsa.MLDSA44PublicKey,
-    65: mldsa.MLDSA65PublicKey,
-    87: mldsa.MLDSA87PublicKey,
+PUBLIC: dict[str, Any] = {
+    "44": mldsa.MLDSA44PublicKey,
+    "65": mldsa.MLDSA65PublicKey,
+    "87": mldsa.MLDSA87PublicKey,
 }
 
 
-def answer(mode: str, op: str, level: int, args: list[bytes]) -> str:
+def answer(mode: str, op: str, level: str, args: list[bytes]) -> str:
     if mode == "nothing" or op == "sign" or (op, mode) == ("verify", "no-verify"):
         return "err unsupported"
     if op == "keygen":
@@ -52,7 +52,7 @@ def main() -> None:
             continue
         try:
             args = [bytes.fromhex(w.replace("-", "")) for w in words[1:]]
-            out = answer(mode, op, int(words[0]), args)
+            out = answer(mode, op, words[0], args)
         except (KeyError, ValueError) as exc:
             out = f"err {type(exc).__name__}"
         print(out, flush=True)

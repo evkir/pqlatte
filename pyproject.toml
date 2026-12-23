@@ -46,6 +46,7 @@ pqlatte = "pqlatte.cli:app"
 mldsa-wycheproof = "pqlatte.builtin_packs.mldsa_wycheproof:MlDsaWycheproofPack"
 mlkem-implicit-rejection = "pqlatte.builtin_packs.kem_rejection:KemImplicitRejectionPack"
 mlkem-wycheproof = "pqlatte.builtin_packs.kem_wycheproof:KemWycheproofPack"
+slhdsa-checks = "pqlatte.builtin_packs.slhdsa_checks:SlhDsaChecksPack"
 ssh-inventory = "pqlatte.builtin_packs.ssh_inventory:SshInventoryPack"
 ssh-pq-kex = "pqlatte.builtin_packs.ssh_negotiation:SshPqKexPack"
 tls-inventory = "pqlatte.builtin_packs.tls_inventory:TlsInventoryPack"
@@ -93,7 +94,7 @@ python_version = "3.12"
 strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
-files = ["src", "tests", "lab"]
+files = ["src", "tests", "lab", "tools"]
 # Runs only inside the lab image, against tlsfuzzer and tlslite, which are not
 # installed here; type-checked there, not in the package's dev environment.
 exclude = ['lab/tlsfuzzer/wrapper\.py$']

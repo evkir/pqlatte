@@ -1,0 +1,17 @@
+[package]
+name = "pqlatte-harness-slh-dsa"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "pqlatte-sig-harness/1 for RustCrypto slh-dsa"
+license = "Apache-2.0"
+
+[[bin]]
+name = "pqlatte-sig-harness"
+path = "src/main.rs"
+
+[dependencies]
+slh-dsa = "=0.2.0"
+
+[profile.release]
+opt-level = 3

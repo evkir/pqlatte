@@ -1,0 +1,10 @@
+SLH-DSA (FIPS 205) test vectors by the National Institute of Standards and
+Technology (NIST), from gen-val/json-files/SLH-DSA-{sigVer,sigGen}-FIPS205/ of
+Repository: https://github.com/usnistgov/ACVP-Server
+Commit:     3adf0837732eab0f801b387692b2db2166687208 (2026-12-21)
+License:    NIST's notice (LICENSE in this directory)
+
+MODIFIED on 2026-12-23: slhdsa.json.xz is a selection made by
+tools/slhdsa_vectors.py. It keeps 7 verification and 4 signing vectors for each
+of the 12 parameter sets, replaces the expected signatures of the signing
+vectors by their SHA-256 and drops the fields the checks do not use.

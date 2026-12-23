@@ -5,7 +5,7 @@ Handshake suites (tls, ssh): for every target and peer profile, run one
 handshake through the suite's lab client, compare the raw observation with
 ground_truth.json, then build verdicts with pqlatte's own classifier and
 engine and compare those too. Harness
-suites (kem-harness, sig-wycheproof): run the suite's pack against each target's harness
+suites (kem-harness, sig-wycheproof, sig-slhdsa): run the suite's pack against each target's harness
 command and compare every level's digest and the vulnerability flag. Check
 suites (tls-key-share, tls-x509, tls-inventory, ssh-inventory): run the pack
 against the server's published port and compare every profile's digest and the
@@ -20,6 +20,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ from pqlatte.builtin_packs._harness import level_digests
 from pqlatte.engine import aggregate
 from pqlatte.evidence import Evidence, Finding
 from pqlatte.packs import load_packs
+from pqlatte.report import PackRun
 from pqlatte.scan import run_pack
 from pqlatte.tls import Observation, classify
 from pqlatte.verdict import Verdict
@@ -84,9 +86,15 @@ def verify_harness(suite: dict[str, Any]) -> int:
         print(f"BAD {'kem-harness':<26} host has no AVX2, ground truth needs it")
         return 1
     pack = load_packs().packs[suite["pack"]]
+
+    def check(spec: dict[str, Any]) -> PackRun:
+        return run_pack(pack, f"{suite['prefix']}:{spec['harness']}", None, 60)
+
+    # Each target is its own container without a network: safe side by side.
+    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
+        runs = list(pool.map(check, suite["targets"].values()))
     failures = 0
-    for target, spec in suite["targets"].items():
-        run = run_pack(pack, f"{suite['prefix']}:{spec['harness']}", None, 60)
+    for (target, spec), run in zip(suite["targets"].items(), runs, strict=True):
         if run.error is not None:
             print(f"BAD {target:<26} pack error: {run.error}")
             failures += 1
@@ -96,7 +104,7 @@ def verify_harness(suite: dict[str, Any]) -> int:
             line = got.get(level, "<missing>")
             failures += line != want
             hint = "" if line == want else f"  want {want}"
-            print(f"{'ok ' if line == want else 'BAD'} {target:<26} {level:<5} {line}{hint}")
+            print(f"{'ok ' if line == want else 'BAD'} {target:<26} {level:<10} {line}{hint}")
         vulnerable = bool(run.vulnerabilities)
         good = vulnerable == spec["vulnerable"]
         failures += not good

@@ -212,6 +212,22 @@ use_hint(1, 0)") is GHSA-h37v-hp6w-2pp8: zero low bits were treated as positive.
 The vector uses a crafted key; the advisory says honest signatures can hit the
 same case, rarely.
 
+## Signature harness targets (slhdsa-checks pack)
+
+Per parameter set 7 verification and 4 signing vectors by NIST, then one bit
+flipped in every hash value of a valid signature. All 12 sets take most of a
+minute per target, so `make verify` runs all of them, the targets side by side,
+and `make lab-test` runs two.
+
+| Image | Library | Expected |
+|---|---|---|
+| `slh-dsa:0.2.0` | RustCrypto slh-dsa 0.2.0 | all sets pass |
+| `slh-dsa:0.2.0-weak` | the same, **broken by us**: one byte of the root is compared | NIST's vectors pass in all sets; changed signatures accepted in 11 of 12; vulnerable |
+| `liboqs:0.17.0` (`sig`) | liboqs 0.17.0 through PQLatte's adapter | all sets pass |
+
+SHA2-128s passes on the weak build by chance: it has the fewest hash values
+(491), and each changed signature has a 1 in 256 chance to be accepted.
+
 ## Adding a target
 
 1. Add a service to `compose.yaml` with a fixed image version and config,

@@ -312,6 +312,27 @@ services:
       args:
         RELEASE: 0.1.3
 
+  # SLH-DSA from RustCrypto's slh-dsa: the published release, and the same with
+  # one comparison weakened on purpose (see the Dockerfile).
+
+  sig-slh-dsa-0.2.0:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/slh-dsa:0.2.0
+    build:
+      context: ./sig-slh-dsa
+      args:
+        IMPL: rustcrypto-slh-dsa-0.2.0
+
+  sig-slh-dsa-0.2.0-weak:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/slh-dsa:0.2.0-weak
+    build:
+      context: ./sig-slh-dsa
+      args:
+        IMPL: rustcrypto-slh-dsa-0.2.0-weak
+
   # liboqs through PQLatte's adapter: `kem` or `sig` as the first argument.
   liboqs-0.17.0:
     <<: *hardening
