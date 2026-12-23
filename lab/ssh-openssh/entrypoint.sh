@@ -16,6 +16,12 @@ fi
   echo "KbdInteractiveAuthentication no"
   echo "PubkeyAuthentication no"
   echo "StrictModes no"
+  # pqlab-ssh-probe goes on to a login as an unknown user, which 9.8 and newer
+  # punish by 5 s each, blocking it after four probes. Count them like any other
+  # connection without a login; that limit stays, as on a real server.
+  if "$(command -v sshd)" -T -f /dev/null -h /srv/ssh/hostkey | grep -qi "^persourcepenalties"; then
+    echo "PerSourcePenalties invaliduser:1"
+  fi
   if [ "${SSH_LEGACY:-0}" = 1 ]; then
     echo "HostKey /srv/ssh/hostkey_rsa"
     echo "HostKeyAlgorithms ssh-rsa,rsa-sha2-256,ssh-ed25519"
