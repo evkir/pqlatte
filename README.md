@@ -56,7 +56,6 @@ targets ─► scope ─► attack packs ─► engines ─► evidence ─► f
 
 Part of the v0.1.0 plan, absent from the code today:
 
-- checks of SLH-DSA implementations;
 - HTML reports and benchmarks.
 
 ## Built-in packs
@@ -72,6 +71,7 @@ Part of the v0.1.0 plan, absent from the code today:
 | `mlkem-implicit-rejection` | KEM library | `harness:<command>` speaking `pqlatte-kem-harness/1` | Does every mutated ciphertext decapsulate to the FIPS 203 rejection key `J(z‖c)` (Kyber r3: `KDF(z‖H(c))`)? |
 | `mlkem-wycheproof` | KEM library | same harness | Does the library pass every Wycheproof ML-KEM vector (keygen from seed, decapsulation incl. malleable ciphertexts, refusal of malformed input)? |
 | `mldsa-wycheproof` | ML-DSA library | `sig-harness:<command>` speaking `pqlatte-sig-harness/1` | Does the library accept every valid and refuse every invalid Wycheproof ML-DSA signature, and are its keys and signatures exact? |
+| `slhdsa-checks` | SLH-DSA library | same harness | Does the library pass NIST's vectors for all 12 parameter sets, and does it refuse a signature with one bit changed in any of its hash values? |
 
 The TLS client profiles (`src/pqlatte/clients.py`) reproduce each client's group
 order and key shares, not its whole ClientHello: a server that reacts to JA3/JA4
@@ -152,6 +152,20 @@ verification bugs published for RustCrypto's ml-dsa 0.1.0-rc.3 (CVE-2026-24850
 and GHSA-h37v-hp6w-2pp8). Not checked: signing vectors that give only the hash
 mu, HashML-DSA, private keys in expanded form, how a library draws its
 randomness, and timing. The protocol is in `src/pqlatte/engines/sig_harness.py`.
+
+`slhdsa-checks` runs a selection of NIST's ACVP vectors for FIPS 205: per
+parameter set 7 for verification and 4 for key generation and signing. Then it
+flips one bit in each of the 491 to 1558 hash values of a valid signature, and
+every such signature must be refused. That second part finds what the vectors
+miss: a verifier that compares one byte of the root instead of all of them
+passes all 84 verification vectors, and the scan caught it in 11 of the 12
+parameter sets (a changed signature still gets through one time in 256, so one
+set alone can be lucky). Accepting an invalid or changed signature is HIGH;
+MEDIUM is for accepting only a signature with bytes after its end, for refusing
+a valid one, or for a wrong key or signature. We know of no released library
+that fails, so the lab builds that broken verifier itself. Not checked:
+HashSLH-DSA, the limit of 255 bytes on contexts, how a library draws its
+randomness, fault attacks and timing.
 
 liboqs needs no harness of its own. PQLatte ships an adapter that loads the
 shared library in a separate process:
