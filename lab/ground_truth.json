@@ -340,6 +340,15 @@
             "1024": "unchecked"
           },
           "vulnerable": false
+        },
+        "kem-liboqs-0.17.0": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges pqlatte-lab/liboqs:0.17.0 kem",
+          "expect": {
+            "512": "passed roundtrip=1 checked=768 accepted=0 wrong=0",
+            "768": "passed roundtrip=1 checked=1088 accepted=0 wrong=0",
+            "1024": "passed roundtrip=1 checked=1568 accepted=0 wrong=0"
+          },
+          "vulnerable": false
         }
       }
     },
@@ -393,6 +402,15 @@
             "1024": "unchecked"
           },
           "vulnerable": false
+        },
+        "kem-liboqs-0.17.0": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges pqlatte-lab/liboqs:0.17.0 kem",
+          "expect": {
+            "512": "passed total=200 failed=- rejection=0",
+            "768": "passed total=201 failed=- rejection=0",
+            "1024": "passed total=202 failed=- rejection=0"
+          },
+          "vulnerable": false
         }
       }
     },
@@ -412,6 +430,15 @@
         },
         "sig-ml-dsa-0.1.3": {
           "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges pqlatte-lab/ml-dsa:0.1.3",
+          "expect": {
+            "44": "passed verify=180 accepted=- refused=- sign=78 failed=-",
+            "65": "passed verify=210 accepted=- refused=- sign=88 failed=-",
+            "87": "passed verify=241 accepted=- refused=- sign=79 failed=-"
+          },
+          "vulnerable": false
+        },
+        "sig-liboqs-0.17.0": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges pqlatte-lab/liboqs:0.17.0 sig",
           "expect": {
             "44": "passed verify=180 accepted=- refused=- sign=78 failed=-",
             "65": "passed verify=210 accepted=- refused=- sign=88 failed=-",

@@ -312,6 +312,16 @@ services:
       args:
         RELEASE: 0.1.3
 
+  # liboqs through PQLatte's adapter: `kem` or `sig` as the first argument.
+  liboqs-0.17.0:
+    <<: *hardening
+    profiles: [kem]
+    image: pqlatte-lab/liboqs:0.17.0
+    build:
+      context: ./liboqs
+      additional_contexts:
+        adapters: ../src/pqlatte/adapters
+
   # Engine of the tls-key-share-checks pack (GPLv2, a separate program).
   tlsfuzzer:
     <<: *hardening
