@@ -35,6 +35,9 @@ _SIGNATURE_TYPE = re.compile(r"^Peer signature type: (\S+)$", re.MULTILINE)
 _PEM = re.compile(
     r"^-----BEGIN CERTIFICATE-----\n.*?^-----END CERTIFICATE-----$", re.MULTILINE | re.DOTALL
 )
+# s_client ends its report on the handshake with "Verify return code" and, after some
+# session fields, "---". What follows on stdout was sent by the server.
+_REPORT = re.compile(r"\A.*?^ *Verify return code: [^\n]*\n.*?^---\n", re.MULTILINE | re.DOTALL)
 _HELLO_BYTES = re.compile(r"^<<< .*, ServerHello\n((?: {4}[0-9a-f ]+\n)+)", re.MULTILINE)
 _ERROR = re.compile(r"^[0-9A-F]+:error:[0-9A-F]+:[^:]*:[^:]*:([^:]+):", re.MULTILINE)
 
@@ -107,6 +110,12 @@ def parse_version(text: str) -> tuple[int, int, int]:
     if m is None:
         raise EngineUnavailable(f"not an OpenSSL version string: {text.strip()!r}")
     return int(m[1]), int(m[2]), int(m[3])
+
+
+def without_peer_data(stdout: str) -> str:
+    """Cut what the server sent after the handshake, which could imitate s_client."""
+    report = _REPORT.match(stdout)
+    return report[0] if report else stdout
 
 
 def parse_s_client(output: str) -> Handshake:
@@ -213,19 +222,25 @@ class OpenSSLEngine:
             [self.binary, *args],
             stdin=subprocess.DEVNULL,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",  # a server can send any bytes
             timeout=timeout_s,
             check=False,
         )
 
+    def _connect(self, args: list[str], timeout_s: float) -> str:
+        """What s_client says about one connection. Raises TimeoutExpired."""
+        proc = self._run(["s_client", *args], timeout_s=timeout_s)
+        return without_peer_data(proc.stdout) + proc.stderr
+
     def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake:
-        args = ["s_client", "-connect", _host_port(host, port), "-tls1_3"]
+        args = ["-connect", _host_port(host, port), "-tls1_3"]
         args += ["-groups", groups_arg(offer), "-msg"]
         try:
-            proc = self._run(args, timeout_s=timeout_s)
+            output = self._connect(args, timeout_s)
         except subprocess.TimeoutExpired:
             return Handshake(ok=False, group=None, hrr=False, peer_alert=None, transcript="")
-        return parse_s_client(proc.stdout + proc.stderr)
+        return parse_s_client(output)
 
     def certificates(
         self, host: str, port: int, sigalgs: tuple[str, ...], timeout_s: float
@@ -237,13 +252,13 @@ class OpenSSLEngine:
         certificate. s_client does not stop at a chain it cannot verify, and
         it sends SNI for host names.
         """
-        args = ["s_client", "-connect", _host_port(host, port), "-showcerts", "-msg"]
+        args = ["-connect", _host_port(host, port), "-showcerts", "-msg"]
         args += ["-cipher", "ALL:!aNULL:@SECLEVEL=0", "-sigalgs", ":".join(sigalgs)]
         try:
-            proc = self._run(args, timeout_s=timeout_s)
+            output = self._connect(args, timeout_s)
         except subprocess.TimeoutExpired:
             return PeerCertificates(False, None, None, (), None, "timed out")
-        return parse_certificates(proc.stdout + proc.stderr)
+        return parse_certificates(output)
 
     @cached_property
     def _providers(self) -> list[str]:
@@ -265,14 +280,14 @@ class OpenSSLEngine:
     ) -> Selection:
         """Offer ``suites`` in ``version`` alone and see which one the server takes."""
         names = ":".join(s.name for s in suites)
-        args = ["s_client", "-connect", _host_port(host, port), _FLAG[version], "-msg"]
+        args = ["-connect", _host_port(host, port), _FLAG[version], "-msg"]
         args += self._providers
         if version is Version.TLS1_3:
             args += ["-ciphersuites", names]
         else:
             args += ["-cipher", f"{names}:@SECLEVEL=0"]
         try:
-            proc = self._run(args, timeout_s=timeout_s)
+            output = self._connect(args, timeout_s)
         except subprocess.TimeoutExpired:
             return Selection(None, None, None, "timed out")
-        return parse_selection(proc.stdout + proc.stderr)
+        return parse_selection(output)

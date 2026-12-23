@@ -207,7 +207,8 @@ class OpenSSHEngine:
             [self.binary, *args],
             stdin=subprocess.DEVNULL,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout_s,
             check=False,
         )
