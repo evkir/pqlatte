@@ -1,5 +1,6 @@
 import gzip
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -11,14 +12,18 @@ from referencing import Registry, Resource
 from pqlatte import tls
 from pqlatte.builtin_packs._harness import not_checked
 from pqlatte.builtin_packs.tls_negotiation import FORCED, capability_evidence
-from pqlatte.cbom import to_cbom
-from pqlatte.engines.openssl import Handshake
+from pqlatte.builtin_packs.tls_x509 import PROFILES as X509_PROFILES
+from pqlatte.builtin_packs.tls_x509 import TlsX509Pack
+from pqlatte.cbom import _signature_algorithm, to_cbom
+from pqlatte.engines.openssl import Handshake, PeerCertificates
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.fo import Scheme
-from pqlatte.packs import Surface
+from pqlatte.packs import RunContext, Surface
 from pqlatte.report import PackRun, Report
 from pqlatte.ssh import PQ_KEX
 from pqlatte.vuln import Severity, Vulnerability
+from tests.fixtures.certs import NOW
+from tests.test_tls_x509_pack import FakeEngine, saved
 
 FIXTURES = Path(__file__).parent / "fixtures" / "cyclonedx"
 SCHEMAS = {
@@ -35,6 +40,7 @@ SURFACES = {
     "tls": frozenset({Surface.TLS}),
     "ssh": frozenset({Surface.SSH}),
     "kem": frozenset({Surface.KEM}),
+    "x509": frozenset({Surface.TLS}),
 }
 T0 = datetime(2026, 12, 22, 10, 0, tzinfo=UTC)
 PQ = "X25519MLKEM768"
@@ -275,3 +281,54 @@ def test_document_is_marked_incomplete_and_unique() -> None:
 @pytest.mark.parametrize("broken", [{"specVersion": 1.7}, {"components": [{"name": "x"}]}])
 def test_the_vendored_schema_rejects_bad_documents(broken: dict[str, Any]) -> None:
     assert not VALIDATOR.is_valid(cbom(tls_run(a=PQ)) | broken)
+
+
+def x509_run(target: str, **answers: PeerCertificates) -> PackRun:
+    pack = TlsX509Pack(lambda: FakeEngine(**answers), lambda: NOW)
+    ctx = RunContext(target=target, peer_profiles=tuple(X509_PROFILES))
+    return PackRun.from_results("x509", "0.1.0", target, pack.run(ctx))
+
+
+def test_certificates_join_the_endpoint_they_came_from() -> None:
+    doc = cbom(
+        x509_run("h:443", rsa=saved("cert_weak"), ml_dsa=saved("cert_mldsa")),
+    )
+    endpoint = component(doc, "protocol:tls:h:443")
+    related = endpoint["cryptoProperties"]["protocolProperties"]["relatedCryptographicAssets"]
+    assert [a["type"] for a in related] == ["certificate"] * 4
+    certs = [component(doc, a["ref"]) for a in related]
+    leaf = next(
+        c for c in certs if {"name": "pqlatte:key", "value": "ML-DSA-65"} in c["properties"]
+    )
+    assert leaf["cryptoProperties"]["certificateProperties"]["certificateFormat"] == "X.509"
+    pq = component(doc, "algorithm:ML-DSA-65")["cryptoProperties"]["algorithmProperties"]
+    assert (pq["algorithmFamily"], pq["nistQuantumSecurityLevel"]) == ("ML-DSA", 3)
+    rsa = component(doc, "algorithm:RSA-1024")["cryptoProperties"]["algorithmProperties"]
+    assert rsa["nistQuantumSecurityLevel"] == 0
+    assert {v["affects"][0]["ref"] for v in doc["vulnerabilities"]} == {"protocol:tls:h:443"}
+
+
+def test_another_tls_version_is_another_asset() -> None:
+    old = replace(saved("cert_mldsa"), version="TLSv1.2")
+    doc = cbom(x509_run("h:443", rsa=old))
+    assert component(doc, "protocol:tls-1.2:h:443")["name"] == "TLS 1.2 at h:443"
+
+
+def test_refused_certificates_are_not_covered() -> None:
+    doc = cbom(x509_run("h:443"))
+    assert doc["components"] == []
+    assert doc["metadata"]["properties"][0]["value"] == "no certificate received"
+
+
+@pytest.mark.parametrize(
+    ("family", "properties"),
+    [
+        ("SLH-DSA-SHAKE-192f", ("SLH-DSA", 3)),
+        ("Ed25519", ("EdDSA", 0)),
+        ("DSA", (None, 0)),
+        ("unknown", (None, None)),
+    ],
+)
+def test_signature_algorithms(family: str, properties: tuple[str | None, int | None]) -> None:
+    alg = _signature_algorithm("x", family).properties
+    assert (alg.get("algorithmFamily"), alg.get("nistQuantumSecurityLevel")) == properties

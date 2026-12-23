@@ -1,9 +1,9 @@
 """CycloneDX 1.7 CBOM: the cryptography a scan saw in use.
 
 Only observed facts go in. An endpoint is listed once a handshake with it
-completed, with the key exchanges it actually selected; a library is listed
-with the parameter sets a check ran on. Cipher suites, certificates and
-everything else a scan does not look at are missing, so the composition is
+completed, with the key exchanges it actually selected and the certificates it
+sent; a library is listed with the parameter sets a check ran on. Cipher suites
+and everything else a scan does not look at are missing, so the composition is
 always marked incomplete.
 """
 
@@ -17,6 +17,7 @@ from pqlatte import fo
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.fo import Scheme
 from pqlatte.packs import Surface
+from pqlatte.pki import Certificate
 from pqlatte.report import INFORMATION_URI, PackRun, Report
 from pqlatte.vuln import Vulnerability
 
@@ -142,6 +143,37 @@ _ALIASES = {
 }
 
 
+# FIPS 204 and FIPS 205: the security category of each parameter set.
+_PQ_SIGNATURE_CATEGORY = {"44": 2, "65": 3, "87": 5, "128": 1, "192": 3, "256": 5}
+_SIGNATURE_FAMILY = {
+    "RSA": "RSASSA-PKCS1",
+    "RSA-PSS": "RSASSA-PSS",
+    "ECDSA": "ECDSA",
+    "EC": "ECDSA",
+    "Ed25519": "EdDSA",
+    "Ed448": "EdDSA",
+}
+
+
+def _signature_algorithm(name: str, family: str) -> _Algorithm:
+    """A certificate's key or signature algorithm; ``family`` is pki's name for it."""
+    properties: Json = {"primitive": "signature", "cryptoFunctions": ["sign", "verify"]}
+    for pq in ("ML-DSA", "SLH-DSA"):
+        if family.startswith(pq):
+            parameter_set = family.removeprefix(f"{pq}-")
+            properties["algorithmFamily"] = pq
+            properties["parameterSetIdentifier"] = parameter_set
+            size = parameter_set.rpartition("-")[2].rstrip("sf")
+            properties["nistQuantumSecurityLevel"] = _PQ_SIGNATURE_CATEGORY[size]
+            return _Algorithm(name, properties)
+    if family == "unknown":
+        return _Algorithm(name, {"primitive": "unknown"})
+    properties["nistQuantumSecurityLevel"] = 0
+    if family in _SIGNATURE_FAMILY:
+        properties["algorithmFamily"] = _SIGNATURE_FAMILY[family]
+    return _Algorithm(name, properties)
+
+
 def _algorithm(name: str) -> _Algorithm:
     name = _ALIASES.get(name, name)
     return _KNOWN.get(name) or _Algorithm(name, {"primitive": "unknown"})
@@ -161,6 +193,13 @@ def _library_algorithm(ev: Evidence) -> _Algorithm | None:
 
 def _property(name: str, value: str) -> Json:
     return {"name": f"pqlatte:{name}", "value": value}
+
+
+def _endpoint_ref(target: str, surface: Surface, version: str | None = None) -> str:
+    """Another protocol version on the same port is another asset."""
+    kind, usual, _ = _PROTOCOLS[surface]
+    suffix = "" if version in {None, usual} else f"-{version}"
+    return f"protocol:{kind}{suffix}:{target}"
 
 
 @dataclass
@@ -185,15 +224,19 @@ class _Bom:
             self.depends_on[alg.ref] = {self.add_algorithm(_algorithm(p)) for p in alg.parts}
         return alg.ref
 
-    def endpoint(self, target: str, surface: Surface, groups: Iterable[str]) -> list[Json]:
-        """List ``groups`` for one endpoint, shared by all packs that reached it.
+    def endpoint(
+        self, target: str, surface: Surface, assets: Iterable[str], version: str | None = None
+    ) -> list[Json]:
+        """List ``assets`` (refs) for one endpoint, shared by all packs that reached it.
 
         Returns the endpoint's properties for the caller to extend.
         """
-        kind, version, label = _PROTOCOLS[surface]
-        ref = f"protocol:{kind}:{target}"
+        kind, usual, label = _PROTOCOLS[surface]
+        ref = _endpoint_ref(target, surface, version)
+        if version is not None and version != usual:
+            label = f"{kind.upper()} {version}"
         used = self.depends_on.setdefault(ref, set())
-        used |= {self.add_algorithm(_algorithm(g)) for g in groups}
+        used |= set(assets)
         component = self.components.setdefault(
             ref,
             {
@@ -202,13 +245,13 @@ class _Bom:
                 "name": f"{label} at {target}",
                 "cryptoProperties": {
                     "assetType": "protocol",
-                    "protocolProperties": {"type": kind, "version": version},
+                    "protocolProperties": {"type": kind, "version": version or usual},
                 },
                 "properties": [_property("target", target)],
             },
         )
         component["cryptoProperties"]["protocolProperties"]["relatedCryptographicAssets"] = [
-            {"type": "algorithm", "ref": a} for a in sorted(used)
+            {"type": a.partition(":")[0], "ref": a} for a in sorted(used)
         ]
         props: list[Json] = component["properties"]
         return props
@@ -219,7 +262,8 @@ class _Bom:
             self.skip(run, "no handshake completed")
             return
         v = run.verdict
-        props = self.endpoint(run.target, surface, selected)
+        groups = [self.add_algorithm(_algorithm(g)) for g in selected]
+        props = self.endpoint(run.target, surface, groups)
         props += [
             _property("floor", v.floor.value),
             _property("ceiling", v.ceiling.value),
@@ -236,13 +280,65 @@ class _Bom:
         if not selected:
             self.skip(run, "no handshake completed")
             return
-        props = self.endpoint(run.target, surface, selected)
+        groups = [self.add_algorithm(_algorithm(g)) for g in selected]
+        props = self.endpoint(run.target, surface, groups)
         for ev in run.checks:
             state = "unchecked" if ev.outcome is Outcome.OBSERVED else ev.outcome.value
             subject = ev.data.get("group") or ev.summary
             props.append(_property(f"check:{run.pack}:{subject}", state))
         for vuln in run.vulnerabilities:
-            self.add_vulnerability(run, vuln, f"protocol:{_PROTOCOLS[surface][0]}:{run.target}")
+            self.add_vulnerability(run, vuln, _endpoint_ref(run.target, surface))
+
+    def add_certificate(self, c: Certificate) -> str:
+        ref = f"certificate:{c.sha256}"
+        if ref not in self.components:
+            key = self.add_algorithm(_signature_algorithm(c.key_name, c.key))
+            signature = self.add_algorithm(_signature_algorithm(c.signature_name, c.signature))
+            self.depends_on[ref] = {key, signature}
+            self.components[ref] = {
+                "type": "cryptographic-asset",
+                "bom-ref": ref,
+                "name": c.subject or f"serial {c.serial}",
+                "cryptoProperties": {
+                    "assetType": "certificate",
+                    "certificateProperties": {
+                        "serialNumber": c.serial,
+                        "subjectName": c.subject,
+                        "issuerName": c.issuer,
+                        "notValidBefore": c.not_before.isoformat(),
+                        "notValidAfter": c.not_after.isoformat(),
+                        "certificateFormat": "X.509",
+                        "fingerprint": {"alg": "SHA-256", "content": c.sha256},
+                        "relatedCryptographicAssets": [
+                            {"type": "algorithm", "ref": a} for a in sorted({key, signature})
+                        ],
+                    },
+                },
+                "properties": [
+                    _property("key", c.key_name),
+                    _property("signature", c.signature_name),
+                ],
+            }
+        return ref
+
+    def add_certificates(self, run: PackRun, surface: Surface) -> None:
+        """The chains one endpoint sent, one per client offer."""
+        endpoints: dict[str, str] = {}  # client offer -> endpoint
+        for ev in run.checks:
+            chain = ev.data.get("chain")
+            if not isinstance(chain, list):
+                continue
+            refs = [self.add_certificate(Certificate.model_validate(c)) for c in chain]
+            version = str(ev.data["version"]).removeprefix("TLSv")
+            profile = str(ev.data["profile"])
+            props = self.endpoint(run.target, surface, refs, version)
+            props.append(_property(f"check:{run.pack}:{profile}", ev.outcome.value))
+            endpoints[profile] = _endpoint_ref(run.target, surface, version)
+        if not endpoints:
+            self.skip(run, "no certificate received")
+            return
+        for vuln in run.vulnerabilities:
+            self.add_vulnerability(run, vuln, endpoints[str(vuln.evidence[0].data["profile"])])
 
     def add_library(self, run: PackRun) -> None:
         ref = f"library:{run.target}"
@@ -319,6 +415,8 @@ def to_cbom(report: Report, surfaces: Mapping[str, frozenset[Surface]]) -> Json:
         surface = next((s for s in _PROTOCOLS if s in surfaces.get(run.pack, ())), None)
         if run.error is not None:
             bom.skip(run, f"pack failed: {run.error}")
+        elif surface is not None and any(e.kind is EvidenceKind.CERTIFICATE for e in run.checks):
+            bom.add_certificates(run, surface)
         elif run.checks and surface is not None:
             bom.add_endpoint_checks(run, surface)
         elif run.checks:
