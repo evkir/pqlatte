@@ -93,7 +93,7 @@ def test_exit_before_the_first_request_is_reported_the_same_way() -> None:
 
 def test_closed_input_of_a_live_harness() -> None:
     with sh("exec <&-; echo ready; sleep 5") as h:
-        assert h._readline() == "ready"
+        assert h.readline() == "ready"
         with pytest.raises(HarnessError, match="closed its input"):
             h.request("hello")
 
