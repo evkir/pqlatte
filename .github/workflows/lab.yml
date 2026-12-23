@@ -41,7 +41,7 @@ jobs:
       - name: Start targets
         run: docker compose -f lab/compose.yaml up -d --wait --wait-timeout 120
       - name: Verify against ground truth
-        run: python lab/verify.py
+        run: make verify
       - name: Attack packs against the lab
         run: make lab-test
       - name: Logs on failure

@@ -7,11 +7,11 @@ ground_truth.json, then build verdicts with pqlatte's own classifier and
 engine and compare those too. Harness
 suites (kem-harness): run the suite's pack against each target's harness
 command and compare every level's digest and the vulnerability flag. Check
-suites (tls-key-share): run the pack against the server's published port and
-compare every group's digest and the vulnerability ids.
+suites (tls-key-share, tls-x509): run the pack against the server's published port and
+compare every profile's digest and the vulnerability ids.
 Exit 0 only if everything matches; exit 2 if the lab is not running.
 
-Usage (from the repo root, lab running):  python lab/verify.py
+Usage (lab running):  make verify
 """
 
 import json
@@ -23,10 +23,10 @@ from pathlib import Path
 from typing import Any
 
 from pqlatte import ssh, tls
-from pqlatte.builtin_packs import tls_key_share
+from pqlatte.builtin_packs import tls_key_share, tls_x509
 from pqlatte.builtin_packs._harness import level_digests
 from pqlatte.engine import aggregate
-from pqlatte.evidence import Finding
+from pqlatte.evidence import Evidence, Finding
 from pqlatte.packs import load_packs
 from pqlatte.scan import run_pack
 from pqlatte.tls import Observation, classify
@@ -37,6 +37,11 @@ COMPOSE = ["docker", "compose", "-f", str(LAB / "compose.yaml")]
 PARSERS: dict[str, Callable[[str, str, tuple[str, ...]], Observation]] = {
     "tls": tls.parse_probe,
     "ssh": ssh.parse_probe,
+}
+# Pack -> its stable line per peer profile, for suites in "checks" mode.
+DIGESTS: dict[str, Callable[[tuple[Evidence, ...]], dict[str, str]]] = {
+    "tls-key-share-checks": tls_key_share.digests,
+    "tls-x509": tls_x509.digests,
 }
 
 
@@ -109,7 +114,7 @@ def verify_checks(suite: dict[str, Any]) -> int:
             print(f"BAD {target:<26} pack error: {run.error}")
             failures += 1
             continue
-        got = tls_key_share.digests(run.checks)
+        got = DIGESTS[suite["pack"]](run.checks)
         for group, want in spec["expect"].items():
             line = got.get(group, "<missing>")
             failures += line != want

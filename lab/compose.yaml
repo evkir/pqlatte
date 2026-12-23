@@ -113,6 +113,29 @@ services:
     environment: { TLS_GROUPS: "SecP384r1MLKEM1024:secp384r1" }
     ports: ["127.0.0.1:14438:4433"]
 
+  # --- Certificates (tls-x509 pack): built at start by pki.sh.
+
+  # P-256 certificate under an RSA-3072 CA; RSA and ML-DSA clients are refused.
+  tls-x509-classical:
+    <<: *openssl-3510
+    entrypoint: ["/usr/local/bin/pki.sh"]
+    environment: { PKI: "classical" }
+    ports: ["127.0.0.1:14451:4433"]
+
+  # P-256 and ML-DSA-65 certificates side by side; the client's offer decides.
+  tls-x509-dual:
+    <<: *openssl-3510
+    entrypoint: ["/usr/local/bin/pki.sh"]
+    environment: { PKI: "dual" }
+    ports: ["127.0.0.1:14452:4433"]
+
+  # RSA-1024, signed with SHA-1, expired.
+  tls-x509-weak:
+    <<: *openssl-3510
+    entrypoint: ["/usr/local/bin/pki.sh"]
+    environment: { PKI: "weak" }
+    ports: ["127.0.0.1:14453:4433"]
+
   # --- Key-share checks (tls-key-share-checks pack): wolfSSL's example server.
   # All three negotiate ML-KEM; they differ in what they check first.
 
