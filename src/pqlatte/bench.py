@@ -32,6 +32,7 @@ from pqlatte.engines import EngineUnavailable
 from pqlatte.engines.harness import MAX_BATCH, HarnessError, HarnessRefused, LineHarness, Timing
 from pqlatte.engines.kem_harness import KemHarness
 from pqlatte.engines.sig_harness import SigHarness
+from pqlatte.text import visible
 
 KEM_SETS = ("512", "768", "1024")
 MIN_BATCHES = 6  # the fewest that give a 95% interval
@@ -315,7 +316,7 @@ def to_text(b: Benchmark) -> str:
         facts += [f"harness process peak {r.peak_kib / 1024:.1f} MiB"] if r.peak_kib else []
         facts += [f"not measured: {r.note}"] if r.note else []
         lines.append(f"{r.name}  {label[r.target]}: {', '.join(facts)}")
-    return "\n".join(lines) + "\n"
+    return "".join(f"{visible(x)}\n" for x in lines)
 
 
 __all__ = ["Benchmark", "EngineUnavailable", "HarnessError", "run", "to_text"]

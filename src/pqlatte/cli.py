@@ -13,6 +13,7 @@ from pqlatte.html_report import to_html
 from pqlatte.report import Report, to_sarif
 from pqlatte.scan import plan_scan, run_scan
 from pqlatte.scope import LoadedScope, ScopeError, load_scope
+from pqlatte.text import visible
 from pqlatte.verdict import Verdict
 
 # Exit codes of `pqlatte scan`.
@@ -118,6 +119,11 @@ class Format(StrEnum):
     HTML = "html"
 
 
+def _row(*fields: object) -> str:
+    """One line: fields cannot add a tab or a line of their own."""
+    return "\t".join(map(visible, fields))
+
+
 def _classical(report: Report) -> list[str]:
     """One line per target and family: what a PQ migration has to replace there."""
     grouped: dict[tuple[str, str], dict[str, list[str]]] = {}
@@ -125,8 +131,12 @@ def _classical(report: Report) -> list[str]:
         roles = grouped.setdefault((u.target, u.family.value), {})
         roles.setdefault(u.role.value, []).append(u.algorithm)
     return [
-        f"{target}\tclassical\t{family}\t"
-        + "; ".join(f"{role}: {', '.join(names)}" for role, names in roles.items())
+        _row(
+            target,
+            "classical",
+            family,
+            "; ".join(f"{role}: {', '.join(names)}" for role, names in roles.items()),
+        )
         for (target, family), roles in grouped.items()
     ]
 
@@ -136,22 +146,20 @@ def _text(report: Report) -> str:
     for r in report.runs:
         v = r.verdict
         if r.error is not None:
-            lines.append(f"{r.target}\t{r.pack}\tERROR\t{r.error}")
+            lines.append(_row(r.target, r.pack, "ERROR", r.error))
         elif v is not None:
             span = f"{v.floor.value}..{v.ceiling.value}" + ("" if v.complete else " (incomplete)")
             peers = ",".join(f"{p}={x.value}" for p, x in sorted(v.per_peer.items()))
-            lines.append(f"{r.target}\t{r.pack}\t{span}\t{peers}")
+            lines.append(_row(r.target, r.pack, span, peers))
         else:
-            state = r.checks_state
-            lines.append(
-                f"{r.target}\t{r.pack}\t{state}\t" + " | ".join(c.summary for c in r.checks)
-            )
+            checks = " | ".join(c.summary for c in r.checks)
+            lines.append(_row(r.target, r.pack, r.checks_state, checks))
         lines += [
-            f"{r.target}\t{r.pack}\tVULNERABLE\t{x.severity.value}: {x.title}"
+            _row(r.target, r.pack, "VULNERABLE", f"{x.severity.value}: {x.title}")
             for x in r.vulnerabilities
         ]
     lines += _classical(report)
-    lines += [f"{x.target}\t{x.pack}\tSKIPPED\t{x.reason}" for x in report.skipped]
+    lines += [_row(x.target, x.pack, "SKIPPED", x.reason) for x in report.skipped]
     return "\n".join(lines) + "\n"
 
 
