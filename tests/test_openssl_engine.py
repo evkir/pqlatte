@@ -9,9 +9,11 @@ from pqlatte.engines.openssl import (
     OpenSSLEngine,
     parse_certificates,
     parse_s_client,
+    parse_selection,
     parse_version,
 )
 from pqlatte.tls import Offer, offer
+from pqlatte.tls_suites import TLS13_SUITES, Version
 
 FIXTURES = Path(__file__).parent / "fixtures" / "s_client"
 
@@ -154,3 +156,58 @@ def test_certificates_behind_an_old_suite_are_read() -> None:
 def test_old_protocol_names(printed: str, version: str) -> None:
     out = f"New, SSLv3, Cipher is AES128-SHA\nProtocol: {printed}\n"
     assert parse_certificates(out).version == version
+
+
+@pytest.mark.parametrize(
+    ("name", "version", "suite", "alert"),
+    [
+        ("hello_ssl3_rc4", Version.SSL3, "0x00,0x05", None),
+        ("hello_tls11_anon", Version.TLS1_1, "0xC0,0x18", None),
+        ("hello_tls13_refused", None, None, "protocol_version"),
+        ("cert_tls12_old_suite", Version.TLS1_2, "0x00,0x2F", None),
+        ("hello_tls13_hrr", Version.TLS1_3, "0x13,0x02", None),
+        ("connect_refused", None, None, None),
+    ],
+)
+def test_parse_selection(
+    name: str, version: Version | None, suite: str | None, alert: str | None
+) -> None:
+    seen = parse_selection(transcript(name))
+    assert (seen.version, seen.suite_id, seen.peer_alert) == (version, suite, alert)
+
+
+def test_a_cut_off_server_hello_is_no_selection() -> None:
+    seen = parse_selection("<<< TLS 1.2, Handshake [length 0041], ServerHello\n    02 00 00 3d\n")
+    assert (seen.version, seen.suite_id) == (None, None)
+
+
+def test_select_offers_one_version(tmp_path: Path) -> None:
+    script = f"cat {FIXTURES}/hello_ssl3_rc4.txt"
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", script))
+    engine.select("h", 443, Version.TLS1_3, TLS13_SUITES[:2], 5)
+    names = "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256"
+    argv = (tmp_path / "argv").read_text()
+    assert "-tls1_3 -msg" in argv
+    assert f"-ciphersuites {names}" in argv
+    seen = engine.select("h", 443, Version.SSL3, TLS13_SUITES[:1], 5)
+    assert seen.version is Version.SSL3
+    argv = (tmp_path / "argv").read_text()
+    assert "-ssl3 -msg -provider legacy" in argv
+    assert "-cipher TLS_AES_256_GCM_SHA384:@SECLEVEL=0" in argv
+
+
+def test_select_timeout(tmp_path: Path) -> None:
+    script = 'if [ "$1" = list ]; then exit 1; fi; exec sleep 5'
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", script))
+    seen = engine.select("h", 1, Version.TLS1_2, TLS13_SUITES, 0.2)
+    assert (seen.version, seen.error) == (None, "timed out")
+    assert "legacy" not in (tmp_path / "argv").read_text()
+
+
+def test_suites_are_what_the_build_can_offer(tmp_path: Path) -> None:
+    listing = FIXTURES.parent / "openssl_ciphers.txt"
+    script = f'case "$*" in *-ssl3*) exit 1;; esac; cat {listing}'
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", script))
+    assert len(engine.suites(Version.TLS1_2)) == 5
+    assert engine.suites(Version.SSL3) == ()
+    assert engine.suites(Version.TLS1_3) == TLS13_SUITES

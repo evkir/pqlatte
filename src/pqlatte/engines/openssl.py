@@ -9,10 +9,12 @@ import re
 import shutil
 import subprocess
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Protocol
 
 from pqlatte.engines import EngineUnavailable
 from pqlatte.tls import Offer
+from pqlatte.tls_suites import TLS13_SUITES, Suite, Version, parse_suites
 
 ENV_BINARY = "PQLATTE_OPENSSL"
 MIN_VERSION = (3, 5, 0)
@@ -33,6 +35,7 @@ _SIGNATURE_TYPE = re.compile(r"^Peer signature type: (\S+)$", re.MULTILINE)
 _PEM = re.compile(
     r"^-----BEGIN CERTIFICATE-----\n.*?^-----END CERTIFICATE-----$", re.MULTILINE | re.DOTALL
 )
+_HELLO_BYTES = re.compile(r"^<<< .*, ServerHello\n((?: {4}[0-9a-f ]+\n)+)", re.MULTILINE)
 _ERROR = re.compile(r"^[0-9A-F]+:error:[0-9A-F]+:[^:]*:[^:]*:([^:]+):", re.MULTILINE)
 
 
@@ -59,6 +62,30 @@ class PeerCertificates:
     pems: tuple[str, ...]
     peer_alert: str | None
     error: str | None  # the client's own complaint, if any
+
+
+@dataclass(frozen=True)
+class Selection:
+    """The version and suite in a ServerHello, or why there was none.
+
+    Read from the ServerHello itself, so a handshake that fails later (client
+    certificate required, odd DH group) still shows what the server chose.
+    """
+
+    version: Version | None
+    suite_id: str | None  # as in Suite.id
+    peer_alert: str | None
+    error: str | None
+
+
+class SuiteEngine(Protocol):
+    name: str
+
+    def suites(self, version: Version) -> tuple[Suite, ...]: ...
+
+    def select(
+        self, host: str, port: int, version: Version, suites: tuple[Suite, ...], timeout_s: float
+    ) -> Selection: ...
 
 
 class CertificateEngine(Protocol):
@@ -117,6 +144,37 @@ def parse_certificates(output: str) -> PeerCertificates:
     )
 
 
+_WIRE_VERSION = {
+    0x0300: Version.SSL3,
+    0x0301: Version.TLS1_0,
+    0x0302: Version.TLS1_1,
+    0x0303: Version.TLS1_2,
+}
+
+
+def parse_selection(output: str) -> Selection:
+    """Parse the ServerHello out of ``s_client -msg`` output."""
+    alert = _PEER_ALERT.search(output)
+    error = _ERROR.search(output)
+    version = suite_id = None
+    hello = _HELLO_BYTES.search(output)
+    # type (1), length (3), version (2), random (32), session id length (1)
+    raw = bytes.fromhex(hello[1]) if hello else b""
+    if len(raw) > 38 and len(raw) >= 41 + raw[38]:
+        suite = raw[39 + raw[38] :][:2]
+        version = _WIRE_VERSION.get(int.from_bytes(raw[4:6]))
+        # TLS 1.3 keeps the 1.2 number here; its suites are its own.
+        if suite[0] == 0x13:
+            version = Version.TLS1_3
+        suite_id = f"0x{suite[0]:02X},0x{suite[1]:02X}"
+    return Selection(
+        version=version,
+        suite_id=suite_id,
+        peer_alert=alert[1] if alert else None,
+        error=error[1] if error else None,
+    )
+
+
 def _host_port(host: str, port: int) -> str:
     return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
 
@@ -124,6 +182,16 @@ def _host_port(host: str, port: int) -> str:
 def groups_arg(offer: Offer) -> str:
     """The ``-groups`` value; ``*`` marks the groups that get a key share."""
     return ":".join(f"*{g}" if g in offer.key_shares else g for g in offer.groups)
+
+
+_FLAG = {
+    Version.SSL3: "-ssl3",
+    Version.TLS1_0: "-tls1",
+    Version.TLS1_1: "-tls1_1",
+    Version.TLS1_2: "-tls1_2",
+    Version.TLS1_3: "-tls1_3",
+}
+_EVERYTHING = "ALL:COMPLEMENTOFALL:@SECLEVEL=0"
 
 
 class OpenSSLEngine:
@@ -175,3 +243,35 @@ class OpenSSLEngine:
         except subprocess.TimeoutExpired:
             return PeerCertificates(False, None, None, (), None, "timed out")
         return parse_certificates(proc.stdout + proc.stderr)
+
+    @cached_property
+    def _providers(self) -> list[str]:
+        """RC4 lives in the legacy provider, which some builds do not have."""
+        args = ["-provider", "legacy", "-provider", "default"]
+        known = self._run(["list", "-providers", *args], timeout_s=10)
+        return args if known.returncode == 0 else []
+
+    def suites(self, version: Version) -> tuple[Suite, ...]:
+        """Every suite this build can offer in ``version``; none if it lacks the version."""
+        if version is Version.TLS1_3:
+            return TLS13_SUITES
+        args = ["ciphers", "-V", "-s", _FLAG[version], *self._providers, _EVERYTHING]
+        proc = self._run(args, timeout_s=10)
+        return parse_suites(proc.stdout) if proc.returncode == 0 else ()
+
+    def select(
+        self, host: str, port: int, version: Version, suites: tuple[Suite, ...], timeout_s: float
+    ) -> Selection:
+        """Offer ``suites`` in ``version`` alone and see which one the server takes."""
+        names = ":".join(s.name for s in suites)
+        args = ["s_client", "-connect", _host_port(host, port), _FLAG[version], "-msg"]
+        args += self._providers
+        if version is Version.TLS1_3:
+            args += ["-ciphersuites", names]
+        else:
+            args += ["-cipher", f"{names}:@SECLEVEL=0"]
+        try:
+            proc = self._run(args, timeout_s=timeout_s)
+        except subprocess.TimeoutExpired:
+            return Selection(None, None, None, "timed out")
+        return parse_selection(proc.stdout + proc.stderr)

@@ -1,0 +1,177 @@
+Connecting to 127.0.0.1
+CONNECTED(00000003)
+>>> SSL 3.0, RecordHeader [length 0005]
+    16 03 00 00 2f
+>>> SSL 3.0, Handshake [length 002f], ClientHello
+    01 00 00 2b 03 00 6d 55 e6 92 61 aa 7c a8 c5 f7
+    6b 35 34 8e db 7a 01 dd d6 13 bb 53 5a 02 d5 aa
+    05 71 66 80 df 3e 00 00 04 00 05 00 ff 01 00
+<<< SSL 3.0, RecordHeader [length 0005]
+    16 03 00 00 51
+<<< SSL 3.0, Handshake [length 0051], ServerHello
+    02 00 00 4d 03 00 1d ae c4 94 ac fe 44 99 84 fc
+    a4 d4 35 d8 dd d4 80 94 ea fa c7 c8 64 4a 44 4f
+    57 4e 47 52 44 00 20 19 5d 9a b2 5f bd 88 4b bb
+    b2 1a f9 ed 8a d6 8d cf 21 96 ac 22 9a c3 6c 23
+    be 60 04 d1 17 6f 3d 00 05 00 00 05 ff 01 00 01
+    00
+Can't use SSL_get_servername
+<<< SSL 3.0, RecordHeader [length 0005]
+    16 03 00 03 07
+<<< SSL 3.0, Handshake [length 0307], Certificate
+    0b 00 03 03 00 03 00 00 02 fd 30 82 02 f9 30 82
+    01 e1 a0 03 02 01 02 02 14 10 70 c8 e7 f0 4d 02
+    3b 20 4c 74 ee c0 da a4 e6 d3 e3 42 c9 30 0d 06
+    09 2a 86 48 86 f7 0d 01 01 0b 05 00 30 0c 31 0a
+    30 08 06 03 55 04 03 0c 01 78 30 1e 17 0d 32 36
+    31 32 32 33 30 38 31 32 35 31 5a 17 0d 32 37 30
+    31 30 31 30 38 31 32 35 31 5a 30 0c 31 0a 30 08
+    06 03 55 04 03 0c 01 78 30 82 01 22 30 0d 06 09
+    2a 86 48 86 f7 0d 01 01 01 05 00 03 82 01 0f 00
+    30 82 01 0a 02 82 01 01 00 90 35 0b 8d 57 28 36
+    0a 44 b2 ae 90 0b 60 81 ca 1b 4f 35 8b 27 ae 2f
+    2b fe ed 0f 8f 50 48 87 24 f7 06 ea 65 d4 0f 80
+    95 51 92 78 dd 9f ba f1 47 1a b9 b2 3f b8 83 cc
+    10 0e f7 d2 6f 92 7c 68 59 af ad fe 33 f6 d9 ff
+    b4 eb 86 e0 13 80 30 67 d0 63 cd 47 03 de f9 12
+    5c 92 92 58 c9 7f af 43 47 d7 23 c3 0a 7d 6f 25
+    b2 ed 64 df 08 32 23 d4 dc 72 f7 79 4a 05 10 2a
+    72 6b b2 ea 0f 87 f0 2a 10 88 a2 cb 23 d6 0b 59
+    ae a0 0b f1 ae 55 a7 dc bc 67 0f 2d 2d ab f7 42
+    73 77 a7 70 53 57 0a 9b b8 8f 49 9d cf c0 70 78
+    0f 5b 7d 3e 57 58 0f 59 db 8e 7b a6 18 e2 be 27
+    3a 01 09 ef f7 14 72 e7 c8 43 59 97 e0 15 62 90
+    8f 92 6e b9 13 e6 3a 3c 10 db 2b f7 71 3a 12 e0
+    2f c9 3e 84 3c a5 27 5e 8b f1 09 f1 94 5b 16 4d
+    b7 c8 e3 6d 46 87 dd e6 f3 38 c4 68 1c f4 43 2f
+    bb 85 e9 b6 05 01 ae 57 af 02 03 01 00 01 a3 53
+    30 51 30 1d 06 03 55 1d 0e 04 16 04 14 17 64 ec
+    ef 1f e0 fd 83 b2 bc e6 dc fc 8b 94 96 66 48 f4
+    ef 30 1f 06 03 55 1d 23 04 18 30 16 80 14 17 64
+    ec ef 1f e0 fd 83 b2 bc e6 dc fc 8b 94 96 66 48
+    f4 ef 30 0f 06 03 55 1d 13 01 01 ff 04 05 30 03
+    01 01 ff 30 0d 06 09 2a 86 48 86 f7 0d 01 01 0b
+    05 00 03 82 01 01 00 25 cf e7 15 f1 2c fa 09 24
+    2c 8a c2 48 49 ba 31 8b 95 ff 5c b8 41 01 2d e8
+    2b cf f2 80 5d 56 96 5c d2 a2 88 1b ac 2b 3e ed
+    0a 64 fc 74 a1 b4 e1 8b 31 a7 a8 9a 07 e3 df 69
+    68 2a 8e df 4d 6f 37 1a 22 f7 46 5f f5 44 b6 98
+    78 dd 47 c4 a9 45 ac de e2 34 0b 82 be 78 cb 05
+    f2 09 c3 b9 ec ba 81 f8 1c 4c 32 d8 7c 4b 46 72
+    66 73 66 10 fb 0e 37 fc aa 5e f2 b6 e4 e4 02 5b
+    6e ec a1 7c c3 62 40 90 06 f0 0d fe 1e 5b 2f a5
+    a6 8b 32 b8 fc 10 9f 85 a7 67 6f 1e 89 2b 0e 44
+    02 da 3e f7 cf 94 78 31 59 5b 1b ff cc a3 9a 99
+    46 d7 db 2a 14 f2 04 46 c7 75 02 d4 51 15 c5 c9
+    7e 29 df b4 2f 74 56 3a f9 76 b4 ec 25 cf d5 db
+    8c f9 07 2b da a1 a9 06 65 ec ba 48 c5 05 9f bd
+    92 8b 32 5e f5 a7 dd 98 c2 7e 14 a8 65 21 c0 e5
+    8c 72 b2 b0 89 76 97 ea b2 03 69 32 2e d2 08 4d
+    a7 5f 89 a2 29 e1 04
+depth=0 CN=x
+verify error:num=18:self-signed certificate
+verify return:1
+depth=0 CN=x
+verify return:1
+<<< SSL 3.0, RecordHeader [length 0005]
+    16 03 00 00 04
+<<< SSL 3.0, Handshake [length 0004], ServerHelloDone
+    0e 00 00 00
+>>> SSL 3.0, RecordHeader [length 0005]
+    16 03 00 01 04
+>>> SSL 3.0, Handshake [length 0104], ClientKeyExchange
+    10 00 01 00 2e 3b 81 4d a1 b5 e8 2b b8 f5 f2 3f
+    b7 ac 5e 49 0e 50 d3 12 2c c3 7f de 56 45 a7 75
+    0a b8 17 a1 18 0c 94 0c 58 df 98 f2 67 fd e9 23
+    a4 f9 a9 f2 cd 0e f5 29 9a 35 44 df 62 4f 38 03
+    0a 52 19 2c bc ce 47 de 25 3e 86 dc c4 8c 52 3c
+    82 48 fe c2 24 99 79 26 63 18 24 02 34 ef dd b0
+    34 bc f6 ce 2a 62 03 09 30 f9 e4 c6 d6 24 2f 23
+    ec 18 a2 ba e6 e1 4c 53 45 0f 45 ae a4 db 88 1d
+    96 89 b5 6a 45 48 a2 0b 43 e3 89 4d 4e c2 fe f2
+    db b8 86 9a 91 03 82 40 34 7f a9 71 97 5f 3a 3b
+    5f 4f a7 1a 24 f9 76 6a ed 52 12 8c b4 85 df ba
+    ed c8 d7 d4 04 a6 a1 0e ba 36 7a d1 19 6d 71 9a
+    8b 5b b1 4d 80 cf 6c 90 70 b6 09 17 82 2c d2 c3
+    32 af 1a 63 9d c1 bd c7 48 1a 0f a5 a5 fe f2 9c
+    c2 74 bc 4a d6 5a ef 14 ab f6 28 5b a7 bc 78 14
+    23 17 5e f4 7b 2c fc 2d bc 38 c8 13 d6 a0 d6 fd
+    81 c9 b4 82
+>>> SSL 3.0, RecordHeader [length 0005]
+    14 03 00 00 01
+>>> SSL 3.0, ChangeCipherSpec [length 0001]
+    01
+>>> SSL 3.0, RecordHeader [length 0005]
+    16 03 00 00 3c
+>>> SSL 3.0, Handshake [length 0028], Finished
+    14 00 00 24 db f9 1d 4f 3a 1b 25 f0 e6 f7 25 82
+    df 02 f9 5c c8 9b ff 64 67 8a 63 1a 45 3a 1d d2
+    e5 fa f1 b0 54 4f f6 c0
+<<< SSL 3.0, RecordHeader [length 0005]
+    14 03 00 00 01
+<<< SSL 3.0, RecordHeader [length 0005]
+    16 03 00 00 3c
+<<< SSL 3.0, Handshake [length 0028], Finished
+    14 00 00 24 43 1a 8d 05 55 47 6e 92 1b cb 62 ec
+    2d 50 1f 8f e3 50 4e db e5 7e 75 29 49 2e a9 bc
+    77 0d f0 60 61 ec 1f 6c
+---
+Certificate chain
+ 0 s:CN=x
+   i:CN=x
+   a:PKEY: RSA, 2048 (bit); sigalg: sha256WithRSAEncryption
+   v:NotBefore: Dec 23 08:12:51 2026 GMT; NotAfter: Jan  1 08:12:51 2027 GMT
+---
+Server certificate
+-----BEGIN CERTIFICATE-----
+MIIC+TCCAeGgAwIBAgIUEHDI5/BNAjsgTHTuwNqk5tPjQskwDQYJKoZIhvcNAQEL
+BQAwDDEKMAgGA1UEAwwBeDAeFw0yNjEyMjMwODEyNTFaFw0yNzAxMDEwODEyNTFa
+MAwxCjAIBgNVBAMMAXgwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCQ
+NQuNVyg2CkSyrpALYIHKG081iyeuLyv+7Q+PUEiHJPcG6mXUD4CVUZJ43Z+68Uca
+ubI/uIPMEA730m+SfGhZr63+M/bZ/7TrhuATgDBn0GPNRwPe+RJckpJYyX+vQ0fX
+I8MKfW8lsu1k3wgyI9Tccvd5SgUQKnJrsuoPh/AqEIiiyyPWC1muoAvxrlWn3Lxn
+Dy0tq/dCc3encFNXCpu4j0mdz8BweA9bfT5XWA9Z2457phjivic6AQnv9xRy58hD
+WZfgFWKQj5JuuRPmOjwQ2yv3cToS4C/JPoQ8pSdei/EJ8ZRbFk23yONtRofd5vM4
+xGgc9EMvu4XptgUBrlevAgMBAAGjUzBRMB0GA1UdDgQWBBQXZOzvH+D9g7K85tz8
+i5SWZkj07zAfBgNVHSMEGDAWgBQXZOzvH+D9g7K85tz8i5SWZkj07zAPBgNVHRMB
+Af8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQAlz+cV8Sz6CSQsisJISboxi5X/
+XLhBAS3oK8/ygF1WllzSoogbrCs+7Qpk/HShtOGLMaeomgfj32loKo7fTW83GiL3
+Rl/1RLaYeN1HxKlFrN7iNAuCvnjLBfIJw7nsuoH4HEwy2HxLRnJmc2YQ+w43/Kpe
+8rbk5AJbbuyhfMNiQJAG8A3+HlsvpaaLMrj8EJ+Fp2dvHokrDkQC2j73z5R4MVlb
+G//Mo5qZRtfbKhTyBEbHdQLUURXFyX4p37QvdFY6+Xa07CXP1duM+Qcr2qGpBmXs
+ukjFBZ+9kosyXvWn3ZjCfhSoZSHA5YxysrCJdpfqsgNpMi7SCE2nX4miKeEE
+-----END CERTIFICATE-----
+subject=CN=x
+issuer=CN=x
+---
+No client certificate CA names sent
+---
+SSL handshake has read 946 bytes and written 388 bytes
+Verification error: self-signed certificate
+---
+New, SSLv3, Cipher is RC4-SHA
+Protocol: SSLv3
+Server public key is 2048 bit
+Secure Renegotiation IS supported
+Compression: NONE
+Expansion: NONE
+No ALPN negotiated
+SSL-Session:
+    Protocol  : SSLv3
+    Cipher    : RC4-SHA
+    Session-ID: 195D9AB25FBD884BBBB21AF9ED8AD68DCF2196AC229AC36C23BE6004D1176F3D
+    Session-ID-ctx: 
+    Master-Key: D164D9DE0C3819C8614A161E017A4C4D7636A1748ECEFD520649485FF909F98D60ACA60553310AB6F42E893F141BBA82
+    PSK identity: None
+    PSK identity hint: None
+    SRP username: None
+    Start Time: 1798013871
+    Timeout   : 7200 (sec)
+    Verify return code: 18 (self-signed certificate)
+    Extended master secret: no
+---
+DONE
+>>> SSL 3.0, RecordHeader [length 0005]
+    15 03 00 00 16
+>>> SSL 3.0, Alert [length 0002], warning close_notify
+    01 00
