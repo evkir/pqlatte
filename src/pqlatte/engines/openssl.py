@@ -1,4 +1,4 @@
-"""OpenSSL ``s_client`` as a TLS 1.3 handshake engine.
+"""OpenSSL ``s_client`` as a TLS handshake engine.
 
 Needs OpenSSL 3.5 or newer (first release with ML-KEM groups). The binary is
 taken from ``$PQLATTE_OPENSSL`` or, failing that, ``openssl`` on ``PATH``.
@@ -24,6 +24,12 @@ _TEMP_KEY = re.compile(r"^(?:Peer|Server) Temp Key: (?:ECDH, )?([^,\s]+)", re.MU
 _SERVER_HELLO = re.compile(r"^<<< .*, ServerHello$", re.MULTILINE)
 _PEER_ALERT = re.compile(r"^<<< .*Alert \[length [0-9a-f]+\], fatal (\S+)$", re.MULTILINE)
 _COMPLETED = re.compile(r"^New, TLSv1\.3, Cipher is \S+$", re.MULTILINE)
+_COMPLETED_ANY = re.compile(r"^New, (TLSv1(?:\.\d)?), Cipher is (?!\(NONE\))\S+$", re.MULTILINE)
+_SIGNATURE_TYPE = re.compile(r"^Peer signature type: (\S+)$", re.MULTILINE)
+_PEM = re.compile(
+    r"^-----BEGIN CERTIFICATE-----\n.*?^-----END CERTIFICATE-----$", re.MULTILINE | re.DOTALL
+)
+_ERROR = re.compile(r"^[0-9A-F]+:error:[0-9A-F]+:[^:]*:[^:]*:([^:]+):", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -37,6 +43,26 @@ class Handshake:
     # server never answered with one (connect error, timeout, success).
     peer_alert: str | None
     transcript: str
+
+
+@dataclass(frozen=True)
+class PeerCertificates:
+    """The chain a server sent, and whether it proved it holds the key."""
+
+    ok: bool  # the handshake completed, so the server's signature was good
+    version: str | None  # e.g. "TLSv1.3"
+    signature_scheme: str | None  # what the server signed the handshake with
+    pems: tuple[str, ...]
+    peer_alert: str | None
+    error: str | None  # the client's own complaint, if any
+
+
+class CertificateEngine(Protocol):
+    name: str
+
+    def certificates(
+        self, host: str, port: int, sigalgs: tuple[str, ...], timeout_s: float
+    ) -> PeerCertificates: ...
 
 
 class TlsEngine(Protocol):
@@ -67,6 +93,22 @@ def parse_s_client(output: str) -> Handshake:
         hrr=hrr,
         peer_alert=alert[1] if alert else None,
         transcript=output,
+    )
+
+
+def parse_certificates(output: str) -> PeerCertificates:
+    """Parse ``s_client -showcerts -msg`` output."""
+    completed = _COMPLETED_ANY.search(output)
+    scheme = _SIGNATURE_TYPE.search(output)
+    alert = _PEER_ALERT.search(output)
+    error = _ERROR.search(output)
+    return PeerCertificates(
+        ok=completed is not None,
+        version=completed[1] if completed else None,
+        signature_scheme=scheme[1] if scheme else None,
+        pems=tuple(_PEM.findall(output)) if completed else (),
+        peer_alert=alert[1] if alert else None,
+        error=error[1] if error else None,
     )
 
 
@@ -111,3 +153,20 @@ class OpenSSLEngine:
         except subprocess.TimeoutExpired:
             return Handshake(ok=False, group=None, hrr=False, peer_alert=None, transcript="")
         return parse_s_client(proc.stdout + proc.stderr)
+
+    def certificates(
+        self, host: str, port: int, sigalgs: tuple[str, ...], timeout_s: float
+    ) -> PeerCertificates:
+        """Ask for a certificate that can sign with one of ``sigalgs``.
+
+        Security level 0, so a weak chain is shown and not hidden behind a
+        client error. s_client does not stop at a chain it cannot verify, and
+        it sends SNI for host names.
+        """
+        args = ["s_client", "-connect", _host_port(host, port), "-showcerts", "-msg"]
+        args += ["-cipher", "ALL:@SECLEVEL=0", "-sigalgs", ":".join(sigalgs)]
+        try:
+            proc = self._run(args, timeout_s=timeout_s)
+        except subprocess.TimeoutExpired:
+            return PeerCertificates(False, None, None, (), None, "timed out")
+        return parse_certificates(proc.stdout + proc.stderr)

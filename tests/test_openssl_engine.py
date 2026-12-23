@@ -124,3 +124,20 @@ def test_engine_missing_binary(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PATH", "")
     with pytest.raises(EngineUnavailable, match="not found"):
         OpenSSLEngine()
+
+
+def test_certificates_asks_for_the_signature_algorithms(tmp_path: Path) -> None:
+    log = tmp_path / "args"
+    script = f'echo "$@" > {log}; cat {FIXTURES}/cert_mldsa.txt'
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", script))
+    seen = engine.certificates("::1", 443, ("mldsa65", "mldsa87"), 5)
+    assert (seen.ok, seen.version, seen.signature_scheme) == (True, "TLSv1.3", "mldsa65")
+    assert len(seen.pems) == 2
+    args = log.read_text()
+    assert "-connect [::1]:443" in args
+    assert "-sigalgs mldsa65:mldsa87" in args
+
+
+def test_certificates_timeout(tmp_path: Path) -> None:
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", "exec sleep 5"))
+    assert engine.certificates("h", 1, ("mldsa65",), 0.2).error == "timed out"
