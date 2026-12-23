@@ -81,3 +81,15 @@ def test_a_malformed_target_is_refused_not_run(tmp_path: Path) -> None:
     plan = plan_scan(["-oX"], {"good": GoodPack}, loaded(tmp_path, "h").scope)
     assert plan.runs == ()
     assert plan.refused[0].reason == "bad target: '-oX'"
+
+
+def test_report_says_how_to_run_it_again() -> None:
+    rep = run_scan(["harness:x"], {"kem": KemPack}, ["ok"], 3.0)
+    r = rep.reproduction
+    assert r is not None
+    assert (r.targets, r.packs, r.peers, r.timeout_s) == (("harness:x",), ("kem",), ("ok",), 3.0)
+    assert r.python
+    assert r.platform
+    rep = run_scan(["harness:x"], {"kem": KemPack}, explicit=False)
+    assert rep.reproduction is not None
+    assert (rep.reproduction.packs, rep.reproduction.peers) == ((), ())
