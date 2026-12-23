@@ -10,7 +10,7 @@ from abc import abstractmethod
 from collections.abc import Callable, Iterable, Iterator
 from typing import ClassVar
 
-from pqlatte import fo, rejection, targets, wycheproof
+from pqlatte import fo, mldsa, rejection, targets, wycheproof
 from pqlatte.engines.kem_harness import HarnessRefused, KemHarness
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.fo import Scheme
@@ -68,6 +68,8 @@ def level_digests(checks: Iterable[Evidence]) -> dict[str, str]:
         level = str(ev.data.get("level"))
         if ev.kind is EvidenceKind.REJECTION:
             out[level] = rejection.digest(rejection.RejectionScan.model_validate(ev.data))
+        elif ev.kind is EvidenceKind.KAT and ev.data.get("scheme") == mldsa.SCHEME:
+            out[level] = mldsa.digest(mldsa.SigResult.model_validate(ev.data))
         elif ev.kind is EvidenceKind.KAT:
             out[level] = wycheproof.digest(wycheproof.KatResult.model_validate(ev.data))
         else:
