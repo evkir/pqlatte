@@ -35,6 +35,7 @@ targets ─► scope ─► packs ─► engines ─► evidence ─► findings
 | Protocol logic | `src/pqlatte/tls.py`, `src/pqlatte/ssh.py`, `src/pqlatte/pki.py`, `src/pqlatte/keyshare.py` | reads results; no input or output of its own |
 | Library checks | `src/pqlatte/rejection.py`, `src/pqlatte/wycheproof.py`, `src/pqlatte/mldsa.py`, `src/pqlatte/slhdsa.py` | the checks behind the library packs |
 | Adapters | `src/pqlatte/adapters/` | connect OpenSSL and liboqs, each in a process of its own |
+| Server process | `src/pqlatte/server_process.py` | which library file the server at an address has loaded |
 
 ## Decisions
 
