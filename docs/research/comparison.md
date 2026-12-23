@@ -9,12 +9,12 @@ Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
 | | TLS | SSH | Several client offers | Limits on what may be scanned |
 |---|---|---|---|---|
 | **PQLatte** | yes, no STARTTLS | key exchange made | yes, TLS and SSH, as a range | scope file required, rate limit, audit log |
-| [pqprobe](https://github.com/admiralhr99/pqprobe) 0.10.1 | yes, STARTTLS, QUIC | key exchange made | default client plus separate probes; for SSH, OpenSSH versions derived from the server's list | not mentioned |
+| [pqprobe](https://github.com/admiralhr99/pqprobe) 0.11.0 | yes, STARTTLS, QUIC | key exchange made | default client plus separate probes; for SSH, OpenSSH versions derived from the server's list | not mentioned |
 | [KEMtrail](https://github.com/Nextron-Labs/KEMtrail) | yes, STARTTLS | yes | a browser-like and a classical client | not mentioned |
 | [qProbe](https://www.npmjs.com/package/@quantakrypto/qprobe) 0.12.0 | yes, STARTTLS | reads the server's lists | not mentioned | confirmation or list of own hosts required |
 | [pqaudit](https://docs.rs/crate/pqaudit/0.2.0/source/README.md) 0.2.0 | yes, STARTTLS | not mentioned | says it is out of scope | not mentioned |
 | [qryx](https://pkg.go.dev/github.com/TAIPANBOX/qryx) 1.2.2 | yes | reads the server's lists | not mentioned | only the exact targets given |
-| [QU.I.R.K.](https://pypi.org/project/quirk-scanner/) 5.31.0 | yes | yes, with ssh-audit | not mentioned | optional list of allowed targets |
+| [QU.I.R.K.](https://pypi.org/project/quirk-scanner/) 5.32.0 | yes | yes, with ssh-audit | not mentioned | optional list of allowed targets |
 | [kemprobe](https://github.com/mhammaddiranyeng-cell/kemprobe) 0.4.1 | yes, SMTP STARTTLS | reads the server's lists | one ClientHello per group | not mentioned |
 
 The newest pqaudit is 0.4.0; the page we read in full is that of 0.2.0.
@@ -44,7 +44,7 @@ as PQLatte does. Sieve needs NIST vectors that you download; PQLatte ships its v
   compression and sampling, and ships harnesses for 19 implementations.
 - **Side channels**: pqc-scanner measures timing. PQLatte does not.
 - **Network checks**: pqprobe does more than our TLS and SSH packs. It covers STARTTLS,
-  QUIC and WireGuard, checks trust in the certificate chain, tests ML-DSA certificates,
+  QUIC, WireGuard, OpenVPN and IKEv2, checks trust in the certificate chain, tests ML-DSA certificates,
   rates the evidence behind each result, confirms refusals with a control host and
   explains how to fix what it finds.
 - **Reach**: qProbe, pqaudit, KEMtrail and QU.I.R.K. cover mail protocols, and kemprobe
