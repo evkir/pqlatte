@@ -6,6 +6,11 @@ on:
       - "lab/**"
       - "src/pqlatte/**"
       - "tests/test_lab_*.py"
+      - "tests/test_docs.py"
+      - "tests/test_examples.py"
+      - "docs/**"
+      - "examples/**"
+      - "README.md"
       - "Makefile"
       - ".github/workflows/lab.yml"
   push:
@@ -14,6 +19,11 @@ on:
       - "lab/**"
       - "src/pqlatte/**"
       - "tests/test_lab_*.py"
+      - "tests/test_docs.py"
+      - "tests/test_examples.py"
+      - "docs/**"
+      - "examples/**"
+      - "README.md"
   workflow_dispatch:
 
 permissions:

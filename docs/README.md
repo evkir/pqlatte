@@ -1,0 +1,30 @@
+# Documentation
+
+New here? Read [Scanning](methodology/scanning.md), then
+[Evidence and verdicts](architecture/evidence-and-verdicts.md).
+
+**Methodology**
+
+- [Scanning](methodology/scanning.md): authorize, run and read a scan; formats; exit codes
+- [Packs](methodology/packs.md): what each test asks, how, and what it leaves out
+- [Benchmarks](methodology/benchmarks.md): measuring libraries
+- [Limitations](methodology/limitations.md): what a result does not mean
+
+**Architecture**
+
+- [Overview](architecture/overview.md): how a scan works, the parts, the decisions
+- [Evidence and verdicts](architecture/evidence-and-verdicts.md): what may be claimed, and when
+- [Writing a pack](architecture/writing-a-pack.md): add a test
+- [Writing a harness](architecture/writing-a-harness.md): connect a library
+
+**Research**
+
+- [Reproduced bugs](research/reproduced-bugs.md): published bugs that PQLatte finds
+- [Comparison with other tools](research/comparison.md): where PQLatte is ahead and behind
+
+**Elsewhere**: [examples](../examples/README.md), [ground-truth lab](../lab/README.md),
+[releasing](../RELEASING.md), [security policy](../SECURITY.md).
+
+Blocks with a command and its output are executed by `tests/test_docs.py`, and other
+`pqlatte` commands are checked against the real command line. If you change the output of
+a command, the tests tell you which page to update.
