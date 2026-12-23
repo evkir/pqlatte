@@ -213,3 +213,37 @@ def test_main_says_why_it_cannot_start(
             liboqs.main(argv)
         assert exit_info.value.code == 2
         assert why in capsys.readouterr().err
+
+
+def test_bench() -> None:
+    lib = FakeLib()
+    ok, *numbers = ask(lib, "sig", "bench", 3, "keygen", 44, SEED).split()
+    assert (ok, len(numbers)) == ("ok", 6)
+    assert all(n.isdigit() for n in numbers)
+    dk, c = bytes(2400), bytes(1088)
+    assert ask(lib, "kem", "bench", 2, "decaps", 768, dk, c).startswith("ok ")
+    assert len(lib.seen) == 2
+
+
+@pytest.mark.parametrize(
+    ("words", "why"),
+    [
+        (("bench",), "count"),
+        (("bench", 0, "keygen", 44, SEED), "count"),
+        (("bench", 1001, "keygen", 44, SEED), "count"),
+        (("bench", "x", "keygen", 44, SEED), "count"),
+        (("bench", 1, "keygen", 44, b""), "seed length"),
+        (("bench", 1, "nope", 44), "request"),
+        (("bench", 1, "bench", 1, "keygen", 44, SEED), "request"),
+    ],
+)
+def test_bench_refusals(words: tuple[object, ...], why: str) -> None:
+    assert ask(FakeLib(), "sig", *words) == f"err {why}"
+
+
+def test_peak_memory_unknown_without_proc(monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(*_: object, **__: object) -> str:
+        raise FileNotFoundError
+
+    monkeypatch.setattr("pathlib.Path.read_text", missing)
+    assert ask(FakeLib(), "sig", "bench", 1, "keygen", 44, SEED).split()[3] == "0"

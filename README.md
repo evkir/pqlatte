@@ -56,7 +56,7 @@ targets ─► scope ─► attack packs ─► engines ─► evidence ─► f
 
 Part of the v0.1.0 plan, absent from the code today:
 
-- benchmarks.
+- documentation beyond this README.
 
 ## Built-in packs
 
@@ -294,6 +294,35 @@ be assessed are listed in the metadata, not as assets.
 | 5 | a target got no conclusive result: from any pack, or from a pack named with `-p` |
 
 Codes are checked in the order 2, 4, 3, 5; the first that applies is returned.
+
+## Benchmarks
+
+```bash
+pqlatte bench "harness:python -m pqlatte.adapters.liboqs kem"
+pqlatte bench "sig-harness:python -m pqlatte.adapters.liboqs sig" \
+  "sig-harness:docker run --rm -i pqlatte-lab/ml-dsa:0.1.3" --set 65 -f json -o bench.json
+```
+
+For each parameter set and operation: median with its 95% confidence interval,
+95th percentile, mean, and CPU time as a share of elapsed time; plus the sizes of
+public keys, ciphertexts and signatures. Give several libraries to measure them
+set by set, next to each other. `--seconds` sets the time per operation.
+
+The harness times itself, because the pipe to it is slower than ML-KEM. That is
+the `bench` request in `src/pqlatte/engines/harness.py`; it is optional, and a
+harness without it is reported as not measured (exit code 5). The liboqs adapter
+and the lab's wolfSSL, ml-dsa and slh-dsa harnesses have it, pqc_kyber's does not.
+
+Read the numbers with care:
+
+- The interval covers one run. Another load, clock speed or machine moves the
+  result by more than that; a CPU share well below 100% means it was disturbed.
+- Libraries do not all do the same work: RustCrypto's ml-dsa signs from the
+  32-byte seed here and expands it each time, liboqs starts from the longer key.
+- The liboqs adapter calls it from Python, which adds about a microsecond.
+- Peak memory is that of the whole harness process: for the liboqs adapter,
+  mostly Python itself.
+- Speed says nothing about constant time. PQLatte has no timing attack test.
 
 ## Ground-truth lab
 

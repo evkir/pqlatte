@@ -13,6 +13,7 @@ ARG IMPL
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src src
+COPY --from=rust-bench bench.rs /rust-bench/bench.rs
 RUN cargo fetch --locked
 RUN case "$IMPL" in *-weak) \
       f=$(ls "$CARGO_HOME"/registry/src/*/slh-dsa-0.2.0/src/hypertree.rs) \

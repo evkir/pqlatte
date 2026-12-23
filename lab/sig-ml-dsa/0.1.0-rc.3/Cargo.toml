@@ -18,4 +18,4 @@ default = ["rc3"]
 rc3 = []
 
 [profile.release]
-opt-level = 2
+opt-level = 3

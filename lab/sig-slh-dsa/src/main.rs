@@ -2,6 +2,9 @@
 //!
 //! Keys and signatures reach the crate as slices, so it judges their length.
 
+#[path = "../../rust-bench/bench.rs"]
+mod bench;
+
 use std::io::{self, BufRead, Write};
 
 use slh_dsa::{
@@ -11,6 +14,7 @@ use slh_dsa::{
 
 const IMPL: &str = env!("PQLAB_IMPL");
 
+type Batch = Option<usize>;
 type Answer = Result<String, &'static str>;
 
 /// Hex to bytes; "-" stands for the empty string.
@@ -35,48 +39,58 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn keygen<P: ParameterSet>(n: usize, seed: &str) -> Answer {
+fn keygen<P: ParameterSet>(batch: Batch, n: usize, seed: &str) -> Answer {
     let seed = unhex(seed)?;
     if seed.len() != 3 * n {
         return Err("seed length");
     }
-    let sk = SigningKey::<P>::slh_keygen_internal(&seed[..n], &seed[n..2 * n], &seed[2 * n..]);
-    let sk = sk.to_vec();
-    // FIPS 205, figure 15: the public key is the second half of the private one.
-    Ok(format!("ok {} {}", hex(&sk[2 * n..]), hex(&sk)))
+    let (sk_seed, prf_and_pk) = seed.split_at(n);
+    let (prf, pk_seed) = prf_and_pk.split_at(n);
+    bench::run(
+        batch,
+        || Ok(SigningKey::<P>::slh_keygen_internal(sk_seed, prf, pk_seed).to_vec()),
+        // FIPS 205, figure 15: the public key is the second half of the private one.
+        |sk| format!("ok {} {}", hex(&sk[2 * n..]), hex(&sk)),
+    )
 }
 
-fn sign<P: ParameterSet>(n: usize, sk: &str, msg: &str, ctx: &str, rnd: &str) -> Answer {
+fn sign<P: ParameterSet>(batch: Batch, n: usize, args: [&str; 4]) -> Answer {
+    let [sk, msg, ctx, rnd] = args;
     let (sk, msg, ctx, rnd) = (unhex(sk)?, unhex(msg)?, unhex(ctx)?, unhex(rnd)?);
     if !rnd.is_empty() && rnd.len() != n {
         return Err("rnd length");
     }
-    let key = SigningKey::<P>::try_from(sk.as_slice()).map_err(|_| "key")?;
     let rnd = (!rnd.is_empty()).then_some(rnd.as_slice());
-    let sig = key
-        .try_sign_with_context(&msg, &ctx, rnd)
-        .map_err(|_| "sign")?;
-    Ok(format!("ok {}", hex(&sig.to_vec())))
+    let run = || {
+        let key = SigningKey::<P>::try_from(sk.as_slice()).map_err(|_| "key")?;
+        let sig = key.try_sign_with_context(&msg, &ctx, rnd);
+        Ok(sig.map_err(|_| "sign")?.to_vec())
+    };
+    bench::run(batch, run, |sig| format!("ok {}", hex(&sig)))
 }
 
-fn verify<P: ParameterSet>(pk: &str, msg: &str, ctx: &str, sig: &str) -> Answer {
+fn verify<P: ParameterSet>(batch: Batch, args: [&str; 4]) -> Answer {
+    let [pk, msg, ctx, sig] = args;
     let (pk, msg, ctx, sig) = (unhex(pk)?, unhex(msg)?, unhex(ctx)?, unhex(sig)?);
-    let pk = VerifyingKey::<P>::try_from(pk.as_slice()).map_err(|_| "key")?;
-    let sig = Signature::<P>::try_from(sig.as_slice()).map_err(|_| "signature")?;
-    let valid = pk.try_verify_with_context(&msg, &ctx, &sig).is_ok();
-    Ok(format!("ok {:02x}", u8::from(valid)))
+    let run = || {
+        let pk = VerifyingKey::<P>::try_from(pk.as_slice()).map_err(|_| "key")?;
+        let sig = Signature::<P>::try_from(sig.as_slice()).map_err(|_| "signature")?;
+        Ok(pk.try_verify_with_context(&msg, &ctx, &sig).is_ok())
+    };
+    bench::run(batch, run, |valid| format!("ok {:02x}", u8::from(valid)))
 }
 
-fn request<P: ParameterSet>(n: usize, op: &str, args: &[&str]) -> Answer {
+fn request<P: ParameterSet>(batch: Batch, n: usize, op: &str, args: &[&str]) -> Answer {
     match (op, args) {
-        ("keygen", [seed]) => keygen::<P>(n, seed),
-        ("sign", [sk, msg, ctx, rnd]) => sign::<P>(n, sk, msg, ctx, rnd),
-        ("verify", [pk, msg, ctx, sig]) => verify::<P>(pk, msg, ctx, sig),
+        ("keygen", [seed]) => keygen::<P>(batch, n, seed),
+        ("sign", [sk, msg, ctx, rnd]) => sign::<P>(batch, n, [sk, msg, ctx, rnd]),
+        ("verify", [pk, msg, ctx, sig]) => verify::<P>(batch, [pk, msg, ctx, sig]),
         _ => Err("op"),
     }
 }
 
 fn handle(words: &[&str]) -> Answer {
+    let (batch, words) = bench::batch(words)?;
     let [op, set, args @ ..] = words else {
         return match words {
             ["hello"] => Ok(format!("pqlatte-sig-harness/1 scheme=slh-dsa impl={IMPL}")),
@@ -84,18 +98,18 @@ fn handle(words: &[&str]) -> Answer {
         };
     };
     match *set {
-        "SHA2-128s" => request::<Sha2_128s>(16, op, args),
-        "SHA2-128f" => request::<Sha2_128f>(16, op, args),
-        "SHA2-192s" => request::<Sha2_192s>(24, op, args),
-        "SHA2-192f" => request::<Sha2_192f>(24, op, args),
-        "SHA2-256s" => request::<Sha2_256s>(32, op, args),
-        "SHA2-256f" => request::<Sha2_256f>(32, op, args),
-        "SHAKE-128s" => request::<Shake128s>(16, op, args),
-        "SHAKE-128f" => request::<Shake128f>(16, op, args),
-        "SHAKE-192s" => request::<Shake192s>(24, op, args),
-        "SHAKE-192f" => request::<Shake192f>(24, op, args),
-        "SHAKE-256s" => request::<Shake256s>(32, op, args),
-        "SHAKE-256f" => request::<Shake256f>(32, op, args),
+        "SHA2-128s" => request::<Sha2_128s>(batch, 16, op, args),
+        "SHA2-128f" => request::<Sha2_128f>(batch, 16, op, args),
+        "SHA2-192s" => request::<Sha2_192s>(batch, 24, op, args),
+        "SHA2-192f" => request::<Sha2_192f>(batch, 24, op, args),
+        "SHA2-256s" => request::<Sha2_256s>(batch, 32, op, args),
+        "SHA2-256f" => request::<Sha2_256f>(batch, 32, op, args),
+        "SHAKE-128s" => request::<Shake128s>(batch, 16, op, args),
+        "SHAKE-128f" => request::<Shake128f>(batch, 16, op, args),
+        "SHAKE-192s" => request::<Shake192s>(batch, 24, op, args),
+        "SHAKE-192f" => request::<Shake192f>(batch, 24, op, args),
+        "SHAKE-256s" => request::<Shake256s>(batch, 32, op, args),
+        "SHAKE-256f" => request::<Shake256f>(batch, 32, op, args),
         _ => Err("set"),
     }
 }

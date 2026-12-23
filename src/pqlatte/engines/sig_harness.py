@@ -22,7 +22,8 @@ slh-dsa    SHA2-128s ... SHAKE-256f    SK.seed || SK.prf ||       n bytes, empty
                                        PK.seed, n bytes each      if deterministic
 
 ``err unsupported`` means "not tested"; any other ``err`` is a refusal of the
-input, which is the right answer to a malformed one.
+input, which is the right answer to a malformed one. ``bench`` is described in
+pqlatte.engines.harness.
 """
 
 import re
