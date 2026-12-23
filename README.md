@@ -126,10 +126,14 @@ tlsfuzzer fails a server for any answer but a fatal `illegal_parameter`. The
 pack splits that: going on with an invalid key is a vulnerability; a refusal with
 another alert, or a valid point in a forbidden encoding, is a remark. A group
 is judged only if a normal handshake works before and after the probes;
-otherwise it is `unchecked`, which does not change the exit code. Limits: IPv4
-only, no SNI, the server must use TLS 1.3 middlebox compatibility mode, and 4
-ML-KEM coefficients per group are tried, not all of them. A pass means these
-probes were refused, not that the implementation is correct.
+otherwise it is `unchecked`, which does not change the exit code. The lab image
+runs the script through a small GPLv2 wrapper (`lab/tlsfuzzer/wrapper.py`) that
+reaches the host over IPv4 or IPv6 and sends an SNI extension for host-name
+targets, so servers that pick a certificate by SNI (any CDN) are reached; it
+does not change how key shares are built. Limits that remain: the server must
+use TLS 1.3 middlebox compatibility mode, and 4 ML-KEM coefficients per group
+are tried, not all of them. A pass means these probes were refused, not that
+the implementation is correct.
 
 The KEM pack compares each answer with the exact rejection key, not just with
 the original secret, so it also catches a rejection step that is skipped

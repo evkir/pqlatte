@@ -21,8 +21,21 @@ def script(tmp_path: Path) -> Callable[[str], str]:
 
 def test_engine_passes_the_probes_and_reads_the_result(script: Callable[[str], str]) -> None:
     command = script('echo "$*: args ..."; echo OK; exit 1')
-    got = TlsFuzzerEngine(command).run("h", 1, ["a: b", "c: d"], 1)
-    assert got == {"first -h h -p 1 -n 0 --no-fuzz a: b c: d: args": None}
+    got = TlsFuzzerEngine(command).run("example.com", 1, ["a: b", "c: d"], 1)
+    key = "first -h example.com -p 1 -n 0 --no-fuzz --sni example.com a: b c: d: args"
+    assert got == {key: None}
+
+
+def test_engine_sends_sni_for_a_host_name_but_not_for_an_ip(
+    script: Callable[[str], str],
+) -> None:
+    command = script('echo "$*: args ..."; echo OK; exit 1')
+    name = next(iter(TlsFuzzerEngine(command).run("host.test", 443, ["a: b"], 1)))
+    assert "--sni host.test" in name
+    for ip in ("203.0.113.9", "2001:db8::1"):
+        got = next(iter(TlsFuzzerEngine(command).run(ip, 443, ["a: b"], 1)))
+        assert "--sni" not in got
+        assert f"-h {ip}" in got
 
 
 def test_engine_keeps_what_was_printed_before_the_limit(
@@ -48,8 +61,3 @@ def test_engine_configuration_errors(monkeypatch: pytest.MonkeyPatch) -> None:
         TlsFuzzerEngine("'open")
     with pytest.raises(EngineUnavailable, match="cannot start"):
         TlsFuzzerEngine("/nonexistent/tlsfuzzer").run("h", 1, ["a: b"], 1)
-
-
-def test_engine_refuses_ipv6() -> None:
-    with pytest.raises(ValueError, match="IPv4 only"):
-        TlsFuzzerEngine("true").run("::1", 1, ["a: b"], 1)
