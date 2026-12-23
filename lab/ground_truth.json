@@ -448,6 +448,71 @@
         }
       }
     },
+    "sig-slhdsa": {
+      "mode": "harness",
+      "prefix": "sig-harness",
+      "pack": "slhdsa-checks",
+      "lab_test_profiles": [
+        "SHA2-128f",
+        "SHAKE-256s"
+      ],
+      "targets": {
+        "sig-slh-dsa-0.2.0": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges pqlatte-lab/slh-dsa:0.2.0",
+          "expect": {
+            "SHA2-128s": "passed verify=7 accepted=- refused=- tampered=491 unbound=- sign=4 failed=-",
+            "SHA2-128f": "passed verify=7 accepted=- refused=- tampered=1068 unbound=- sign=4 failed=-",
+            "SHA2-192s": "passed verify=7 accepted=- refused=- tampered=676 unbound=- sign=4 failed=-",
+            "SHA2-192f": "passed verify=7 accepted=- refused=- tampered=1486 unbound=- sign=4 failed=-",
+            "SHA2-256s": "passed verify=7 accepted=- refused=- tampered=931 unbound=- sign=4 failed=-",
+            "SHA2-256f": "passed verify=7 accepted=- refused=- tampered=1558 unbound=- sign=4 failed=-",
+            "SHAKE-128s": "passed verify=7 accepted=- refused=- tampered=491 unbound=- sign=4 failed=-",
+            "SHAKE-128f": "passed verify=7 accepted=- refused=- tampered=1068 unbound=- sign=4 failed=-",
+            "SHAKE-192s": "passed verify=7 accepted=- refused=- tampered=676 unbound=- sign=4 failed=-",
+            "SHAKE-192f": "passed verify=7 accepted=- refused=- tampered=1486 unbound=- sign=4 failed=-",
+            "SHAKE-256s": "passed verify=7 accepted=- refused=- tampered=931 unbound=- sign=4 failed=-",
+            "SHAKE-256f": "passed verify=7 accepted=- refused=- tampered=1558 unbound=- sign=4 failed=-"
+          },
+          "vulnerable": false
+        },
+        "sig-slh-dsa-0.2.0-weak": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges pqlatte-lab/slh-dsa:0.2.0-weak",
+          "expect": {
+            "SHA2-128s": "passed verify=7 accepted=- refused=- tampered=491 unbound=- sign=4 failed=-",
+            "SHA2-128f": "failed verify=7 accepted=- refused=- tampered=1068 unbound=42,97,289,524 sign=4 failed=-",
+            "SHA2-192s": "failed verify=7 accepted=- refused=- tampered=676 unbound=9,235,477,494 sign=4 failed=-",
+            "SHA2-192f": "failed verify=7 accepted=- refused=- tampered=1486 unbound=5,303,335,501,713,725,1392,1474 sign=4 failed=-",
+            "SHA2-256s": "failed verify=7 accepted=- refused=- tampered=931 unbound=308,517,802 sign=4 failed=-",
+            "SHA2-256f": "failed verify=7 accepted=- refused=- tampered=1558 unbound=265,290,296,714,746,848,1013,1364 sign=4 failed=-",
+            "SHAKE-128s": "failed verify=7 accepted=- refused=- tampered=491 unbound=113,339 sign=4 failed=-",
+            "SHAKE-128f": "failed verify=7 accepted=- refused=- tampered=1068 unbound=859,898,937 sign=4 failed=-",
+            "SHAKE-192s": "failed verify=7 accepted=- refused=- tampered=676 unbound=166,199,214,240,249,299,600 sign=4 failed=-",
+            "SHAKE-192f": "failed verify=7 accepted=- refused=- tampered=1486 unbound=59,72,259,827,909,957,1004,1032,1118,1230 sign=4 failed=-",
+            "SHAKE-256s": "failed verify=7 accepted=- refused=- tampered=931 unbound=94,183,318,601,828 sign=4 failed=-",
+            "SHAKE-256f": "failed verify=7 accepted=- refused=- tampered=1558 unbound=526,534,582,843,870,1522 sign=4 failed=-"
+          },
+          "vulnerable": true
+        },
+        "slh-liboqs-0.17.0": {
+          "harness": "docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges pqlatte-lab/liboqs:0.17.0 sig",
+          "expect": {
+            "SHA2-128s": "passed verify=7 accepted=- refused=- tampered=491 unbound=- sign=4 failed=-",
+            "SHA2-128f": "passed verify=7 accepted=- refused=- tampered=1068 unbound=- sign=4 failed=-",
+            "SHA2-192s": "passed verify=7 accepted=- refused=- tampered=676 unbound=- sign=4 failed=-",
+            "SHA2-192f": "passed verify=7 accepted=- refused=- tampered=1486 unbound=- sign=4 failed=-",
+            "SHA2-256s": "passed verify=7 accepted=- refused=- tampered=931 unbound=- sign=4 failed=-",
+            "SHA2-256f": "passed verify=7 accepted=- refused=- tampered=1558 unbound=- sign=4 failed=-",
+            "SHAKE-128s": "passed verify=7 accepted=- refused=- tampered=491 unbound=- sign=4 failed=-",
+            "SHAKE-128f": "passed verify=7 accepted=- refused=- tampered=1068 unbound=- sign=4 failed=-",
+            "SHAKE-192s": "passed verify=7 accepted=- refused=- tampered=676 unbound=- sign=4 failed=-",
+            "SHAKE-192f": "passed verify=7 accepted=- refused=- tampered=1486 unbound=- sign=4 failed=-",
+            "SHAKE-256s": "passed verify=7 accepted=- refused=- tampered=931 unbound=- sign=4 failed=-",
+            "SHAKE-256f": "passed verify=7 accepted=- refused=- tampered=1558 unbound=- sign=4 failed=-"
+          },
+          "vulnerable": false
+        }
+      }
+    },
     "tls-key-share": {
       "mode": "checks",
       "pack": "tls-key-share-checks",

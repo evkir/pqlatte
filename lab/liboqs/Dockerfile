@@ -1,4 +1,4 @@
-# Ground-truth ML-KEM and ML-DSA target: liboqs at a pinned commit, called
+# Ground-truth ML-KEM, ML-DSA and SLH-DSA target: liboqs at a pinned commit, called
 # through PQLatte's own adapter (src/pqlatte/adapters/liboqs.py).
 # The first argument picks the protocol: kem or sig.
 ARG LIBOQS_REF=0.17.0
@@ -14,7 +14,7 @@ RUN apt-get update \
 ADD --checksum=${LIBOQS_COMMIT} https://github.com/open-quantum-safe/liboqs.git#${LIBOQS_REF} /src/liboqs
 RUN cmake -GNinja -S /src/liboqs -B /build -DCMAKE_BUILD_TYPE=Release \
       -DBUILD_SHARED_LIBS=ON -DOQS_BUILD_ONLY_LIB=ON -DOQS_USE_OPENSSL=OFF \
-      "-DOQS_MINIMAL_BUILD=KEM_ml_kem_512;KEM_ml_kem_768;KEM_ml_kem_1024;SIG_ml_dsa_44;SIG_ml_dsa_65;SIG_ml_dsa_87" \
+      "-DOQS_MINIMAL_BUILD=KEM_ml_kem_512;KEM_ml_kem_768;KEM_ml_kem_1024;SIG_ml_dsa_44;SIG_ml_dsa_65;SIG_ml_dsa_87;SIG_slh_dsa_pure_sha2_128s;SIG_slh_dsa_pure_sha2_128f;SIG_slh_dsa_pure_sha2_192s;SIG_slh_dsa_pure_sha2_192f;SIG_slh_dsa_pure_sha2_256s;SIG_slh_dsa_pure_sha2_256f;SIG_slh_dsa_pure_shake_128s;SIG_slh_dsa_pure_shake_128f;SIG_slh_dsa_pure_shake_192s;SIG_slh_dsa_pure_shake_192f;SIG_slh_dsa_pure_shake_256s;SIG_slh_dsa_pure_shake_256f" \
  && ninja -C /build \
  && cp -L /build/lib/liboqs.so /opt/liboqs.so
 
