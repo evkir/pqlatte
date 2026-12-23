@@ -165,6 +165,18 @@ def _render(report: Report, fmt: Format, infos: dict[str, packs.PackInfo]) -> st
     return _text(report)
 
 
+def _write(
+    report: Report, fmt: Format, output: Path | None, infos: dict[str, packs.PackInfo]
+) -> None:
+    rendered = _render(report, fmt, infos)
+    if output is None:
+        typer.echo(rendered, nl=False)
+        return
+    output.write_text(rendered, encoding="utf-8")
+    if fmt is not Format.TEXT:
+        typer.echo(_text(report), nl=False, err=True)
+
+
 def _select(names: list[str] | None) -> dict[str, type[packs.AttackPack]]:
     """The named packs, or every installed one that is not opt-in."""
     reg = packs.load_packs()
@@ -216,6 +228,11 @@ ScopeOption = Annotated[
     ),
 ]
 
+FormatOption = Annotated[Format, typer.Option("--format", "-f")]
+OutputOption = Annotated[
+    Path | None, typer.Option("--output", "-o", help="Write the report here, not stdout.")
+]
+
 scope_app = typer.Typer(help="Work with scope files.", no_args_is_help=True)
 app.add_typer(scope_app, name="scope")
 
@@ -249,10 +266,8 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
         typer.Option("--peer", help="Peer profile (repeat); default the pack's own set."),
     ] = None,
     timeout: Annotated[float, typer.Option(min=0.1, help="Per-handshake timeout, s.")] = 10.0,
-    fmt: Annotated[Format, typer.Option("--format", "-f")] = Format.TEXT,
-    output: Annotated[
-        Path | None, typer.Option("--output", "-o", help="Write the report here, not stdout.")
-    ] = None,
+    fmt: FormatOption = Format.TEXT,
+    output: OutputOption = None,
     fail_under: Annotated[
         Verdict | None,
         typer.Option(help="Exit 3 if any target's floor is below this or incomplete."),
@@ -277,13 +292,7 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
         raise typer.BadParameter(
             f"cannot write the audit log: {exc}", param_hint="--scope"
         ) from None
-    rendered = _render(report, fmt, {n: c.info for n, c in selected.items()})
-    if output is None:
-        typer.echo(rendered, nl=False)
-    else:
-        output.write_text(rendered, encoding="utf-8")
-        if fmt is not Format.TEXT:
-            typer.echo(_text(report), nl=False, err=True)
+    _write(report, fmt, output, {n: c.info for n, c in selected.items()})
 
     if report.errors:
         raise typer.Exit(code=EXIT_PACK_ERROR)
