@@ -9,7 +9,7 @@ import pytest
 from jsonschema import Draft7Validator, FormatChecker
 from referencing import Registry, Resource
 
-from pqlatte import mldsa, tls
+from pqlatte import mldsa, slhdsa, tls
 from pqlatte.builtin_packs._harness import not_checked
 from pqlatte.builtin_packs.ssh_inventory import SshInventoryPack
 from pqlatte.builtin_packs.tls_inventory import TlsInventoryPack
@@ -268,6 +268,22 @@ def test_signature_library_provides_ml_dsa() -> None:
         "primitive": "signature",
         "algorithmFamily": "ML-DSA",
         "parameterSetIdentifier": "65",
+        "cryptoFunctions": ["keygen", "sign", "verify"],
+        "nistQuantumSecurityLevel": 3,
+    }
+
+
+def test_signature_library_provides_slh_dsa() -> None:
+    check = slhdsa.to_evidence(slhdsa.SlhResult(level="SHAKE-192s", verified=7), "harness:x")
+    doc = cbom(PackRun.from_results("sig", "1", "sig-harness:x", [check]))
+    assert props(component(doc, "library:sig-harness:x"))["check:sig:SLH-DSA-SHAKE-192s"] == (
+        "passed"
+    )
+    algorithm = component(doc, "algorithm:SLH-DSA-SHAKE-192s")
+    assert algorithm["cryptoProperties"]["algorithmProperties"] == {
+        "primitive": "signature",
+        "algorithmFamily": "SLH-DSA",
+        "parameterSetIdentifier": "SHAKE-192s",
         "cryptoFunctions": ["keygen", "sign", "verify"],
         "nistQuantumSecurityLevel": 3,
     }
