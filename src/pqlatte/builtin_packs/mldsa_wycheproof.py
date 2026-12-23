@@ -12,23 +12,19 @@ MEDIUM  only a second encoding of a genuine signature was accepted, a valid
         signature was refused, or a key or signature came out wrong
 
 Target: ``sig-harness:<command>`` for a program speaking pqlatte-sig-harness/1.
-What the harness does not support is reported as not checked, not as failed.
 """
 
-from collections.abc import Callable, Iterator
 from typing import ClassVar
 
-from pqlatte import mldsa, targets
-from pqlatte.engines.sig_harness import HarnessUnsupported, SigHarness
-from pqlatte.evidence import Evidence, EvidenceKind, Outcome
-from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
+from pqlatte import mldsa
+from pqlatte.builtin_packs._sig_harness import SigHarnessPack
+from pqlatte.engines.sig_harness import SigHarness
+from pqlatte.evidence import Evidence
+from pqlatte.packs import PackInfo, Surface
 from pqlatte.vuln import Severity, Vulnerability
 
-PROFILES: dict[str, int] = {str(level): level for level in mldsa.LEVELS}
-SigHarnessFactory = Callable[[list[str], float], SigHarness]
 
-
-class MlDsaWycheproofPack(AttackPack):
+class MlDsaWycheproofPack(SigHarnessPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="mldsa-wycheproof",
         version="0.1.0",
@@ -39,27 +35,13 @@ class MlDsaWycheproofPack(AttackPack):
             "https://csrc.nist.gov/pubs/fips/204/final",
         ),
     )
-    default_profiles: ClassVar[tuple[str, ...]] = tuple(PROFILES)
+    scheme: ClassVar[str] = mldsa.SCHEME
+    default_profiles: ClassVar[tuple[str, ...]] = tuple(map(str, mldsa.LEVELS))
 
-    def __init__(self, harness_factory: SigHarnessFactory = SigHarness) -> None:
-        self._harness_factory = harness_factory
+    def check(self, h: SigHarness, name: str, engine: str) -> Evidence:
+        return mldsa.to_evidence(mldsa.run(h, int(name)), engine)
 
-    def run(self, ctx: RunContext) -> Iterator[Result]:
-        unknown = sorted(set(ctx.peer_profiles) - PROFILES.keys())
-        if unknown:
-            raise ValueError(f"unknown peer profiles: {', '.join(unknown)} (use 44, 65, 87)")
-        failed: list[Evidence] = []
-        with self._harness_factory(targets.harness_argv(ctx.target), ctx.timeout_s) as h:
-            engine = f"harness:{h.hello()}"
-            for peer in ctx.peer_profiles:
-                ev = _check(h, PROFILES[peer], engine)
-                yield ev
-                if ev.outcome is Outcome.FAILED:
-                    failed.append(ev)
-        if failed:
-            yield self._vulnerability(ctx.target, failed)
-
-    def _vulnerability(self, target: str, failed: list[Evidence]) -> Vulnerability:
+    def vulnerability(self, target: str, failed: list[Evidence]) -> Vulnerability:
         results = [mldsa.SigResult.model_validate(e.data) for e in failed]
         forged = any(r.accepted and not r.only_malleable for r in results)
         return Vulnerability(
@@ -69,16 +51,4 @@ class MlDsaWycheproofPack(AttackPack):
             severity=Severity.HIGH if forged else Severity.MEDIUM,
             evidence=tuple(failed),
             references=self.info.references,
-        )
-
-
-def _check(h: SigHarness, level: int, engine: str) -> Evidence:
-    try:
-        return mldsa.to_evidence(mldsa.run(h, level), engine)
-    except HarnessUnsupported as exc:
-        return Evidence(
-            kind=EvidenceKind.ERROR,
-            engine=engine,
-            summary=f"ML-DSA-{level}: not checked, {exc}",
-            data={"scheme": mldsa.SCHEME, "level": level},
         )
