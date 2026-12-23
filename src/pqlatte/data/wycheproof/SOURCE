@@ -1,4 +1,7 @@
-Wycheproof ML-KEM test vectors, gzip -9 -n of testvectors_v1/mlkem_{512,768,1024}_test.json
+Wycheproof test vectors, unmodified, compressed:
+  mlkem_{512,768,1024}_test.json              gzip -9 -n
+  mldsa_{44,65,87}_{verify,sign_seed}_test.json   xz -9e
+from testvectors_v1/ of
 Repository: https://github.com/C2SP/wycheproof
 Commit:     cb2308fa39a7451e03405ef4796d62dc9924d82d (2026-12-14)
 License:    Apache-2.0 (LICENSE in this directory)
