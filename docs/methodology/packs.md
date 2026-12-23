@@ -165,11 +165,10 @@ every byte of the ciphertext in turn, and each answer must equal the exact key o
 203, `J(z‖c)`, or of Kyber round 3, `KDF(z‖H(c))`. Asking only for "a different key"
 would miss a library that skips rejection and returns another wrong value.
 
-**Vulnerabilities.** Any other answer: high.
+**Vulnerabilities.** Another key: high. Always an error instead of a key: low. That breaks
+FIPS 203 and tells the caller that the ciphertext was changed, but gives away no key.
 
-**Not checked.** One bit per byte with one key pair, not every possible change. A library
-that returns an error where FIPS 203 wants a key is reported as "not checked", not as
-failed. This cannot be tested over the network: TLS and SSH clients decapsulate with
+**Not checked.** One bit per byte with one key pair, not every possible change. This cannot be tested over the network: TLS and SSH clients decapsulate with
 one-time keys.
 
 ## mlkem-wycheproof

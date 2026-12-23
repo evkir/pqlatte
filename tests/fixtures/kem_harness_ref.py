@@ -1,11 +1,12 @@
 """Reference KEM harness for tests: ML-KEM from kyber-py, optionally broken.
 
-    python kem_harness_ref.py [correct|skip-rejection|tail-compare|garbage]
+    python kem_harness_ref.py [correct|skip-rejection|tail-compare|explicit|garbage]
 
 skip-rejection  never substitutes the rejection key (no-op cmov class,
                 RUSTSEC-2026-0290 / 0288)
 tail-compare    re-encryption compare ignores the last 32 bytes
                 (wolfSSL CVE-2026-10097 class)
+explicit        reports a changed ciphertext as an error
 garbage         answers decaps with a malformed line
 """
 
@@ -30,6 +31,8 @@ def decaps(mode: str, level: int, dk: bytes, c: bytes) -> bytes:
         return key
     if mode == "tail-compare":
         return key if c[:-32] == c2[:-32] else rejection
+    if mode == "explicit" and c != c2:
+        raise ValueError("ciphertext")
     return key if c == c2 else rejection
 
 

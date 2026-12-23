@@ -5,6 +5,10 @@ round trip, then one bit flipped at every ciphertext position. Each answer
 must equal the rejection key computed from ``z`` (pqlatte.fo). Any other
 answer is a failed check, and failed checks become one vulnerability.
 
+An error instead of a key is reported as a weakness of its own, with low
+severity: it breaks FIPS 203 and tells the caller that the ciphertext was
+changed, but it gives away no key and the pack shows no attack.
+
 This is a library test: TLS and SSH clients decapsulate with ephemeral keys,
 so the same property cannot be observed over the network.
 
@@ -21,6 +25,7 @@ from pqlatte.engines.kem_harness import KemHarness
 from pqlatte.evidence import Evidence
 from pqlatte.fo import Scheme
 from pqlatte.packs import PackInfo, Surface
+from pqlatte.rejection import RejectionScan
 from pqlatte.vuln import Severity, Vulnerability
 
 __all__ = ["PROFILES", "KemImplicitRejectionPack"]
@@ -29,7 +34,7 @@ __all__ = ["PROFILES", "KemImplicitRejectionPack"]
 class KemImplicitRejectionPack(KemHarnessPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="mlkem-implicit-rejection",
-        version="0.1.0",
+        version="0.2.0",
         summary="ML-KEM / Kyber: every mutated ciphertext must decapsulate to the rejection key",
         surfaces=frozenset({Surface.KEM}),
         references=(
@@ -45,6 +50,15 @@ class KemImplicitRejectionPack(KemHarnessPack):
     def vulnerability(self, target: str, scheme: Scheme, failed: list[Evidence]) -> Vulnerability:
         kind = "ML-KEM" if scheme is Scheme.MLKEM else "Kyber"
         names = ", ".join(e.summary.split(":", 1)[0] for e in failed)
+        if all(RejectionScan.model_validate(e.data).only_refused for e in failed):
+            return Vulnerability(
+                id="mlkem-explicit-rejection",
+                title=f"{kind} answers a changed ciphertext with an error ({names})",
+                target=target,
+                severity=Severity.LOW,
+                evidence=tuple(failed),
+                references=self.info.references[:1],
+            )
         return Vulnerability(
             id="mlkem-implicit-rejection",
             title=f"{kind} implicit rejection bypass ({names})",

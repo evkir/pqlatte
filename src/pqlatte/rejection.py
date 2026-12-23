@@ -9,8 +9,10 @@ accepted  the original shared secret came back (rejection skipped and the
           the ciphertext tail)
 wrong     any other value (rejection skipped with a changed message, a
           wrong rejection formula, or garbage)
+refused   an error instead of a key. FIPS 203 has no such answer: the caller
+          must not learn that the ciphertext was changed
 
-Either one fails the scan. Positions not listed were not checked.
+Any of them fails the scan. Positions not listed were not checked.
 """
 
 from collections.abc import Iterable
@@ -19,6 +21,7 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from pqlatte import fo
+from pqlatte.engines.harness import HarnessRefused
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.fo import Scheme
 
@@ -43,10 +46,17 @@ class RejectionScan(BaseModel):
     checked: int = Field(ge=0)
     accepted: tuple[int, ...] = ()
     wrong: tuple[int, ...] = ()
+    refused: tuple[int, ...] = ()
 
     @property
     def passed(self) -> bool:
-        return self.roundtrip and self.checked > 0 and not self.accepted and not self.wrong
+        clean = not self.accepted and not self.wrong and not self.refused
+        return self.roundtrip and self.checked > 0 and clean
+
+    @property
+    def only_refused(self) -> bool:
+        """Every wrong answer was an error, so no key was given away."""
+        return self.roundtrip and bool(self.refused) and not self.accepted and not self.wrong
 
     @property
     def name(self) -> str:
@@ -59,6 +69,7 @@ def scan(
     level: int,
     positions: Iterable[int] | None = None,
 ) -> RejectionScan:
+    """Raises HarnessRefused if the harness cannot do an honest exchange."""
     ek, dk = kem.keygen(level, SEED)
     c, key = kem.encaps(level, ek, M)
     size = fo.CIPHERTEXT_BYTES[level]
@@ -70,10 +81,15 @@ def scan(
     roundtrip = kem.decaps(level, dk, c) == key
     accepted: list[int] = []
     wrong: list[int] = []
+    refused: list[int] = []
     todo = range(size) if positions is None else sorted(set(positions))
     for pos in todo:
         bad = fo.flip(c, pos)
-        got = kem.decaps(level, dk, bad)
+        try:
+            got = kem.decaps(level, dk, bad)
+        except HarnessRefused:
+            refused.append(pos)
+            continue
         if got == key:
             accepted.append(pos)
         elif got != fo.implicit_rejection_key(scheme, level, dk, bad):
@@ -86,6 +102,7 @@ def scan(
         checked=len(todo),
         accepted=tuple(accepted),
         wrong=tuple(wrong),
+        refused=tuple(refused),
     )
 
 
@@ -99,6 +116,7 @@ def digest(result: RejectionScan) -> str:
     return (
         f"{state} roundtrip={int(result.roundtrip)} checked={result.checked}"
         f" accepted={_positions(result.accepted)} wrong={_positions(result.wrong)}"
+        + (f" refused={_positions(result.refused)}" if result.refused else "")
     )
 
 
@@ -119,6 +137,8 @@ def to_evidence(result: RejectionScan, engine: str) -> Evidence:
             parts.append(f"original key returned for {_span(result.accepted)}")
         if result.wrong:
             parts.append(f"key other than the rejection key for {_span(result.wrong)}")
+        if result.refused:
+            parts.append(f"error instead of a key for {_span(result.refused)}")
         summary = f"{result.name}: " + "; ".join(parts) + "; implicit rejection broken"
     return Evidence(
         kind=EvidenceKind.REJECTION,

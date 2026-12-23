@@ -10,7 +10,7 @@ from pqlatte.evidence import Evidence, Outcome
 from pqlatte.packs import Result, RunContext, load_packs
 from pqlatte.rejection import RejectionScan
 from pqlatte.scan import run_pack
-from pqlatte.vuln import Vulnerability
+from pqlatte.vuln import Severity, Vulnerability
 
 REF = Path(__file__).parent / "fixtures" / "kem_harness_ref.py"
 
@@ -75,6 +75,16 @@ def test_tail_bug_is_found_in_the_tail_only() -> None:
     bad = scan.accepted + scan.wrong
     assert bad
     assert all(1056 <= p < 1088 for p in bad)
+
+
+def test_an_error_instead_of_the_rejection_key_is_a_weakness_of_its_own() -> None:
+    results = run("explicit", "768")
+    ev, vuln = results
+    assert isinstance(ev, Evidence)
+    assert (ev.outcome, ev.data["accepted"], ev.data["wrong"]) == (Outcome.FAILED, [], [])
+    assert "ML-KEM-768: error instead of a key for " in ev.summary
+    assert isinstance(vuln, Vulnerability)
+    assert (vuln.id, vuln.severity) == ("mlkem-explicit-rejection", Severity.LOW)
 
 
 class Refuses512(KemHarness):
