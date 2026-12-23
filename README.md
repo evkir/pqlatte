@@ -56,8 +56,8 @@ targets ─► scope ─► attack packs ─► engines ─► evidence ─► f
 
 Part of the v0.1.0 plan, absent from the code today:
 
-- X.509 and PKI inspection, and an inventory of classical RSA/ECC use;
-- ML-DSA and SLH-DSA checks;
+- an inventory of classical RSA/ECC use beyond TLS certificates and key exchange;
+- checks of ML-DSA and SLH-DSA implementations;
 - a liboqs adapter, HTML reports and benchmarks.
 
 ## Built-in packs
@@ -66,6 +66,7 @@ Part of the v0.1.0 plan, absent from the code today:
 |---|---|---|---|
 | `tls-pq-negotiation` | TLS 1.3 | OpenSSL 3.5+ `s_client` | Is ML-KEM selected for the default offers of Chrome, Firefox, Go, OpenSSL and Java (and three synthetic orders), or only supported? |
 | `tls-key-share-checks` (opt-in) | TLS 1.3 | tlsfuzzer `test-tls13-mlkem.py` | Does the server refuse malformed hybrid key shares: ML-KEM coefficients ≥ q, off-curve points, wrong length? |
+| `tls-x509` | TLS 1.2, 1.3 | OpenSSL 3.5+ `s_client` | Which certificate chain does the server send to an RSA, an ECC and an ML-DSA client, and is any of it weak or expired? |
 | `ssh-pq-kex` | SSH | OpenSSH 9.9+ `ssh -vv` | Do ML-KEM-first and sntrup-first clients both end up on a PQ hybrid key exchange? |
 | `mlkem-implicit-rejection` | KEM library | `harness:<command>` speaking `pqlatte-kem-harness/1` | Does every mutated ciphertext decapsulate to the FIPS 203 rejection key `J(z‖c)` (Kyber r3: `KDF(z‖H(c))`)? |
 | `mlkem-wycheproof` | KEM library | same harness | Does the library pass every Wycheproof ML-KEM vector (keygen from seed, decapsulation incl. malleable ciphertexts, refusal of malformed input)? |
@@ -76,6 +77,19 @@ fingerprints may answer the real product differently. Chrome, Go and OpenSSL
 profiles are tested against recorded ClientHellos; Firefox and Java are read
 from release sources. OpenSSL 4.x is not covered: its default list has an SM2
 hybrid the 3.5 engine cannot send.
+
+`tls-x509` makes one connection per client type, because a server with several
+certificates picks one by the signature algorithms it is offered. It reports key
+type and size, signature algorithm, validity and issuer links for each
+certificate, and says whether the chain is classical, partly or fully
+post-quantum. These are vulnerabilities: a key below 112 bits of security, a
+SHA-1 or MD5 signature, a certificate outside its validity period. A chain can
+be `passed` and classical: RSA-2048 is sound today, and NIST IR 8547 deprecates
+all RSA, ECDSA and EdDSA signatures after 2030. Not checked: whether a root is
+trusted, revocation, and certificates the server does not send, the root
+included. TLS has no usable SLH-DSA offer in OpenSSL, so an SLH-DSA server key is
+not found. A composite or other unknown algorithm is shown by its OID and does
+not pass.
 
 `tls-key-share-checks` sends malformed handshakes, so it runs only when named
 with `-p`; use it on servers you may test. It needs tlsfuzzer (GPLv2, a separate
@@ -183,11 +197,12 @@ writes SARIF 2.1.0 where an ABSENT floor is an error, SUPPORTED a warning,
 NEGOTIATED and above a pass, and inconclusive or crashed runs stay open.
 
 `-f cbom` writes a CycloneDX 1.7 CBOM with what the scan observed: endpoints
-with the key exchanges they actually selected per client, libraries with the
-parameter sets that were checked, and proven vulnerabilities. It is evidence for
-a CBOM, not a full one: cipher suites, certificates and source code are not
-looked at, and the document says so (`compositions: incomplete`). Targets that
-could not be assessed are listed in the metadata, not as assets.
+with the key exchanges they actually selected per client and the certificates
+they sent, libraries with the parameter sets that were checked, and proven
+vulnerabilities. It is evidence for a CBOM, not a full one: cipher suites and
+source code are not looked at, and the document says so (`compositions:
+incomplete`). Targets that could not be assessed are listed in the metadata, not
+as assets.
 
 | Exit | Meaning |
 |---|---|
