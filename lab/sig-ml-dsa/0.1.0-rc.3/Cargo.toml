@@ -1,0 +1,21 @@
+[package]
+name = "pqlatte-harness-ml-dsa"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "pqlatte-sig-harness/1 for RustCrypto ml-dsa 0.1.0-rc.3"
+license = "Apache-2.0"
+
+[[bin]]
+name = "pqlatte-sig-harness"
+path = "../src/main.rs"
+
+[dependencies]
+ml-dsa = { version = "=0.1.0-rc.3", default-features = false }
+
+[features]
+default = ["rc3"]
+rc3 = []
+
+[profile.release]
+opt-level = 2

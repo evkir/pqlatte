@@ -1,4 +1,4 @@
-"""The KEM packs against the lab's harness images, checked against lab/ground_truth.json.
+"""The library packs against the lab's harness images, checked against lab/ground_truth.json.
 
 Every suite with mode "harness" names its pack; each target runs that pack
 once. Runs only with the lab images built and PQLATTE_LAB=1 (`make lab-test`).
@@ -28,7 +28,7 @@ CASES = sorted((s, t) for s, suite in SUITES.items() for t in suite["targets"])
 
 
 def test_every_harness_suite_names_an_installed_pack() -> None:
-    assert set(SUITES) == {"kem-harness", "kem-wycheproof"}
+    assert set(SUITES) == {"kem-harness", "kem-wycheproof", "sig-wycheproof"}
     installed = load_packs().packs
     assert all(suite["pack"] in installed for suite in SUITES.values())
 
@@ -39,7 +39,7 @@ def test_every_harness_suite_names_an_installed_pack() -> None:
 def test_pack_matches_ground_truth(suite: str, name: str) -> None:
     spec = SUITES[suite]["targets"][name]
     pack = load_packs().packs[SUITES[suite]["pack"]]
-    run = run_pack(pack, f"harness:{spec['harness']}", None, 60)
+    run = run_pack(pack, f"{SUITES[suite]['prefix']}:{spec['harness']}", None, 60)
     assert run.error is None
     assert level_digests(run.checks) == spec["expect"]
     assert bool(run.vulnerabilities) is spec["vulnerable"]

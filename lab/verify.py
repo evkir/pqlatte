@@ -5,7 +5,7 @@ Handshake suites (tls, ssh): for every target and peer profile, run one
 handshake through the suite's lab client, compare the raw observation with
 ground_truth.json, then build verdicts with pqlatte's own classifier and
 engine and compare those too. Harness
-suites (kem-harness): run the suite's pack against each target's harness
+suites (kem-harness, sig-wycheproof): run the suite's pack against each target's harness
 command and compare every level's digest and the vulnerability flag. Check
 suites (tls-key-share, tls-x509, tls-inventory, ssh-inventory): run the pack
 against the server's published port and compare every profile's digest and the
@@ -86,7 +86,7 @@ def verify_harness(suite: dict[str, Any]) -> int:
     pack = load_packs().packs[suite["pack"]]
     failures = 0
     for target, spec in suite["targets"].items():
-        run = run_pack(pack, f"harness:{spec['harness']}", None, 60)
+        run = run_pack(pack, f"{suite['prefix']}:{spec['harness']}", None, 60)
         if run.error is not None:
             print(f"BAD {target:<26} pack error: {run.error}")
             failures += 1
