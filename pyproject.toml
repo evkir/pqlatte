@@ -8,12 +8,12 @@ dynamic = ["version"]
 description = "Offensive PQC verification framework: implementation attack packs + evidence-backed verdicts."
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "src/pqlatte/data/*/LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "MASec Lab" }]
 keywords = ["post-quantum", "pqc", "ml-kem", "ml-dsa", "tls", "ssh", "security", "pentest"]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 3 - Alpha",
   "Environment :: Console",
   "Intended Audience :: Information Technology",
   "Programming Language :: Python :: 3",
@@ -57,11 +57,17 @@ tls-x509 = "pqlatte.builtin_packs.tls_x509:TlsX509Pack"
 [project.urls]
 Homepage = "https://maseclab.com/research/supported-not-negotiated/"
 Documentation = "https://github.com/evkir/pqlatte/blob/main/docs/README.md"
+Changelog = "https://github.com/evkir/pqlatte/blob/main/CHANGELOG.md"
 Source = "https://github.com/evkir/pqlatte"
 Issues = "https://github.com/evkir/pqlatte/issues"
 
 [tool.hatch.version]
 path = "src/pqlatte/__init__.py"
+
+# The package and what documents it. The lab stays out: lab/tlsfuzzer/wrapper.py is
+# GPLv2, and nothing in it can be used without the repository.
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "docs", "examples", "CHANGELOG.md", "SECURITY.md"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pqlatte"]

@@ -15,7 +15,7 @@ Trusted Publishing (OIDC). No PyPI token exists in this repository.
 
 ```bash
 git checkout main && git pull
-# bump __version__ in src/pqlatte/__init__.py via a normal PR first
+# first, in a normal PR: __version__ in src/pqlatte/__init__.py and CHANGELOG.md
 git tag -a vX.Y.Z -m "pqlatte X.Y.Z"
 git push origin vX.Y.Z
 ```

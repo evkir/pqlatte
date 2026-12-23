@@ -17,4 +17,4 @@ those to the affected vendor through their own disclosure process.
 
 ## Supported versions
 
-Pre-alpha: only the latest release receives fixes.
+0.x: only the latest release receives fixes.
