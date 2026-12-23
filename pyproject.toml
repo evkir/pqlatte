@@ -52,6 +52,7 @@ ssh-pq-kex = "pqlatte.builtin_packs.ssh_negotiation:SshPqKexPack"
 tls-inventory = "pqlatte.builtin_packs.tls_inventory:TlsInventoryPack"
 tls-key-share-checks = "pqlatte.builtin_packs.tls_key_share:TlsKeyShareChecksPack"
 tls-pq-negotiation = "pqlatte.builtin_packs.tls_negotiation:TlsPqNegotiationPack"
+tls-server-library = "pqlatte.builtin_packs.tls_server_library:TlsServerLibraryPack"
 tls-x509 = "pqlatte.builtin_packs.tls_x509:TlsX509Pack"
 
 [project.urls]

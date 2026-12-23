@@ -43,8 +43,9 @@ observed client got), **ceiling** (what the best client got) and whether the
 run was **complete**.
 
 The rules behind this are in [Evidence and verdicts](https://github.com/evkir/pqlatte/blob/main/docs/architecture/evidence-and-verdicts.md).
-No built-in pack reports `verified` today: a library you tested yourself is not proof of
-what a remote server runs.
+A library you tested yourself is not proof of what a server runs, so only one pack reports
+`verified`: `tls-server-library` runs on the server and tests the file its process has
+loaded.
 
 ## Install
 
@@ -109,6 +110,7 @@ sig-harness:python examples/harness/pyca_harness.py sig	mldsa-wycheproof	passed	
 |---|---|---|
 | `tls-pq-negotiation` | TLS server | Do Chrome, Firefox, Go, OpenSSL and Java get ML-KEM by default, or is it only supported? |
 | `tls-key-share-checks` | TLS server, only with `-p` | Are malformed hybrid key shares refused? |
+| `tls-server-library` | TLS server on this machine, only with `-p` | Does the OpenSSL that this very process has loaded compute ML-KEM correctly? |
 | `tls-x509` | TLS server | Which certificates do RSA, ECC and ML-DSA clients get, and is any weak? |
 | `tls-inventory` | TLS server | Which versions and cipher suites are accepted? |
 | `ssh-pq-kex` | SSH server | Do newer and older OpenSSH clients both get a post-quantum key exchange? |

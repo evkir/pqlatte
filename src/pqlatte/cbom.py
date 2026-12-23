@@ -517,6 +517,8 @@ def to_cbom(report: Report, surfaces: Mapping[str, frozenset[Surface]]) -> Json:
         surface = next((s for s in _PROTOCOLS if s in surfaces.get(run.pack, ())), None)
         if run.error is not None:
             bom.skip(run, f"pack failed: {run.error}")
+        elif run.findings and surface is not None:
+            bom.add_endpoint(run, surface)
         elif surface is not None and any(e.kind is EvidenceKind.CERTIFICATE for e in run.checks):
             bom.add_certificates(run, surface)
         elif surface is not None and any("suites" in e.data for e in run.checks):
@@ -527,8 +529,6 @@ def to_cbom(report: Report, surfaces: Mapping[str, frozenset[Surface]]) -> Json:
             bom.add_endpoint_checks(run, surface)
         elif run.checks:
             bom.add_library(run)
-        elif run.findings and surface is not None:
-            bom.add_endpoint(run, surface)
         else:
             bom.skip(run, "results have no CBOM mapping")
 

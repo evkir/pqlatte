@@ -34,9 +34,11 @@ To tell `absent` from `supported`, the negotiation packs make one extra connecti
 offers post-quantum groups only. If the server neither accepts it nor refuses it
 clearly, a client that ended up with classical key exchange is `inconclusive`.
 
-**No built-in pack reports `verified` today.** The library packs test a library that
-you start yourself. Nothing proves that a remote server runs that same build, so
-PQLatte does not join the two. The level is there for packs that can show the link.
+**`verified` needs a link between the two.** The library packs test a library that you
+start yourself. Nothing proves that a remote server runs that same build, so PQLatte does
+not join them. [`tls-server-library`](../methodology/packs.md#tls-server-library) can show
+the link, because it runs on the server: it finds the process at the other end of its own
+connection and tests the file that this process has loaded.
 
 ## The range
 

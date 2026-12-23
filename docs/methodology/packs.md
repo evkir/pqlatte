@@ -7,6 +7,7 @@ leaves out. `pqlatte packs show NAME` prints versions, profiles and references.
 |---|---|---|
 | [`tls-pq-negotiation`](#tls-pq-negotiation) | TLS 1.3 server | discovery |
 | [`tls-key-share-checks`](#tls-key-share-checks) | TLS 1.3 server | active, only with `-p` |
+| [`tls-server-library`](#tls-server-library) | TLS 1.3 server on this machine | discovery, only with `-p` |
 | [`tls-x509`](#tls-x509) | TLS 1.2 or 1.3 server | discovery |
 | [`tls-inventory`](#tls-inventory) | SSL 3.0 to TLS 1.3 server | discovery |
 | [`ssh-pq-kex`](#ssh-pq-kex) | SSH server | discovery |
@@ -66,6 +67,58 @@ pqlatte scan 127.0.0.1:14441 -p tls-key-share-checks -s lab/scope.toml
 
 The image adds IPv6 and SNI through a small wrapper (`lab/tlsfuzzer/wrapper.py`). It does
 not change how key shares are built.
+
+## tls-server-library
+
+**Question.** Is the ML-KEM that this server negotiates also computed correctly?
+
+**Method.** The pack runs on the server. It opens a connection, sends the first three
+bytes of a TLS record and looks in `/proc` for the process at the other end. The memory
+map of that process names the libcrypto file it has loaded. After the handshakes of
+[`tls-pq-negotiation`](#tls-pq-negotiation), a copy of that file is tested for each ML-KEM
+parameter set that a client got:
+
+- encapsulation, which is what a TLS server does with a client's key: 261 to 269
+  Wycheproof vectors, most of them malformed keys that must be refused,
+- key generation and decapsulation, the client's side: the vectors of
+  [`mlkem-wycheproof`](#mlkem-wycheproof),
+- the exact rejection key after a change in every ciphertext byte, as in
+  [`mlkem-implicit-rejection`](#mlkem-implicit-rejection).
+
+If all pass, each client that got this parameter set is `verified`, with the SHA-256 of the
+file as evidence. Then the process is looked up again: if its library has changed, or if
+anything on the way is not certain, the verdict stays `negotiated` and the report says why.
+
+| Vulnerability | Severity |
+|---|---|
+| the loaded library fails a check | medium |
+| it only takes malformed encapsulation keys | low |
+
+In TLS a server only encapsulates, with a new key each time. A failed decapsulation or
+rejection check is therefore not an attack on this server. It matters to any program that
+decapsulates with a long-lived key through the same file.
+
+**Not checked.** These end as "not checked":
+
+- programs without a shared OpenSSL: Go, Rust, Java, static builds, other TLS libraries,
+- a server that uses an OpenSSL provider module or engine,
+- containers with another C library, such as Alpine: their libcrypto does not start here,
+- a published container port, which belongs to Docker's proxy: scan the container's own
+  address,
+- a file that was replaced since the server started. That one is worth a look of its own:
+  the server still runs the old code.
+
+A TLS library compiled into the program next to a loaded OpenSSL would not be noticed.
+
+**Setup.** Linux only. To see another user's process, run it with sudo:
+
+```bash
+sudo env PQLATTE_OPENSSL="$PQLATTE_OPENSSL" "$(command -v pqlatte)" \
+  scan 127.0.0.1:443 -p tls-server-library -s scope.toml
+```
+
+The library is code from the server, so it never runs as root: under sudo it gets the
+rights of the user who called sudo.
 
 ## tls-x509
 

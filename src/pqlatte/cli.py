@@ -152,7 +152,7 @@ def _text(report: Report) -> str:
             span = f"{v.floor.value}..{v.ceiling.value}" + ("" if v.complete else " (incomplete)")
             peers = ",".join(f"{p}={x.value}" for p, x in sorted(v.per_peer.items()))
             lines.append(_row(r.target, r.pack, span, peers))
-        else:
+        if r.checks:
             checks = " | ".join(c.summary for c in r.checks)
             lines.append(_row(r.target, r.pack, r.checks_state, checks))
         lines += [

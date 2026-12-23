@@ -4,7 +4,10 @@ Interfaces may change in any 0.x release; what changed is listed here.
 
 ## Unreleased
 
+- `tls-server-library` finds the libcrypto that a running TLS server has loaded and tests
+  its ML-KEM. It is the first pack that reports `verified`. Linux, on the server itself.
 - An adapter for OpenSSL 3.5 and newer: ML-KEM, ML-DSA and SLH-DSA.
+- The text output shows the checks of a pack that has both a verdict and checks.
 
 ## 0.1.0 - 2026-12-23
 
