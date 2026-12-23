@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from pqlatte.engines import EngineUnavailable
+from pqlatte.engines import EngineUnavailable, TargetBlocked
 from pqlatte.engines.openssh import (
     ENV_BINARY,
     HostKey,
@@ -96,8 +96,8 @@ def test_engine_runs_ssh_hardened(tmp_path: Path) -> None:
         assert opt in argv
     assert "ConnectTimeout=4" in argv
     assert "KexAlgorithms=mlkem768x25519-sha256,x" in argv
-    assert argv[argv.index("-p") + 1] == "2222"
-    assert argv[-5:] == ["-l", "pqlatte", "--", "::1", "true"]
+    assert int(argv[argv.index("-p") + 1]) != 2222  # the relay's port
+    assert argv[-5:] == ["-l", "pqlatte", "--", "127.0.0.1", "true"]
 
 
 def test_engine_timeout_is_not_a_refusal(tmp_path: Path) -> None:
@@ -177,3 +177,10 @@ def test_no_host_key_without_a_key_exchange(tmp_path: Path) -> None:
     engine = OpenSSHEngine(fake_ssh(tmp_path, "10.6p2", body))
     assert engine.host_key("h", 22, ("ssh-ed25519",), 5) is None
     assert engine.algorithms("h", 22, 5) is None
+
+
+def test_a_blocked_address_is_an_error_not_an_answer(tmp_path: Path) -> None:
+    line = "debug1: kex_exchange_identification: banner line 0: Not allowed at this time"
+    engine = OpenSSHEngine(fake_ssh(tmp_path, "10.6p2", f"echo '{line}' >&2; exit 255"))
+    with pytest.raises(TargetBlocked, match="connections_per_minute"):
+        engine.key_exchange("h", 22, ("curve25519-sha256",), 5)

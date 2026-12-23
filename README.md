@@ -141,11 +141,16 @@ A harness is a small program per library; see
 
 The OpenSSL engine uses `$PQLATTE_OPENSSL` or `openssl` on `PATH` and refuses
 anything older than 3.5; the OpenSSH engine uses `$PQLATTE_SSH` or `ssh` and
-refuses anything older than 9.9. The SSH probe never authenticates: user
-config, keys, agent and all auth methods are off. `make engine` copies the
-lab's OpenSSL 3.5.10 and OpenSSH 10.6 clients to `.lab/bin/`. An ssh built without
-OpenSSL cannot talk to servers that only have RSA or ECDSA host keys; the result is
-then inconclusive, never a false ABSENT. The lab's client has both.
+refuses anything older than 9.9. The SSH probe never authenticates: a relay on
+loopback ends each connection after the key exchange, before ssh sends a user
+name, and user config, keys, agent and all auth methods are off. OpenSSH 9.8
+and newer still counts such connections (`PerSourcePenalties`, 1 s each) and
+blocks an address for a while above 15 s. The default 60 connections a minute
+stays below that; if a server blocks you, the pack fails with that reason, exit
+code 2. `make engine` copies the lab's OpenSSL 3.5.10 and OpenSSH 10.6 clients
+to `.lab/bin/`. An ssh built without OpenSSL cannot talk to servers that only
+have RSA or ECDSA host keys; the result is then inconclusive, never a false
+ABSENT. The lab's client has both.
 
 Network packs run against every network target given, so pick them with `-p`
 when a scan mixes TLS and SSH ports. Library packs (KEM, signatures) only take

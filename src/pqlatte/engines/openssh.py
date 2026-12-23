@@ -2,9 +2,9 @@
 
 Needs OpenSSH 9.9 or newer, the first release with mlkem768x25519-sha256.
 The binary is taken from ``$PQLATTE_SSH`` or, failing that, ``ssh`` on
-``PATH``. The client never authenticates: user config, keys, agent and every
-authentication method are switched off, so a scanned server learns nothing
-about the operator beyond the probe itself.
+``PATH``. The client never authenticates: a relay ends the connection after the
+key exchange, before any user name is sent. User config, keys, agent and every
+authentication method are switched off as well.
 """
 
 import base64
@@ -18,7 +18,8 @@ from functools import cached_property
 from pathlib import Path
 from typing import Protocol
 
-from pqlatte.engines import EngineUnavailable
+from pqlatte.engines import EngineUnavailable, TargetBlocked
+from pqlatte.engines.ssh_relay import HandshakeRelay
 
 ENV_BINARY = "PQLATTE_SSH"
 MIN_VERSION = (9, 9)
@@ -37,6 +38,7 @@ _LIST = re.compile(
     re.MULTILINE,
 )
 _PEER_LISTS = "debug2: peer server KEXINIT proposal\n"
+_BLOCKED = "banner line 0: Not allowed at this time"
 _COMPLETED = "SSH2_MSG_NEWKEYS received"
 _NO_KEX = "no matching key exchange method found"
 # Not key exchanges: extension and strict-KEX markers carried in the same list.
@@ -212,17 +214,28 @@ class OpenSSHEngine:
         return parse_ssh(self._connect(host, port, (f"KexAlgorithms={','.join(kex)}",), timeout_s))
 
     def _connect(self, host: str, port: int, options: tuple[str, ...], timeout_s: float) -> str:
-        """Output of one connection; empty if it timed out. The first -o of a name wins."""
+        """Output of one key exchange; empty if it timed out. The first -o of a name wins.
+
+        Goes through a relay that ends the connection before ssh asks for a
+        login. Raises TargetBlocked if the server refuses this address.
+        """
         args = ["-vv", "-F", "none"]
         for option in options:
             args += ["-o", option]
         args += [*_HARDENING, "-o", f"ConnectTimeout={max(1, int(timeout_s))}"]
-        args += ["-p", str(port), "-l", PROBE_USER, "--", host, "true"]
-        try:
-            proc = self._run(args, timeout_s=timeout_s + 1)
-        except subprocess.TimeoutExpired:
-            return ""
-        return proc.stdout + proc.stderr
+        with HandshakeRelay(host, port, timeout_s) as relay:
+            args += ["-p", str(relay.port), "-l", PROBE_USER, "--", "127.0.0.1", "true"]
+            try:
+                proc = self._run(args, timeout_s=timeout_s + 1)
+            except subprocess.TimeoutExpired:
+                return ""
+        if _BLOCKED in proc.stderr:
+            raise TargetBlocked(
+                "the server refuses connections from this address for now (OpenSSH "
+                "PerSourcePenalties); wait, then lower connections_per_minute"
+            )
+        failed = f"connect to {host} port {port}: {relay.error}\n" if relay.error else ""
+        return proc.stdout + proc.stderr + failed
 
     def _supported(self, kind: str) -> tuple[str, ...]:
         return tuple(self._run(["-Q", kind], timeout_s=10).stdout.split())
