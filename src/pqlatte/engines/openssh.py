@@ -1,4 +1,4 @@
-"""OpenSSH ``ssh -vv`` as an SSH key exchange engine.
+"""OpenSSH ``ssh -vv`` as an engine for SSH key exchanges and inventories.
 
 Needs OpenSSH 9.9 or newer, the first release with mlkem768x25519-sha256.
 The binary is taken from ``$PQLATTE_SSH`` or, failing that, ``ssh`` on
@@ -7,11 +7,15 @@ authentication method are switched off, so a scanned server learns nothing
 about the operator beyond the probe itself.
 """
 
+import base64
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
 from typing import Protocol
 
 from pqlatte.engines import EngineUnavailable
@@ -25,6 +29,14 @@ _KEX = re.compile(r"^debug1: kex: algorithm: (\S+)$", re.MULTILINE)
 _SERVER_KEX = re.compile(
     r"^debug2: peer server KEXINIT proposal\n^debug2: KEX algorithms: (\S*)$", re.MULTILINE
 )
+_SOFTWARE = re.compile(
+    r"^debug1: Remote protocol version \S+, remote software version (.+?)\s*$", re.MULTILINE
+)
+_LIST = re.compile(
+    r"^debug2: (KEX algorithms|host key algorithms|ciphers [a-z]+|MACs [a-z]+): (\S*)$",
+    re.MULTILINE,
+)
+_PEER_LISTS = "debug2: peer server KEXINIT proposal\n"
 _COMPLETED = "SSH2_MSG_NEWKEYS received"
 _NO_KEX = "no matching key exchange method found"
 # Not key exchanges: extension and strict-KEX markers carried in the same list.
@@ -32,7 +44,6 @@ _PSEUDO = re.compile(r"^(ext-info-[cs]|kex-strict-[cs]-v00@openssh\.com)$")
 
 # Never read user state or offer anything that identifies the operator.
 _HARDENING = (
-    "-F", "none",
     "-o", "BatchMode=yes",
     "-o", "StrictHostKeyChecking=no",
     "-o", "UserKnownHostsFile=/dev/null",
@@ -61,6 +72,35 @@ class KexResult:
     transcript: str
 
 
+@dataclass(frozen=True)
+class ServerAlgorithms:
+    """What a server lists in its KEXINIT, sent before anything is agreed."""
+
+    software: str | None
+    kex: tuple[str, ...]
+    host_keys: tuple[str, ...]
+    ciphers: tuple[str, ...]  # both directions together
+    macs: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class HostKey:
+    """A host key the server proved it holds by signing the key exchange."""
+
+    type: str  # "ssh-rsa", "ecdsa-sha2-nistp256"
+    bits: int | None  # RSA only: the other types have a fixed size
+
+
+class SshInventoryEngine(Protocol):
+    name: str
+
+    def algorithms(self, host: str, port: int, timeout_s: float) -> ServerAlgorithms | None: ...
+
+    def host_key(
+        self, host: str, port: int, algorithms: tuple[str, ...], timeout_s: float
+    ) -> HostKey | None: ...
+
+
 class SshEngine(Protocol):
     name: str
 
@@ -84,7 +124,7 @@ def parse_ssh(output: str) -> KexResult:
     m = _KEX.search(output)
     kex = m[1] if ok and m is not None and m[1] != "(no match)" else None
     s = _SERVER_KEX.search(output)
-    server = tuple(a for a in s[1].split(",") if a and not _PSEUDO.match(a)) if s else ()
+    server = _split(s[1]) if s else ()
     return KexResult(
         ok=ok and kex is not None,
         kex=kex,
@@ -92,6 +132,52 @@ def parse_ssh(output: str) -> KexResult:
         refused=_NO_KEX in output,
         transcript=output,
     )
+
+
+def _split(text: str) -> tuple[str, ...]:
+    return tuple(a for a in text.split(",") if a and not _PSEUDO.match(a))
+
+
+def parse_algorithms(output: str) -> ServerAlgorithms | None:
+    """The server's own lists from ``ssh -vv`` output; None if it sent none."""
+    before, found, peer = output.replace("\r\n", "\n").partition(_PEER_LISTS)
+    if not found:
+        return None
+    lists: dict[str, dict[str, None]] = {}  # a dict keeps the server's order
+    for kind, names in _LIST.findall(peer.partition("debug2: reserved")[0]):
+        lists.setdefault(kind.split()[0], {}).update(dict.fromkeys(_split(names)))
+    software = _SOFTWARE.search(before)
+    return ServerAlgorithms(
+        software=software[1] if software else None,
+        kex=tuple(lists.get("KEX", ())),
+        host_keys=tuple(lists.get("host", ())),
+        ciphers=tuple(lists.get("ciphers", ())),
+        macs=tuple(lists.get("MACs", ())),
+    )
+
+
+def _fields(blob: bytes) -> list[bytes]:
+    """RFC 4251 strings: a 4-byte length, then the bytes."""
+    out = []
+    while blob:
+        size = int.from_bytes(blob[:4])
+        if len(blob) < 4 + size:
+            raise ValueError("truncated SSH key")
+        out.append(blob[4 : 4 + size])
+        blob = blob[4 + size :]
+    return out
+
+
+def parse_known_host(line: str) -> HostKey:
+    """Parse a ``known_hosts`` line. Raises ValueError if it is not one."""
+    try:
+        _, key_type, encoded = line.split()[:3]
+        fields = _fields(base64.b64decode(encoded, validate=True))
+    except ValueError as exc:
+        raise ValueError(f"not a known_hosts line: {exc}") from None
+    # ssh-rsa: name, public exponent, modulus (RFC 4253, 6.6)
+    rsa = key_type == "ssh-rsa" and len(fields) == 3
+    return HostKey(key_type, int.from_bytes(fields[2]).bit_length() if rsa else None)
 
 
 class OpenSSHEngine:
@@ -123,11 +209,56 @@ class OpenSSHEngine:
     def key_exchange(
         self, host: str, port: int, kex: tuple[str, ...], timeout_s: float
     ) -> KexResult:
-        args = ["-vv", *_HARDENING, "-o", f"ConnectTimeout={max(1, int(timeout_s))}"]
-        args += ["-o", f"KexAlgorithms={','.join(kex)}", "-p", str(port), "-l", PROBE_USER]
-        args += ["--", host, "true"]
+        return parse_ssh(self._connect(host, port, (f"KexAlgorithms={','.join(kex)}",), timeout_s))
+
+    def _connect(self, host: str, port: int, options: tuple[str, ...], timeout_s: float) -> str:
+        """Output of one connection; empty if it timed out. The first -o of a name wins."""
+        args = ["-vv", "-F", "none"]
+        for option in options:
+            args += ["-o", option]
+        args += [*_HARDENING, "-o", f"ConnectTimeout={max(1, int(timeout_s))}"]
+        args += ["-p", str(port), "-l", PROBE_USER, "--", host, "true"]
         try:
             proc = self._run(args, timeout_s=timeout_s + 1)
         except subprocess.TimeoutExpired:
-            return KexResult(ok=False, kex=None, server_kex=(), refused=False, transcript="")
-        return parse_ssh(proc.stdout + proc.stderr)
+            return ""
+        return proc.stdout + proc.stderr
+
+    def _supported(self, kind: str) -> tuple[str, ...]:
+        return tuple(self._run(["-Q", kind], timeout_s=10).stdout.split())
+
+    @cached_property
+    def _everything(self) -> tuple[str, ...]:
+        """Options that offer all this build has, so an old server still agrees."""
+        kinds = {"KexAlgorithms": "kex", "Ciphers": "cipher", "MACs": "mac"}
+        return tuple(f"{o}={','.join(self._supported(q))}" for o, q in kinds.items())
+
+    @cached_property
+    def _host_key_algorithms(self) -> frozenset[str]:
+        return frozenset(self._supported("HostKeyAlgorithms"))
+
+    def algorithms(self, host: str, port: int, timeout_s: float) -> ServerAlgorithms | None:
+        return parse_algorithms(self._connect(host, port, (), timeout_s))
+
+    def host_key(
+        self, host: str, port: int, algorithms: tuple[str, ...], timeout_s: float
+    ) -> HostKey | None:
+        """The key behind ``algorithms``; None if this build cannot ask or got no answer.
+
+        ssh writes a key to known_hosts only after it checked the server's
+        signature, so the file is the proof. It lives for one connection.
+        """
+        usable = [a for a in algorithms if a in self._host_key_algorithms]
+        if not usable:
+            return None
+        with tempfile.TemporaryDirectory(prefix="pqlatte-") as tmp:
+            known = Path(tmp) / "known_hosts"
+            options = (
+                f"HostKeyAlgorithms={','.join(usable)}",
+                f"UserKnownHostsFile={known}",
+                "HashKnownHosts=no",
+                *self._everything,
+            )
+            self._connect(host, port, options, timeout_s)
+            lines = known.read_text().splitlines() if known.exists() else []
+        return parse_known_host(lines[0]) if lines else None
