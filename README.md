@@ -5,8 +5,9 @@ A framework for security researchers and auditors: test packs, engines and
 evidence-backed verdicts, so that "we support ML-KEM" becomes a claim you can
 prove or disprove on the wire and in the code.
 
-> Status: **pre-alpha (0.0.x)**. The [Limitations](https://github.com/evkir/pqlatte/blob/main/docs/methodology/limitations.md) say
-> what a result does not mean. Interfaces may change.
+> Status: **alpha (0.1)**. The [Limitations](https://github.com/evkir/pqlatte/blob/main/docs/methodology/limitations.md) say
+> what a result does not mean. Interfaces may change between 0.x releases, see the
+> [Changelog](https://github.com/evkir/pqlatte/blob/main/CHANGELOG.md).
 
 **[Documentation](https://github.com/evkir/pqlatte/blob/main/docs/README.md)** · [Packs](https://github.com/evkir/pqlatte/blob/main/docs/methodology/packs.md) ·
 [Writing a pack](https://github.com/evkir/pqlatte/blob/main/docs/architecture/writing-a-pack.md) ·
@@ -47,14 +48,14 @@ what a remote server runs.
 
 ## Install
 
-Python 3.12 or newer. PyPI has only a placeholder so far, so install from source:
+Python 3.12 or newer:
 
 ```bash
-git clone https://github.com/evkir/pqlatte && cd pqlatte
-uv venv && . .venv/bin/activate
-uv pip install -e .
+uv tool install pqlatte     # or: pipx install pqlatte
 pqlatte packs list
 ```
+
+The examples below use files from the repository, so run those from a clone of it.
 
 TLS packs need OpenSSL 3.5 or newer and SSH packs OpenSSH 9.9 or newer; see
 [Engines](https://github.com/evkir/pqlatte/blob/main/docs/methodology/scanning.md#engines).
@@ -131,6 +132,8 @@ CI verifies PQLatte's verdicts against them. See [lab/README.md](https://github.
 ## Development
 
 ```bash
+git clone https://github.com/evkir/pqlatte && cd pqlatte
+uv venv && . .venv/bin/activate
 uv pip install -e ".[dev]"
 git config core.hooksPath .githooks   # commit gate: ruff, mypy, pytest
 ```
