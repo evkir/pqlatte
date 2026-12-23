@@ -114,7 +114,12 @@ class KemHarness:
         try:
             self._stdin.write((" ".join(words) + "\n").encode("ascii"))
         except OSError as exc:
-            raise HarnessError(f"harness closed its input: {exc}") from exc
+            # The pipe breaks when the harness exits before it reads; say so.
+            try:
+                rc = self._proc.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                raise HarnessError(f"harness closed its input: {exc}") from exc
+            raise HarnessError(f"harness exited (rc={rc})") from exc
 
     def request(self, *words: str) -> list[str]:
         self._send(*words)
