@@ -7,7 +7,7 @@ from typing import Annotated
 
 import typer
 
-from pqlatte import __version__, packs, targets
+from pqlatte import __version__, bench, packs, targets
 from pqlatte.cbom import to_cbom
 from pqlatte.html_report import to_html
 from pqlatte.report import Report, to_sarif
@@ -326,3 +326,42 @@ def report_(
     except (OSError, ValueError) as exc:
         raise typer.BadParameter(f"not a PQLatte JSON report: {exc}", param_hint="FILE") from None
     _write(report, fmt, output, {n: c.info for n, c in packs.load_packs().packs.items()})
+
+
+class BenchFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+
+
+@app.command("bench")
+def bench_(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
+    names: Annotated[
+        list[str],
+        typer.Argument(metavar="TARGETS", help="harness:<command> or sig-harness:<command>"),
+    ],
+    sets: Annotated[
+        list[str] | None,
+        typer.Option("--set", help="Parameter set, e.g. 768 (repeat); default all."),
+    ] = None,
+    seconds: Annotated[float, typer.Option(min=0, help="Time per operation, s.")] = 1.0,
+    timeout: Annotated[float, typer.Option(min=0.1, help="For one answer, s.")] = 60.0,
+    fmt: Annotated[BenchFormat, typer.Option("--format", "-f")] = BenchFormat.TEXT,
+    output: OutputOption = None,
+) -> None:
+    """Measure libraries: time per operation, CPU, memory and sizes.
+
+    Exit codes: 0 measured, 2 a harness did not start or a wrong option,
+    5 something could not be measured.
+    """
+    try:
+        result = bench.run(names, sets, seconds, timeout)
+    except (bench.EngineUnavailable, bench.HarnessError, ValueError) as exc:
+        raise typer.BadParameter(str(exc), param_hint="TARGETS") from None
+    text = bench.to_text(result)
+    rendered = text if fmt is BenchFormat.TEXT else result.model_dump_json(indent=2) + "\n"
+    if output is None:
+        typer.echo(rendered, nl=False)
+    else:
+        output.write_text(rendered, encoding="utf-8")
+    if any(r.note for r in result.results):
+        raise typer.Exit(code=EXIT_UNASSESSED)

@@ -1,10 +1,13 @@
+import json
 import shlex
 import sys
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
 from pqlatte import bench
+from pqlatte.cli import EXIT_UNASSESSED, app
 from pqlatte.engines.harness import HarnessError
 from pqlatte.engines.kem_harness import KemHarness
 
@@ -115,6 +118,40 @@ def test_cpu_model(tmp_path: Path) -> None:
     info.write_text("processor\t: 0\nmodel name\t: Test CPU @ 1 GHz\n", encoding="utf-8")
     assert bench.cpu_model(info) == "Test CPU @ 1 GHz"
     assert bench.cpu_model(tmp_path / "missing")
+
+
+runner = CliRunner()
+
+
+def test_cli_text() -> None:
+    result = runner.invoke(app, ["bench", target("sig"), "--set", "44", "--seconds", "0"])
+    assert result.exit_code == 0
+    assert "ML-DSA-44  fake     verify" in result.stdout
+    assert "public key 2 B, signature 4 B, harness process peak 2.0 MiB" in result.stdout
+
+
+def test_cli_json_file(tmp_path: Path) -> None:
+    out = tmp_path / "b.json"
+    args = ["--set", "512", "--seconds", "0", "-f", "json", "-o", str(out)]
+    result = runner.invoke(app, ["bench", target("kem", "untimed"), *args])
+    assert result.exit_code == EXIT_UNASSESSED
+    doc = json.loads(out.read_text(encoding="utf-8"))
+    assert doc["results"][0]["note"] == "harness refused: bench: op"
+    assert bench.Benchmark.model_validate(doc).seconds == 0
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["example.com"], "not a harness target"),
+        (["harness:/nonexistent"], "cannot start harness"),
+        ([target("kem"), "--set", "44"], "no target has"),
+    ],
+)
+def test_cli_errors(args: list[str], message: str) -> None:
+    result = runner.invoke(app, ["bench", *args])
+    assert result.exit_code == 2
+    assert message in result.output
 
 
 def test_a_harness_that_is_not_one() -> None:
