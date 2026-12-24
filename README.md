@@ -5,7 +5,7 @@ A framework for security researchers and auditors: test packs, engines and
 evidence-backed verdicts, so that "we support ML-KEM" becomes a claim you can
 prove or disprove on the wire and in the code.
 
-> Status: **alpha (0.1)**. The [Limitations](https://github.com/evkir/pqlatte/blob/main/docs/methodology/limitations.md) say
+> Status: **alpha (0.2)**. The [Limitations](https://github.com/evkir/pqlatte/blob/main/docs/methodology/limitations.md) say
 > what a result does not mean. Interfaces may change between 0.x releases, see the
 > [Changelog](https://github.com/evkir/pqlatte/blob/main/CHANGELOG.md).
 
