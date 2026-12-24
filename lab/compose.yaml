@@ -36,6 +36,18 @@ x-openssl-355: &openssl-355
   image: pqlatte-lab/openssl:3.5.5
   pull_policy: never
 
+# On the host's network and with the caller's user id: the tls-server-library pack
+# has to reach the server's process, not Docker's proxy, and to read its memory
+# map without root. Listens on 127.0.0.1 only, like every other target.
+x-openssl-shared: &openssl-shared
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  network_mode: host
+  user: "${LAB_UID:-1000}:${LAB_GID:-1000}"
+  tmpfs: ["/srv/tls:mode=1777"]
+  pull_policy: never
+
 x-build-ssh-1062: &build-ssh-1062
   context: ./ssh-openssh
   args:
@@ -152,6 +164,34 @@ services:
       timeout: 3s
       retries: 5
     ports: ["127.0.0.1:14454:4433"]
+
+  # --- The library behind the server (tls-server-library pack).
+
+  tls-library-sound:
+    <<: *openssl-shared
+    image: pqlatte-lab/openssl-shared:3.5.10
+    build:
+      context: ./tls-openssl-shared
+      args:
+        OPENSSL_VERSION: "3.5.10"
+        OPENSSL_SHA256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+    environment:
+      LISTEN: "127.0.0.1:14461"
+      TLS_GROUPS: "SecP384r1MLKEM1024:X25519MLKEM768/X25519"
+
+  # The same server on a libcrypto that we broke: no handshake shows it.
+  tls-library-broken:
+    <<: *openssl-shared
+    image: pqlatte-lab/openssl-shared:3.5.10-tail
+    build:
+      context: ./tls-openssl-shared
+      args:
+        OPENSSL_VERSION: "3.5.10"
+        OPENSSL_SHA256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+        TAIL: "32"
+    environment:
+      LISTEN: "127.0.0.1:14462"
+      TLS_GROUPS: "SecP384r1MLKEM1024:X25519MLKEM768/X25519"
 
   # --- Key-share checks (tls-key-share-checks pack): wolfSSL's example server.
   # All three negotiate ML-KEM; they differ in what they check first.

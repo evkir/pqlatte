@@ -125,4 +125,5 @@ def test_unknown_group_is_an_error() -> None:
 def test_pack_is_registered_and_opt_in() -> None:
     packs = load_packs().packs
     assert packs["tls-key-share-checks"] is TlsKeyShareChecksPack
-    assert [n for n, c in packs.items() if c.opt_in] == ["tls-key-share-checks"]
+    opt_in = [n for n, c in packs.items() if c.opt_in]
+    assert opt_in == ["tls-key-share-checks", "tls-server-library"]

@@ -12,9 +12,16 @@ It does not show that an organisation has no post-quantum cryptography.
 and broken in AVX2: wolfSSL 5.9.1 is. Test the build you ship, on the processor you ship
 it to.
 
-**Library checks and network checks are not connected.** That a server negotiates ML-KEM
-and that you tested a library with the same version are two separate facts. This is why
-no built-in pack reports [`verified`](../architecture/evidence-and-verdicts.md).
+**Library checks and network checks are connected in one place only.** That a server
+negotiates ML-KEM and that you tested a library with the same version are two separate
+facts. Only [`tls-server-library`](packs.md#tls-server-library) joins them, and only on
+the server itself. No other built-in pack reports
+[`verified`](../architecture/evidence-and-verdicts.md).
+
+**`verified` is about ML-KEM and one file.** It says that the libcrypto the server has
+loaded passed these tests, in another process on the same machine. It does not cover the
+server's own code, its certificate, its random numbers or side channels, and it trusts the
+operating system: whoever controls the server can fool it.
 
 **Vectors and bit flips find known kinds of mistakes.** A pass is not a proof of
 correctness and not a FIPS 140 validation.

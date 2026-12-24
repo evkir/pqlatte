@@ -50,7 +50,14 @@ class Timing:
 
 
 class LineHarness:
-    def __init__(self, argv: list[str], timeout_s: float = 10.0) -> None:
+    def __init__(
+        self,
+        argv: list[str],
+        timeout_s: float = 10.0,
+        *,
+        env: dict[str, str] | None = None,
+        user: int | None = None,  # for root: the user (and group) id to run as
+    ) -> None:
         if not argv:
             raise ValueError("empty harness command")
         self.argv = argv
@@ -62,6 +69,10 @@ class LineHarness:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 bufsize=0,
+                env=env,
+                user=user,
+                group=user,
+                extra_groups=None if user is None else [],
             )
         except OSError as exc:
             raise EngineUnavailable(f"cannot start harness {argv[0]!r}: {exc}") from exc
@@ -78,6 +89,10 @@ class LineHarness:
         self._out.register(self._stdout, selectors.EVENT_READ)
         self._in = selectors.DefaultSelector()
         self._in.register(self._stdin, selectors.EVENT_WRITE)
+
+    @property
+    def pid(self) -> int:
+        return self._proc.pid
 
     def __enter__(self) -> Self:
         return self

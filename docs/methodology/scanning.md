@@ -7,7 +7,7 @@ test suite, some of them against the [lab](../../lab/README.md).
 
 | Needed for | Program | Taken from |
 |---|---|---|
-| `tls-pq-negotiation`, `tls-x509`, `tls-inventory` | OpenSSL 3.5 or newer | `$PQLATTE_OPENSSL`, else `openssl` on `PATH` |
+| `tls-pq-negotiation`, `tls-x509`, `tls-inventory`, `tls-server-library` | OpenSSL 3.5 or newer | `$PQLATTE_OPENSSL`, else `openssl` on `PATH` |
 | `ssh-pq-kex`, `ssh-inventory` | OpenSSH 9.9 or newer | `$PQLATTE_SSH`, else `ssh` on `PATH` |
 | `tls-key-share-checks` | tlsfuzzer | the command in `$PQLATTE_TLSFUZZER` |
 | library packs | a [harness](../architecture/writing-a-harness.md) | the target itself |

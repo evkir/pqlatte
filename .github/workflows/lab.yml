@@ -49,7 +49,7 @@ jobs:
       - name: Build targets
         run: docker compose -f lab/compose.yaml --profile kem --profile tools build
       - name: Start targets
-        run: docker compose -f lab/compose.yaml up -d --wait --wait-timeout 120
+        run: LAB_UID=$(id -u) LAB_GID=$(id -g) docker compose -f lab/compose.yaml up -d --wait --wait-timeout 120
       - name: Verify against ground truth
         run: make verify
       - name: Attack packs against the lab

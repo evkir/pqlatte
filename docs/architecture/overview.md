@@ -34,7 +34,8 @@ targets ─► scope ─► packs ─► engines ─► evidence ─► findings
 | Evidence model | `src/pqlatte/evidence.py`, `src/pqlatte/verdict.py`, `src/pqlatte/vuln.py` | what may be claimed; see [Evidence and verdicts](evidence-and-verdicts.md) |
 | Protocol logic | `src/pqlatte/tls.py`, `src/pqlatte/ssh.py`, `src/pqlatte/pki.py`, `src/pqlatte/keyshare.py` | reads results; no input or output of its own |
 | Library checks | `src/pqlatte/rejection.py`, `src/pqlatte/wycheproof.py`, `src/pqlatte/mldsa.py`, `src/pqlatte/slhdsa.py` | the checks behind the library packs |
-| Adapter | `src/pqlatte/adapters/liboqs.py` | connects liboqs, in a process of its own |
+| Adapters | `src/pqlatte/adapters/` | connect OpenSSL and liboqs, each in a process of its own |
+| Server process | `src/pqlatte/server_process.py` | which library file the server at an address has loaded |
 
 ## Decisions
 

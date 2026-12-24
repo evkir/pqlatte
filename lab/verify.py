@@ -7,9 +7,10 @@ ground_truth.json, then build verdicts with pqlatte's own classifier and
 engine and compare those too. Harness
 suites (kem-harness, sig-wycheproof, sig-slhdsa): run the suite's pack against each target's harness
 command and compare every level's digest and the vulnerability flag. Check
-suites (tls-key-share, tls-x509, tls-inventory, ssh-inventory): run the pack
-against the server's published port and compare every profile's digest and the
-vulnerability ids.
+suites (tls-key-share, tls-x509, tls-inventory, ssh-inventory,
+tls-server-library): run the pack against the server's published port and
+compare every profile's digest, the vulnerability ids and, if the pack gives
+one, the verdict range.
 Exit 0 only if everything matches; exit 2 if the lab is not running.
 
 Usage (lab running):  make verify
@@ -25,7 +26,13 @@ from pathlib import Path
 from typing import Any
 
 from pqlatte import ssh, tls
-from pqlatte.builtin_packs import ssh_inventory, tls_inventory, tls_key_share, tls_x509
+from pqlatte.builtin_packs import (
+    ssh_inventory,
+    tls_inventory,
+    tls_key_share,
+    tls_server_library,
+    tls_x509,
+)
 from pqlatte.builtin_packs._harness import level_digests
 from pqlatte.engine import aggregate
 from pqlatte.evidence import Evidence, Finding
@@ -47,6 +54,7 @@ DIGESTS: dict[str, Callable[[tuple[Evidence, ...]], dict[str, str]]] = {
     "tls-x509": tls_x509.digests,
     "tls-inventory": tls_inventory.digests,
     "ssh-inventory": ssh_inventory.digests,
+    "tls-server-library": tls_server_library.digests,
 }
 
 
@@ -136,6 +144,13 @@ def verify_checks(suite: dict[str, Any]) -> int:
         failures += not good
         hint = "" if good else f"  want {spec['vulnerabilities']}"
         print(f"{'ok ' if good else 'BAD'} {target:<26} vulnerabilities={ids}{hint}")
+        if "verdict" in spec:
+            tv = run.verdict
+            seen = f"{tv.floor}..{tv.ceiling}" if tv and tv.complete else "none or incomplete"
+            want = f"{spec['verdict']['floor']}..{spec['verdict']['ceiling']}"
+            failures += seen != want
+            hint = "" if seen == want else f"  want {want}"
+            print(f"{'ok ' if seen == want else 'BAD'} {target:<26} verdict {seen}{hint}")
     return failures
 
 

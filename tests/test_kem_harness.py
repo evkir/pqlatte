@@ -139,3 +139,10 @@ def test_missing_binary() -> None:
 def test_empty_command() -> None:
     with pytest.raises(ValueError, match="empty"):
         KemHarness([])
+
+
+def test_environment_of_the_harness() -> None:
+    script = 'read x; echo "ok $(printf %s "$WHO" | od -An -tx1 | tr -d " \\n")"; read x'
+    with KemHarness(["/bin/sh", "-c", script], env={"PATH": "/usr/bin:/bin", "WHO": "me"}) as h:
+        assert h.pid > 0
+        assert h.request("x") == [b"me".hex()]
