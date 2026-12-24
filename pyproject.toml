@@ -82,7 +82,7 @@ xfail_strict = true
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests", "examples/custom-pack"]
+src = ["src", "tests", "examples/custom-pack", "examples/securagen-lab"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "S", "BLE", "PT", "C4", "PL", "TID"]
