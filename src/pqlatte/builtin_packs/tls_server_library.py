@@ -23,9 +23,14 @@ from collections.abc import Callable, Iterator
 from typing import ClassVar, Protocol
 
 from pqlatte import rejection, server_process, targets, wycheproof
-from pqlatte.builtin_packs.tls_negotiation import DEFAULT_PORT, PROFILES, TlsPqNegotiationPack
+from pqlatte.builtin_packs.tls_negotiation import (
+    DEFAULT_PORT,
+    PROFILES,
+    NegotiationEngine,
+    TlsPqNegotiationPack,
+)
 from pqlatte.engines.harness import HarnessError
-from pqlatte.engines.openssl import OpenSSLEngine, TlsEngine
+from pqlatte.engines.openssl import OpenSSLEngine
 from pqlatte.engines.server_library import open_library
 from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
 from pqlatte.fo import Scheme
@@ -114,7 +119,7 @@ class TlsServerLibraryPack(AttackPack):
 
     def __init__(
         self,
-        engine_factory: Callable[[], TlsEngine] = OpenSSLEngine,
+        engine_factory: Callable[[], NegotiationEngine] = OpenSSLEngine,
         find: Finder = server_process.find,
         check: Callable[[Server, list[int], float], list[Evidence]] = check_library,
     ) -> None:

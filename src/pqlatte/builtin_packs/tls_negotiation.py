@@ -3,18 +3,22 @@
 One forced probe (PQ as the only group) tells whether the server can do PQ at
 all. Then each realistic client profile is replayed and the selected group is
 classified: PQ selected is NEGOTIATED, classical selected is SUPPORTED if the
-forced probe passed and ABSENT if the server refused it.
+forced probe passed and ABSENT if the server refused it. A refusal counts only
+if the server is known to work: it said it lacks TLS 1.3, or it completed another
+handshake, or it answers TLS 1.2.
 """
 
 from collections.abc import Callable, Iterator
-from typing import ClassVar
+from typing import ClassVar, Protocol
 
 from pqlatte import targets, tls
 from pqlatte.clients import CLIENTS
-from pqlatte.engines.openssl import Handshake, OpenSSLEngine, TlsEngine
+from pqlatte.engines.openssl import Handshake, OpenSSLEngine, SuiteEngine, TlsEngine
 from pqlatte.evidence import Evidence, EvidenceKind, Finding
 from pqlatte.packs import AttackPack, PackInfo, RunContext, Surface
 from pqlatte.scope import Activity
+from pqlatte.tls import REFUSALS
+from pqlatte.tls_suites import Version
 
 DEFAULT_PORT = 443
 # Every PQ group OpenSSL 3.5 knows, hybrids first. Offering only X25519MLKEM768
@@ -27,8 +31,6 @@ FORCED = tls.offer(
     "MLKEM1024",
     "MLKEM512",
 )
-# Fatal alerts that mean "no common group" rather than a broken peer.
-REFUSALS = frozenset({"handshake_failure", "insufficient_security"})
 
 # Synthetic client orders, for cases no default client covers. Each keeps
 # P-256 and P-384 as classical fallbacks, as real stacks do, so a server
@@ -61,6 +63,17 @@ def pq_capability(hs: Handshake) -> bool | None:
     if hs.peer_alert in REFUSALS:
         return False
     return None
+
+
+class NegotiationEngine(TlsEngine, SuiteEngine, Protocol):
+    """Handshakes by group, and a TLS 1.2 hello for servers that refuse all of those."""
+
+
+def answers_tls12(engine: SuiteEngine, host: str, port: int, timeout_s: float) -> bool:
+    """The server speaks TLS, if only an older version."""
+    suites = engine.suites(Version.TLS1_2)
+    seen = engine.select(host, port, Version.TLS1_2, suites, timeout_s)
+    return seen.version is not None or seen.peer_alert == "protocol_version"
 
 
 def capability_evidence(hs: Handshake, engine: str) -> Evidence:
@@ -98,7 +111,7 @@ class TlsPqNegotiationPack(AttackPack):
     activity: ClassVar[Activity] = Activity.DISCOVERY
     default_port: ClassVar[int | None] = DEFAULT_PORT
 
-    def __init__(self, engine_factory: Callable[[], TlsEngine] = OpenSSLEngine) -> None:
+    def __init__(self, engine_factory: Callable[[], NegotiationEngine] = OpenSSLEngine) -> None:
         self._engine_factory = engine_factory
 
     def run(self, ctx: RunContext) -> Iterator[Finding]:
@@ -110,19 +123,31 @@ class TlsPqNegotiationPack(AttackPack):
 
         ctx.before_connection()
         forced = engine.handshake(host, port, FORCED, ctx.timeout_s)
-        capable = pq_capability(forced)
-        proof = None if capable is None else capability_evidence(forced, engine.name)
+        seen: list[tls.Observation] = []
         for peer in ctx.peer_profiles:
             offer = self.profiles[peer]
             ctx.before_connection()
             hs = engine.handshake(host, port, offer, ctx.timeout_s)
-            obs = tls.Observation(
-                peer_profile=peer,
-                offered=offer.groups,
-                key_shares=offer.key_shares,
-                ok=hs.ok,
-                group=hs.group,
-                hrr=hs.hrr,
-                engine=engine.name,
+            seen.append(
+                tls.Observation(
+                    peer_profile=peer,
+                    offered=offer.groups,
+                    key_shares=offer.key_shares,
+                    ok=hs.ok,
+                    group=hs.group,
+                    hrr=hs.hrr,
+                    alert=hs.peer_alert,
+                    engine=engine.name,
+                )
             )
+
+        capable = pq_capability(forced)
+        works = forced.peer_alert == "protocol_version" or any(o.ok for o in seen)
+        if capable is False and not works:
+            # Everything was refused. Without a sign of life that proves nothing.
+            ctx.before_connection()
+            if not answers_tls12(engine, host, port, ctx.timeout_s):
+                capable = None
+        proof = None if capable is None else capability_evidence(forced, engine.name)
+        for obs in seen:
             yield tls.classify(ctx.target, obs, capable, proof)

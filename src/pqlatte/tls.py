@@ -59,6 +59,11 @@ def canonical(group: str) -> str:
     return _SAME_GROUP.get(group, group)
 
 
+# Fatal alerts that say the server found no group, suite or version to its liking,
+# rather than that something broke.
+REFUSALS = frozenset({"handshake_failure", "insufficient_security", "protocol_version"})
+
+
 @dataclass(frozen=True)
 class Offer:
     """The key-exchange part of a ClientHello.
@@ -97,6 +102,8 @@ class Observation(BaseModel):
     ok: bool
     group: str | None = None
     hrr: bool = False
+    # Fatal alert of the server that ended the handshake, if it sent one.
+    alert: str | None = None
     engine: str = "openssl-s_client"
     # Names that count as post-quantum for this protocol (TLS groups by default;
     # pqlatte.ssh passes its KEX names).
@@ -109,6 +116,10 @@ class Observation(BaseModel):
     @property
     def pq_selected(self) -> bool:
         return self.ok and self.group in self.pq_names
+
+    @property
+    def refused(self) -> bool:
+        return not self.ok and self.alert in REFUSALS
 
 
 def parse_probe(line: str, peer_profile: str, offered: tuple[str, ...]) -> Observation:
@@ -137,6 +148,8 @@ def classify(
     ``pq_capable`` is the result of the forced probe: True if the target
     completed a handshake with PQ as the only offered group, False if it
     refused, None if that probe was not run or was inconclusive.
+    A peer that the server refused with an alert got no PQ either, so it is
+    judged like one that got a classical group, and the finding says so.
     ``capability_evidence`` records that probe; it is attached to SUPPORTED
     and ABSENT findings, the two verdicts that rest on it.
     """
@@ -151,10 +164,13 @@ def classify(
     }
     if obs.key_shares:
         data["key_shares"] = list(obs.key_shares)
+    if obs.alert is not None:
+        data["alert"] = obs.alert
+    refusal = f"the server refused this client ({obs.alert})" if obs.refused else None
     ev = Evidence(
         kind=EvidenceKind.SELECTED_GROUP if obs.ok else EvidenceKind.ERROR,
         engine=obs.engine,
-        summary=f"selected {obs.group or 'none'}" + (" after HRR" if obs.hrr else ""),
+        summary=refusal or f"selected {obs.group or 'none'}" + (" after HRR" if obs.hrr else ""),
         data=data,
     )
 
@@ -172,10 +188,13 @@ def classify(
 
     if obs.pq_selected:
         return finding(Verdict.NEGOTIATED)
-    if not obs.ok:
-        return finding(Verdict.INCONCLUSIVE, "handshake did not complete")
+    if not obs.ok and refusal is None:
+        why = f" ({obs.alert})" if obs.alert else ""
+        return finding(Verdict.INCONCLUSIVE, f"handshake did not complete{why}")
     if pq_capable is True:
-        return finding(Verdict.SUPPORTED)
+        return finding(Verdict.SUPPORTED, refusal)
     if pq_capable is False:
-        return finding(Verdict.ABSENT)
+        return finding(Verdict.ABSENT, refusal)
+    if refusal is not None:
+        return finding(Verdict.INCONCLUSIVE, f"{refusal}; PQ capability unknown")
     return finding(Verdict.INCONCLUSIVE, "classical group selected; PQ capability unknown")

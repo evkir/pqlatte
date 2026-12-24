@@ -26,6 +26,12 @@ can do it. Then each client is replayed with its own group order and key shares:
 Firefox, three Go versions, OpenSSL and Java, and three made-up orders that no default
 client covers.
 
+A client that the server refuses with an alert did not get post-quantum either: it is
+`absent` or `supported`, by what the server can do, and the report names the alert. If the
+server refuses every one of these connections, that proves nothing by itself. Then it has
+to say that it lacks TLS 1.3, or answer one TLS 1.2 connection, before it counts as
+`absent`.
+
 **Vulnerabilities.** None. The result is a [verdict range](../architecture/evidence-and-verdicts.md).
 
 **Not checked.** Only the group order and key shares are the client's
