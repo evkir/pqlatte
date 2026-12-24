@@ -14,7 +14,7 @@ from functools import cached_property
 from typing import Protocol
 
 from pqlatte.engines import EngineUnavailable, NetworkEngine
-from pqlatte.tls import Offer
+from pqlatte.tls import GROUPS, Offer
 from pqlatte.tls_suites import TLS13_SUITES, Suite, Version, parse_suites
 
 ENV_BINARY = "PQLATTE_OPENSSL"
@@ -200,6 +200,18 @@ _FLAG = {
     Version.TLS1_2: "-tls1_2",
     Version.TLS1_3: "-tls1_3",
 }
+# s_client offers eight groups by default. A server that takes none of them, say
+# SecP384r1MLKEM1024 alone, would look as if it lacked the version or the certificate
+# in question. Key shares as by default; the last three are brainpool up to TLS 1.2.
+_ALL_GROUPS = [
+    "-groups",
+    ":".join(
+        [
+            groups_arg(Offer(GROUPS, ("X25519MLKEM768", "X25519"))),
+            *(f"brainpoolP{n}r1" for n in (256, 384, 512)),
+        ]
+    ),
+]
 _EVERYTHING = "ALL:COMPLEMENTOFALL:@SECLEVEL=0"
 
 
@@ -260,7 +272,7 @@ class OpenSSLEngine:
         certificate. s_client does not stop at a chain it cannot verify, and
         it sends SNI for host names.
         """
-        args = ["-showcerts", "-msg"]
+        args = ["-showcerts", "-msg", *_ALL_GROUPS]
         args += ["-cipher", "ALL:!aNULL:@SECLEVEL=0", "-sigalgs", ":".join(sigalgs)]
         try:
             output = self._connect(host, port, args, timeout_s)
@@ -288,7 +300,7 @@ class OpenSSLEngine:
     ) -> Selection:
         """Offer ``suites`` in ``version`` alone and see which one the server takes."""
         names = ":".join(s.name for s in suites)
-        args = [_FLAG[version], "-msg", *self._providers]
+        args = [_FLAG[version], "-msg", *_ALL_GROUPS, *self._providers]
         if version is Version.TLS1_3:
             args += ["-ciphersuites", names]
         else:

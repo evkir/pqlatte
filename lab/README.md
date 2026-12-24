@@ -95,6 +95,7 @@ keys and dates differ on every start and the ground truth lists only algorithms.
 | `tls-x509-classical` | 14451 | TLS 1.2 and 1.3, `s_server` defaults, ECDSA key | 7 + 3 suites, the 8 default groups, no vulnerability |
 | `tls-classical` | 14434 | TLS 1.3 only, X25519 and P-256 | 3 suites, 2 groups, the other versions refused |
 | `tls-pq-p384` | 14438 | TLS 1.3 only, SecP384r1MLKEM1024 and P-384 | 3 suites, 2 groups, the other versions refused |
+| `tls-pq-1024-only` | 14439 | TLS 1.3 only, SecP384r1MLKEM1024 and MLKEM1024 | 3 suites, 2 groups, although Chrome or OpenSSL cannot connect by default |
 | `ssh-legacy` | 12225 | RSA-1024 and Ed25519 keys, `ssh-rsa`, group1, 3des-cbc, hmac-md5 | **four vulnerabilities** |
 | `ssh-openssh-9.6`, `ssh-openssh-10.6` | 12221, 12222 | release defaults | no vulnerability |
 

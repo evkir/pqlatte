@@ -16,6 +16,10 @@ from pqlatte.tls import GROUPS, Offer, canonical, offer
 from pqlatte.tls_suites import TLS13_SUITES, Version
 
 FIXTURES = Path(__file__).parent / "fixtures" / "s_client"
+# Every group, or a server that takes none of s_client's default ones refuses the
+# hello for a reason that has nothing to do with its suites or certificates.
+GROUPS_SENT = f"-groups *X25519MLKEM768:{':'.join(GROUPS[1:6])}:*X25519:{':'.join(GROUPS[7:])}"
+GROUPS_SENT += ":brainpoolP256r1:brainpoolP384r1:brainpoolP512r1"
 
 
 COMPLETE_REPORT = """\
@@ -221,6 +225,7 @@ def test_certificates_asks_for_the_signature_algorithms(tmp_path: Path) -> None:
     assert "-connect [::1]:443" in args
     assert "-sigalgs mldsa65:mldsa87" in args
     assert "!aNULL" in args
+    assert GROUPS_SENT in args
 
 
 def test_certificates_timeout(tmp_path: Path) -> None:
@@ -270,11 +275,12 @@ def test_select_offers_one_version(tmp_path: Path) -> None:
     names = "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256"
     argv = (tmp_path / "argv").read_text()
     assert "-tls1_3 -msg" in argv
+    assert GROUPS_SENT in argv
     assert f"-ciphersuites {names}" in argv
     seen = engine.select("h", 443, Version.SSL3, TLS13_SUITES[:1], 5)
     assert seen.version is Version.SSL3
     argv = (tmp_path / "argv").read_text()
-    assert "-ssl3 -msg -provider legacy" in argv
+    assert f"-ssl3 -msg {GROUPS_SENT} -provider legacy" in argv
     assert "-cipher TLS_AES_256_GCM_SHA384:@SECLEVEL=0" in argv
 
 

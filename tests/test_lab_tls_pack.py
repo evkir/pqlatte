@@ -66,6 +66,16 @@ def test_pack_matches_ground_truth(name: str) -> None:
     )
 
 
+@pytest.mark.lab
+@needs_lab
+def test_a_server_that_refuses_most_clients_is_still_judged() -> None:
+    # tls-pq-1024-only: no group that Chrome offers.
+    ctx = RunContext(target="127.0.0.1:14439", peer_profiles=("chrome-158", "go-1.26"))
+    chrome, go = TlsPqNegotiationPack().run(ctx)
+    assert (chrome.verdict, go.verdict) == (Verdict.SUPPORTED, Verdict.NEGOTIATED)
+    assert chrome.reason == "the server refused this client (handshake_failure)"
+
+
 SCOPE = str(Path(__file__).parents[1] / "lab" / "scope.toml")
 LEVEL = {"absent": "error", "supported": "warning", "negotiated": "none"}
 

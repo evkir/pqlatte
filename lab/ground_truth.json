@@ -680,6 +680,18 @@
             "tls1.3-groups": "groups SecP384r1MLKEM1024 secp384r1"
           },
           "vulnerabilities": []
+        },
+        "tls-pq-1024-only": {
+          "port": 14439,
+          "expect": {
+            "ssl3": "refused",
+            "tls1.0": "refused",
+            "tls1.1": "refused",
+            "tls1.2": "refused",
+            "tls1.3": "passed TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384 TLS_CHACHA20_POLY1305_SHA256",
+            "tls1.3-groups": "groups MLKEM1024 SecP384r1MLKEM1024"
+          },
+          "vulnerabilities": []
         }
       }
     },
