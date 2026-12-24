@@ -55,7 +55,10 @@ images, which hold only 4 different libcrypto files: 11 images share one file. T
 `postgres` is not in the table: PQLatte does not speak its way of starting TLS. For more
 products and versions, and since when they support ML-KEM, see
 [pqstatus](https://pypi.org/project/pqstatus/). It does not say that it tests changed
-ciphertexts or malformed keys, which is what this page adds.
+ciphertexts or malformed keys, which is what this page adds. Whether an image negotiates
+X25519MLKEM768 has been measured for far more images than here, by
+[pqc-container-readiness](https://github.com/Srimukh99/pqc-container-readiness): 2,613 of
+them at default settings. Its README does not mention tests of the library's ML-KEM.
 
 The first run found a bug in PQLatte itself: HAProxy 3.5 locks itself into an empty
 directory, and 0.2.0 reports it as "not checked".

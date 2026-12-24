@@ -74,8 +74,11 @@ machine where the server runs. pq-doctor and pqtrace recognise more kinds of pro
   industrial ones. QU.I.R.K. and qProbe's
   sibling qScan also read source code, and QU.I.R.K. covers cloud services and
   containers.
-- **Around the scan**: qryx signs its evidence and shows trends, pqaudit compares with an
-  earlier scan, QU.I.R.K. writes a migration roadmap. PQLatte does none of this.
+- **Around the scan**: qryx signs its evidence and shows trends, pq-doctor signs an
+  attestation for a supplier or an auditor, pqaudit compares with an earlier scan,
+  QU.I.R.K. writes a migration roadmap, and
+  [quantum-vendor-check](https://github.com/arghyachaks/quantum-vendor-check) uses an AI
+  agent to compare what a vendor claims with a scan. PQLatte does none of this.
 - **Maturity**: PQLatte is at 0.x and new.
 
 ## What we did not see elsewhere
