@@ -23,7 +23,8 @@ ARG LIBOQS_REF
 LABEL org.opencontainers.image.title="pqlatte-lab-liboqs" \
       dev.pqlatte.liboqs.ref="${LIBOQS_REF}"
 COPY --from=build /opt/liboqs.so /opt/liboqs.so
-COPY --from=adapters liboqs.py /opt/pqlatte-liboqs.py
-ENV PQLATTE_LIBOQS=/opt/liboqs.so PYTHONDONTWRITEBYTECODE=1
+# The adapter and what it imports; tests/test_liboqs_image.py runs this very list.
+COPY --from=adapters __init__.py _serve.py liboqs.py /opt/pqlatte/pqlatte/adapters/
+ENV PQLATTE_LIBOQS=/opt/liboqs.so PYTHONPATH=/opt/pqlatte PYTHONDONTWRITEBYTECODE=1
 USER 10001
-ENTRYPOINT ["python", "/opt/pqlatte-liboqs.py"]
+ENTRYPOINT ["python", "-m", "pqlatte.adapters.liboqs"]
