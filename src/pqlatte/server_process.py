@@ -9,7 +9,9 @@ from an address to a file has no guess in it:
 2. take the libraries from that process's memory map, not from a package
    manager or a search path: after an update a server still runs the old file.
 3. open the file as the server sees it (/proc/PID/root) and compare its inode
-   with the one that is mapped.
+   with the one that is mapped. A server that has locked itself into an empty
+   directory (chroot) no longer sees it: then open the mapping itself
+   (/proc/PID/map_files), which needs root.
 
 Whatever leaves more than one answer raises LibraryUnknown. Reading another
 user's process needs root.
@@ -24,6 +26,7 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import BinaryIO
 
 PROC = Path("/proc")
 POLL_S = 0.05
@@ -32,7 +35,7 @@ POLL_S = 0.05
 FIRST_BYTES = b"\x16\x03\x01"
 _CHUNK = 1 << 20
 
-_MAPPED = re.compile(r"^\S+ \S+ \S+ \S+ (?P<inode>\d+) +(?P<path>/.*)$", re.M)
+_MAPPED = re.compile(r"^(?P<range>\S+) \S+ \S+ \S+ (?P<inode>\d+) +(?P<path>/.*)$", re.M)
 _DELETED = " (deleted)"
 # Another TLS library in the process: which one did the handshake is not known.
 _OTHER_TLS = ("libgnutls.", "libssl3.", "libwolfssl.", "libmbedtls.", "libs2n.", "libbotan-")
@@ -223,6 +226,23 @@ def find(where: tuple[str, ...], port: int, timeout_s: float) -> Server:
     return servers[0]
 
 
+def _open(server: Server) -> BinaryIO:
+    """The mapped libcrypto: by its path, or for a chrooted server by its mapping."""
+    try:
+        return server.file.open("rb")
+    except FileNotFoundError:
+        process = PROC / str(server.pid)
+        for m in _MAPPED.finditer((process / "maps").read_text(errors="replace")):
+            if Library(m["path"], int(m["inode"])) == server.libcrypto:
+                try:
+                    return (process / "map_files" / m["range"]).open("rb")
+                except PermissionError:
+                    raise LibraryUnknown(
+                        f"{server.name} runs in a chroot, run PQLatte with sudo"
+                    ) from None
+        raise
+
+
 def copy(server: Server, to: Path) -> str:
     """Copy the mapped libcrypto to ``to`` and return its SHA-256.
 
@@ -231,7 +251,7 @@ def copy(server: Server, to: Path) -> str:
     """
     digest = hashlib.sha256()
     try:
-        with server.file.open("rb") as src, to.open("wb") as dst:
+        with _open(server) as src, to.open("wb") as dst:
             # Not the device: overlayfs and btrfs show one in stat and another in maps.
             if os.fstat(src.fileno()).st_ino != server.libcrypto.inode:
                 raise LibraryUnknown(f"{server.libcrypto.path} is not the file {server.name} runs")

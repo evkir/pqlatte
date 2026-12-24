@@ -2,6 +2,11 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
+## Unreleased
+
+- `tls-server-library` tests servers that run in a chroot, as HAProxy 3.5 does by
+  itself. Before, they ended as "not checked". Needs sudo.
+
 ## 0.2.0 - 2026-12-24
 
 The first release that can report `verified`.
