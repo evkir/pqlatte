@@ -16,7 +16,7 @@ from pqlatte.builtin_packs.tls_inventory import TlsInventoryPack
 from pqlatte.builtin_packs.tls_negotiation import FORCED, capability_evidence
 from pqlatte.builtin_packs.tls_x509 import PROFILES as X509_PROFILES
 from pqlatte.builtin_packs.tls_x509 import TlsX509Pack
-from pqlatte.cbom import _CIPHERS, _signature_algorithm, to_cbom
+from pqlatte.cbom import _ALIASES, _CIPHERS, _KNOWN, _signature_algorithm, to_cbom
 from pqlatte.engines.openssh import HostKey
 from pqlatte.engines.openssl import Handshake, PeerCertificates
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
@@ -24,6 +24,7 @@ from pqlatte.fo import Scheme
 from pqlatte.packs import AttackPack, RunContext, Surface
 from pqlatte.report import PackRun, Report
 from pqlatte.ssh import PQ_KEX
+from pqlatte.tls import GROUPS
 from pqlatte.tls_suites import TLS13_SUITES, Version
 from pqlatte.vuln import Severity, Vulnerability
 from tests.fixtures.certs import NOW
@@ -397,6 +398,22 @@ def test_every_accepted_version_is_an_endpoint_with_its_suites() -> None:
     assert [v["affects"] for v in doc["vulnerabilities"]] == [
         [{"ref": "protocol:tls-SSL3.0:h:443"}]
     ] * 2
+
+
+def test_accepted_groups_belong_to_the_tls13_endpoint() -> None:
+    server = SuiteServer({}, groups=("X25519MLKEM768", "secp256r1"))
+    doc = cbom(inventory(TlsInventoryPack(lambda: server), "tls", "h:443"))
+    endpoint = component(doc, "protocol:tls:h:443")
+    protocol = endpoint["cryptoProperties"]["protocolProperties"]
+    assert [a["ref"] for a in protocol["relatedCryptographicAssets"]] == [
+        "algorithm:X25519MLKEM768",
+        "algorithm:secp256r1",
+    ]
+    assert props(endpoint)["check:tls:tls1.3-groups"] == "passed"
+
+
+def test_every_tls_group_is_mapped() -> None:
+    assert {_ALIASES.get(g, g) for g in GROUPS} <= set(_KNOWN)
 
 
 def test_every_openssl_cipher_name_is_mapped() -> None:

@@ -635,7 +635,8 @@
             "tls1.0": "failed AECDH-AES128-SHA AES128-SHA DES-CBC3-SHA NULL-SHA RC4-SHA",
             "tls1.1": "failed AECDH-AES128-SHA AES128-SHA DES-CBC3-SHA NULL-SHA RC4-SHA",
             "tls1.2": "failed AECDH-AES128-SHA AES128-SHA DES-CBC3-SHA ECDHE-RSA-AES128-GCM-SHA256 NULL-SHA RC4-SHA",
-            "tls1.3": "refused"
+            "tls1.3": "refused",
+            "tls1.3-groups": "refused"
           },
           "vulnerabilities": [
             "tls-no-encryption",
@@ -651,7 +652,8 @@
             "tls1.0": "refused",
             "tls1.1": "refused",
             "tls1.2": "passed ECDHE-ECDSA-AES128-GCM-SHA256 ECDHE-ECDSA-AES128-SHA ECDHE-ECDSA-AES128-SHA256 ECDHE-ECDSA-AES256-GCM-SHA384 ECDHE-ECDSA-AES256-SHA ECDHE-ECDSA-AES256-SHA384 ECDHE-ECDSA-CHACHA20-POLY1305",
-            "tls1.3": "passed TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384 TLS_CHACHA20_POLY1305_SHA256"
+            "tls1.3": "passed TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384 TLS_CHACHA20_POLY1305_SHA256",
+            "tls1.3-groups": "groups X25519 X25519MLKEM768 X448 ffdhe2048 ffdhe3072 secp256r1 secp384r1 secp521r1"
           },
           "vulnerabilities": []
         },
@@ -662,7 +664,20 @@
             "tls1.0": "refused",
             "tls1.1": "refused",
             "tls1.2": "refused",
-            "tls1.3": "passed TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384 TLS_CHACHA20_POLY1305_SHA256"
+            "tls1.3": "passed TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384 TLS_CHACHA20_POLY1305_SHA256",
+            "tls1.3-groups": "groups X25519 secp256r1"
+          },
+          "vulnerabilities": []
+        },
+        "tls-pq-p384": {
+          "port": 14438,
+          "expect": {
+            "ssl3": "refused",
+            "tls1.0": "refused",
+            "tls1.1": "refused",
+            "tls1.2": "refused",
+            "tls1.3": "passed TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384 TLS_CHACHA20_POLY1305_SHA256",
+            "tls1.3-groups": "groups SecP384r1MLKEM1024 secp384r1"
           },
           "vulnerabilities": []
         }

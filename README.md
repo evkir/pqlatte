@@ -112,7 +112,7 @@ sig-harness:python examples/harness/pyca_harness.py sig	mldsa-wycheproof	passed	
 | `tls-key-share-checks` | TLS server, only with `-p` | Are malformed hybrid key shares refused? |
 | `tls-server-library` | TLS server on this machine, only with `-p` | Does the OpenSSL that this very process has loaded compute ML-KEM correctly? |
 | `tls-x509` | TLS server | Which certificates do RSA, ECC and ML-DSA clients get, and is any weak? |
-| `tls-inventory` | TLS server | Which versions and cipher suites are accepted? |
+| `tls-inventory` | TLS server | Which versions, cipher suites and TLS 1.3 groups are accepted? |
 | `ssh-pq-kex` | SSH server | Do newer and older OpenSSH clients both get a post-quantum key exchange? |
 | `ssh-inventory` | SSH server | Which key exchanges, host keys, ciphers and MACs are offered? |
 | `mlkem-implicit-rejection` | KEM library | Does a change in any ciphertext byte give the exact rejection key? |

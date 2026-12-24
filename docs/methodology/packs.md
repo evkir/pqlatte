@@ -151,11 +151,13 @@ does not pass.
 
 ## tls-inventory
 
-**Question.** Which protocol versions and cipher suites does the server accept?
+**Question.** Which protocol versions, cipher suites and TLS 1.3 key-exchange groups does
+the server accept?
 
 **Method.** For each version the pack offers every suite it knows, notes the server's
 choice, offers the rest, and goes on until the server refuses. That is one connection per
-accepted suite and one more per version. At the default limit of 60 connections a minute,
+accepted suite and one more per version. The profile `tls1.3-groups` does the same with
+all 19 groups that OpenSSL 3.5 knows, six of them post-quantum. At the default limit of 60 connections a minute,
 a server with many suites takes minutes.
 
 | Vulnerability | Severity |

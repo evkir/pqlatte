@@ -50,6 +50,8 @@ def test_uses_are_read_from_every_kind_of_evidence() -> None:
         ev(ok=True, group="X25519MLKEM768"),
         ev(ok=True, chain=chain),
         ev(ok=True, version="TLS 1.2", suites=suites),
+        ev(ok=True, group="prime256v1"),
+        ev(ok=True, groups=["secp256r1", "MLKEM768", "ffdhe2048"]),
         ev(ok=True, listed_kex=["diffie-hellman-group14-sha256"]),
         ev(ok=True, host_keys=[{"name": "RSA-3072"}]),
     ]
@@ -57,7 +59,9 @@ def test_uses_are_read_from_every_kind_of_evidence() -> None:
         (Family.ECC, Role.CERTIFICATE_KEY, "EC secp256r1"),
         (Family.ECC, Role.KEY_EXCHANGE, "ECDHE in TLS 1.2"),
         (Family.ECC, Role.KEY_EXCHANGE, "X25519"),
+        (Family.ECC, Role.KEY_EXCHANGE, "secp256r1"),
         (Family.FFDH, Role.KEY_EXCHANGE, "diffie-hellman-group14-sha256"),
+        (Family.FFDH, Role.KEY_EXCHANGE, "ffdhe2048"),
         (Family.RSA, Role.HOST_KEY, "RSA-3072"),
         (Family.RSA, Role.ISSUER_KEY, "RSA-2048"),
         (Family.RSA, Role.KEY_EXCHANGE, "RSA key transport in TLS 1.2"),

@@ -19,6 +19,7 @@ from pqlatte.fo import Scheme
 from pqlatte.packs import Surface
 from pqlatte.pki import Certificate
 from pqlatte.report import INFORMATION_URI, PackRun, Report
+from pqlatte.tls import canonical
 from pqlatte.tls_suites import Suite
 from pqlatte.vuln import Vulnerability
 
@@ -120,6 +121,7 @@ _KNOWN: dict[str, _Algorithm] = {
         _P384,
         _ecdh("secp521r1", "secg/secp521r1"),
         _ecdh("x448", "other/Curve448"),
+        *(_ecdh(f"brainpoolP{n}r1tls13", f"brainpool/brainpoolP{n}r1") for n in (256, 384, 512)),
         *(_ffdh(b) for b in ("2048", "3072", "4096", "6144", "8192")),
         *(_ml_kem(n) for n in _ML_KEM_CATEGORY),
         _SNTRUP761,
@@ -136,7 +138,6 @@ _KNOWN: dict[str, _Algorithm] = {
 _ALIASES = {
     "X25519": "x25519",
     "X448": "x448",
-    "prime256v1": "secp256r1",
     "MLKEM512": "ML-KEM-512",
     "MLKEM768": "ML-KEM-768",
     "MLKEM1024": "ML-KEM-1024",
@@ -227,7 +228,7 @@ def _suite_algorithms(suite: Suite) -> list[_Algorithm]:
 
 
 def _algorithm(name: str) -> _Algorithm:
-    name = _ALIASES.get(name, name)
+    name = _ALIASES.get(name, canonical(name))
     return _KNOWN.get(name) or _Algorithm(name, {"primitive": "unknown"})
 
 
@@ -400,9 +401,14 @@ class _Bom:
             self.add_vulnerability(run, vuln, endpoints[str(vuln.evidence[0].data["profile"])])
 
     def add_suites(self, run: PackRun, surface: Surface) -> None:
-        """One endpoint per TLS version the server accepts, with its suites."""
+        """One endpoint per TLS version the server accepts, with its suites and groups."""
         endpoints: dict[str, str] = {}  # profile -> endpoint
         for ev in run.checks:
+            groups = ev.data.get("groups")
+            if isinstance(groups, list):
+                refs = [self.add_algorithm(_algorithm(str(g))) for g in groups]
+                props = self.endpoint(run.target, surface, refs)
+                props.append(_property(f"check:{run.pack}:{ev.data['profile']}", ev.outcome.value))
             raw = ev.data.get("suites")
             if not isinstance(raw, list):
                 continue
@@ -521,7 +527,7 @@ def to_cbom(report: Report, surfaces: Mapping[str, frozenset[Surface]]) -> Json:
             bom.add_endpoint(run, surface)
         elif surface is not None and any(e.kind is EvidenceKind.CERTIFICATE for e in run.checks):
             bom.add_certificates(run, surface)
-        elif surface is not None and any("suites" in e.data for e in run.checks):
+        elif surface is not None and any(e.data.keys() & {"suites", "groups"} for e in run.checks):
             bom.add_suites(run, surface)
         elif surface is not None and any("listed" in e.data for e in run.checks):
             bom.add_ssh_lists(run, surface)

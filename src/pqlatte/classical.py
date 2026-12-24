@@ -92,7 +92,7 @@ def _seen(ev: Evidence) -> Iterator[tuple[Family | None, Role, str]]:
         for name in (data.get("group"), data.get("kex")):
             if isinstance(name, str):
                 yield family(name), Role.KEY_EXCHANGE, canonical(name)
-    for name in _names(data.get("listed_kex")):
+    for name in (*_names(data.get("listed_kex")), *_names(data.get("groups"))):
         yield family(name), Role.KEY_EXCHANGE, name
     for suite in _dicts(data.get("suites")):
         found = _SUITE_KEY_EXCHANGE.get(str(suite.get("key_exchange")))
