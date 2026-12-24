@@ -127,6 +127,19 @@ services:
     environment: { TLS_GROUPS: "SecP384r1MLKEM1024:secp384r1" }
     ports: ["127.0.0.1:14438:4433"]
 
+  # Nothing that a stock client offers by default. Regression target: suites and
+  # certificates were asked for with s_client's default groups, so this server
+  # seemed to lack TLS 1.3.
+  tls-pq-1024-only:
+    <<: *openssl-3510
+    environment: { TLS_GROUPS: "SecP384r1MLKEM1024:MLKEM1024" }
+    ports: ["127.0.0.1:14439:4433"]
+    healthcheck:
+      test: ["CMD-SHELL", "openssl s_client -connect 127.0.0.1:4433 -tls1_3 -groups MLKEM1024 -brief </dev/null 2>&1 | grep -q 'Protocol version: TLSv1.3'"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   # --- Certificates (tls-x509 pack): built at start by pki.sh.
 
   # P-256 certificate under an RSA-3072 CA; RSA and ML-DSA clients are refused.

@@ -26,6 +26,12 @@ can do it. Then each client is replayed with its own group order and key shares:
 Firefox, three Go versions, OpenSSL and Java, and three made-up orders that no default
 client covers.
 
+A client that the server refuses with an alert did not get post-quantum either: it is
+`absent` or `supported`, by what the server can do, and the report names the alert. If the
+server refuses every one of these connections, that proves nothing by itself. Then it has
+to say that it lacks TLS 1.3, or answer one TLS 1.2 connection, before it counts as
+`absent`.
+
 **Vulnerabilities.** None. The result is a [verdict range](../architecture/evidence-and-verdicts.md).
 
 **Not checked.** Only the group order and key shares are the client's
@@ -145,11 +151,13 @@ does not pass.
 
 ## tls-inventory
 
-**Question.** Which protocol versions and cipher suites does the server accept?
+**Question.** Which protocol versions, cipher suites and TLS 1.3 key-exchange groups does
+the server accept?
 
 **Method.** For each version the pack offers every suite it knows, notes the server's
 choice, offers the rest, and goes on until the server refuses. That is one connection per
-accepted suite and one more per version. At the default limit of 60 connections a minute,
+accepted suite and one more per version. The profile `tls1.3-groups` does the same with
+all 19 groups that OpenSSL 3.5 knows, six of them post-quantum. At the default limit of 60 connections a minute,
 a server with many suites takes minutes.
 
 | Vulnerability | Severity |

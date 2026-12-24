@@ -39,7 +39,7 @@ PAGES = [
 ]
 # PyPI shows README.md too, where relative links lead nowhere.
 BLOB = "https://github.com/evkir/pqlatte/blob/main/"
-EXAMPLE_PACK = "example-own-clients"
+EXAMPLE_PACKS = {"example-own-clients", "securagen-clients"}
 
 _FENCE = re.compile(
     r"(?:^<!-- (?P<note>[^\n]*) -->\n)?^```(?P<lang>\w*)\n(?P<body>.*?)^```$", re.M | re.S
@@ -136,7 +136,7 @@ def test_commands_are_accepted_by_the_command_line(block: Block, args: list[str]
     # Parses the arguments, raises a usage error if one is wrong, runs nothing.
     context = command.make_context(command.name, rest)
     installed = load_packs().packs
-    named = [x for x in context.params.get("pack") or [] if x != EXAMPLE_PACK]
+    named = [x for x in context.params.get("pack") or [] if x not in EXAMPLE_PACKS]
     assert set(named) <= installed.keys()
     if peers := context.params.get("peer"):
         profiles = {p for n in named for p in installed[n].default_profiles}

@@ -1,16 +1,20 @@
-"""Which TLS versions and cipher suites a server accepts.
+"""Which TLS versions, cipher suites and TLS 1.3 key-exchange groups a server accepts.
 
 A server picks one suite per handshake. So for each version the pack offers
 everything the client knows, notes the choice, offers the rest, and goes on
-until the server refuses: one connection per accepted suite, plus one.
+until the server refuses: one connection per accepted suite, plus one. The groups
+of TLS 1.3 are found the same way.
 """
 
 from collections import Counter
 from collections.abc import Callable, Iterator
-from typing import ClassVar
+from typing import ClassVar, Protocol
 
-from pqlatte import targets
-from pqlatte.engines.openssl import OpenSSLEngine, Selection, SuiteEngine
+from pydantic import JsonValue
+
+from pqlatte import targets, tls
+from pqlatte.classical import is_pq
+from pqlatte.engines.openssl import Handshake, OpenSSLEngine, Selection, SuiteEngine, TlsEngine
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
 from pqlatte.scope import Activity
@@ -18,8 +22,10 @@ from pqlatte.tls_suites import PROBED_CIPHERS, Suite, Version, Weakness
 from pqlatte.vuln import Severity, Vulnerability
 
 DEFAULT_PORT = 443
-# Alerts that mean "not this version" or "none of these suites".
-REFUSALS = frozenset({"protocol_version", "handshake_failure", "insufficient_security"})
+REFUSALS = tls.REFUSALS
+# The peer profile that asks for groups, next to one profile per version.
+GROUPS = "tls1.3-groups"
+PROFILES = (*Version, GROUPS)
 
 DEPRECATED = "deprecated-version"
 RFC_9325 = "https://www.rfc-editor.org/rfc/rfc9325"
@@ -139,6 +145,34 @@ def version_evidence(
     )
 
 
+class InventoryEngine(SuiteEngine, TlsEngine, Protocol):
+    """Suites by version and handshakes by group."""
+
+
+def group_evidence(engine: str, accepted: list[str], last: Handshake | None) -> Evidence:
+    """The TLS 1.3 groups. ``last`` ended the list; None if nothing was left to offer."""
+    why = "" if last is None else last.peer_alert or "no answer"
+    complete = last is None or why in REFUSALS
+    data: dict[str, JsonValue] = {"profile": GROUPS, "ok": bool(accepted)}
+    if not accepted:
+        return Evidence(
+            kind=EvidenceKind.INVENTORY if complete else EvidenceKind.ERROR,
+            engine=engine,
+            summary=f"TLS 1.3 groups: {'refused' if complete else 'not checked'} ({why})",
+            data=data,
+        )
+    pq = [g for g in accepted if is_pq(g)]
+    names = f"post-quantum {', '.join(pq) or 'none'}"
+    names += f"; classical {', '.join(g for g in accepted if not is_pq(g)) or 'none'}"
+    return Evidence(
+        kind=EvidenceKind.INVENTORY,
+        engine=engine,
+        summary=f"TLS 1.3 groups: {names}" + ("" if complete else f"; list cut short ({why})"),
+        outcome=Outcome.PASSED if complete else Outcome.OBSERVED,
+        data=data | {"complete": complete, "offered": list(tls.GROUPS), "groups": list(accepted)},
+    )
+
+
 def suites_of(ev: Evidence) -> list[Suite]:
     raw = ev.data.get("suites")
     return [Suite.model_validate(s) for s in raw] if isinstance(raw, list) else []
@@ -153,7 +187,10 @@ def digests(checks: tuple[Evidence, ...]) -> dict[str, str]:
     """Version -> stable line, for ground truth."""
     out = {}
     for ev in checks:
-        if ev.data["ok"]:
+        groups = ev.data.get("groups")
+        if isinstance(groups, list):
+            line = " ".join(["groups", *sorted(map(str, groups))])
+        elif ev.data["ok"]:
             names = " ".join(sorted(s.name for s in suites_of(ev)))
             line = f"{ev.outcome.value} {names}"
         else:
@@ -165,30 +202,35 @@ def digests(checks: tuple[Evidence, ...]) -> dict[str, str]:
 class TlsInventoryPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="tls-inventory",
-        version="0.1.0",
-        summary="TLS: which protocol versions and cipher suites are accepted",
+        version="0.2.0",
+        summary="TLS: which protocol versions, cipher suites and key-exchange groups are accepted",
         surfaces=frozenset({Surface.TLS}),
         references=(
             RFC_9325,
             "https://www.rfc-editor.org/rfc/rfc8996",
         ),
     )
-    default_profiles: ClassVar[tuple[str, ...]] = tuple(Version)
+    default_profiles: ClassVar[tuple[str, ...]] = PROFILES
     activity: ClassVar[Activity] = Activity.DISCOVERY
     default_port: ClassVar[int | None] = DEFAULT_PORT
 
-    def __init__(self, engine_factory: Callable[[], SuiteEngine] = OpenSSLEngine) -> None:
+    def __init__(self, engine_factory: Callable[[], InventoryEngine] = OpenSSLEngine) -> None:
         self._engine_factory = engine_factory
 
     def run(self, ctx: RunContext) -> Iterator[Result]:
-        unknown = sorted(set(ctx.peer_profiles) - set(Version))
+        unknown = sorted(set(ctx.peer_profiles) - set(PROFILES))
         if unknown:
-            known = ", ".join(Version)
+            known = ", ".join(PROFILES)
             raise ValueError(f"unknown peer profiles: {', '.join(unknown)} (use {known})")
         host, port = targets.parse_target(ctx.target, DEFAULT_PORT)
         engine = ctx.engine(self._engine_factory)
         checks = []
-        for version in map(Version, ctx.peer_profiles):
+        for profile in ctx.peer_profiles:
+            if profile == GROUPS:
+                accepted_groups, end = _enumerate_groups(ctx, engine, (host, port))
+                checks.append(group_evidence(engine.name, accepted_groups, end))
+                continue
+            version = Version(profile)
             offered = engine.suites(version)
             if not offered:
                 why = "this OpenSSL cannot offer it"
@@ -228,3 +270,20 @@ def _enumerate(
         accepted.append(left.pop(seen.suite_id))
         if not left:
             return accepted, seen
+
+
+def _enumerate_groups(
+    ctx: RunContext, engine: TlsEngine, address: tuple[str, int]
+) -> tuple[list[str], Handshake | None]:
+    """The accepted groups in the order the server chose them, and the answer that ended it."""
+    left = list(tls.GROUPS)
+    accepted: list[str] = []
+    while left:
+        ctx.before_connection()
+        seen = engine.handshake(*address, tls.offer(*left), ctx.timeout_s)
+        group = tls.canonical(seen.group or "")
+        if group not in left:
+            return accepted, seen
+        accepted.append(group)
+        left.remove(group)
+    return accepted, None

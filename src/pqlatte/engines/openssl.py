@@ -14,7 +14,7 @@ from functools import cached_property
 from typing import Protocol
 
 from pqlatte.engines import EngineUnavailable, NetworkEngine
-from pqlatte.tls import Offer
+from pqlatte.tls import GROUPS, Offer
 from pqlatte.tls_suites import TLS13_SUITES, Suite, Version, parse_suites
 
 ENV_BINARY = "PQLATTE_OPENSSL"
@@ -25,6 +25,8 @@ _VERSION = re.compile(r"^OpenSSL (\d+)\.(\d+)\.(\d+)\b")
 _GROUP = re.compile(r"^Negotiated TLS1\.3 group: (\S+)$", re.MULTILINE)
 # "X25519, 253 bits" or, for NIST curves, "ECDH, secp384r1, 384 bits".
 _TEMP_KEY = re.compile(r"^(?:Peer|Server) Temp Key: (?:ECDH, )?([^,\s]+)", re.MULTILINE)
+# TLS 1.3 has no finite-field groups but RFC 7919's, which s_client names by size only.
+_FFDHE = re.compile(r"^(?:Peer|Server) Temp Key: DH, (\d+) bits$", re.MULTILINE)
 _SERVER_HELLO = re.compile(r"^<<< .*, ServerHello$", re.MULTILINE)
 _PEER_ALERT = re.compile(r"^<<< .*Alert \[length [0-9a-f]+\], fatal (\S+)$", re.MULTILINE)
 _COMPLETED = re.compile(r"^New, TLSv1\.3, Cipher is \S+$", re.MULTILINE)
@@ -120,6 +122,8 @@ def parse_s_client(output: str) -> Handshake:
     # 3.5 prints the negotiated group; older builds only the peer's temp key.
     found = (m[1] for rx in (_GROUP, _TEMP_KEY) if (m := rx.search(output)) is not None)
     group = next((g for g in found if g != "<NULL>"), None)
+    if group == "DH" and (size := _FFDHE.search(output)):
+        group = f"ffdhe{size[1]}"
     # A HelloRetryRequest is a ServerHello on the wire, so -msg logs two.
     hrr = len(_SERVER_HELLO.findall(output)) >= 2
     alert = _PEER_ALERT.search(output)
@@ -196,6 +200,18 @@ _FLAG = {
     Version.TLS1_2: "-tls1_2",
     Version.TLS1_3: "-tls1_3",
 }
+# s_client offers eight groups by default. A server that takes none of them, say
+# SecP384r1MLKEM1024 alone, would look as if it lacked the version or the certificate
+# in question. Key shares as by default; the last three are brainpool up to TLS 1.2.
+_ALL_GROUPS = [
+    "-groups",
+    ":".join(
+        [
+            groups_arg(Offer(GROUPS, ("X25519MLKEM768", "X25519"))),
+            *(f"brainpoolP{n}r1" for n in (256, 384, 512)),
+        ]
+    ),
+]
 _EVERYTHING = "ALL:COMPLEMENTOFALL:@SECLEVEL=0"
 
 
@@ -256,7 +272,7 @@ class OpenSSLEngine:
         certificate. s_client does not stop at a chain it cannot verify, and
         it sends SNI for host names.
         """
-        args = ["-showcerts", "-msg"]
+        args = ["-showcerts", "-msg", *_ALL_GROUPS]
         args += ["-cipher", "ALL:!aNULL:@SECLEVEL=0", "-sigalgs", ":".join(sigalgs)]
         try:
             output = self._connect(host, port, args, timeout_s)
@@ -284,7 +300,7 @@ class OpenSSLEngine:
     ) -> Selection:
         """Offer ``suites`` in ``version`` alone and see which one the server takes."""
         names = ":".join(s.name for s in suites)
-        args = [_FLAG[version], "-msg", *self._providers]
+        args = [_FLAG[version], "-msg", *_ALL_GROUPS, *self._providers]
         if version is Version.TLS1_3:
             args += ["-ciphersuites", names]
         else:

@@ -32,7 +32,8 @@ The first four are ordered. `inconclusive` is not on that scale.
 
 To tell `absent` from `supported`, the negotiation packs make one extra connection that
 offers post-quantum groups only. If the server neither accepts it nor refuses it
-clearly, a client that ended up with classical key exchange is `inconclusive`.
+clearly, a client that ended up with classical key exchange is `inconclusive`. So is
+every client of a server that refuses all of them and shows no other sign of life.
 
 **`verified` needs a link between the two.** The library packs test a library that you
 start yourself. Nothing proves that a remote server runs that same build, so PQLatte does

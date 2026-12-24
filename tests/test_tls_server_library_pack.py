@@ -14,13 +14,14 @@ from pqlatte.cbom import to_cbom
 from pqlatte.engines import server_library
 from pqlatte.engines.harness import HarnessError
 from pqlatte.engines.kem_harness import HarnessRefused, Hello
-from pqlatte.engines.openssl import Handshake
+from pqlatte.engines.openssl import Handshake, Selection
 from pqlatte.evidence import Evidence, EvidenceKind
 from pqlatte.fo import Scheme
 from pqlatte.packs import RunContext, load_packs
 from pqlatte.report import PackRun, Report
 from pqlatte.server_process import Library, LibraryUnknown, Server
 from pqlatte.tls import Offer
+from pqlatte.tls_suites import Suite, Version
 from pqlatte.verdict import Verdict
 
 SERVER = Server(20, "nginx", Library("/lib/libcrypto.so.3", 5), Library("/lib/libssl.so.3", 6))
@@ -40,6 +41,14 @@ class FakeEngine:
         group = next((g for g in self.groups if g in offer.groups), None)
         alert = None if group else "handshake_failure"
         return Handshake(ok=bool(group), group=group, hrr=False, peer_alert=alert, transcript="")
+
+    def suites(self, version: Version) -> tuple[Suite, ...]:
+        return ()
+
+    def select(
+        self, host: str, port: int, version: Version, suites: tuple[Suite, ...], timeout_s: float
+    ) -> Selection:
+        return Selection(Version.TLS1_2, None, None, None)
 
 
 def checks(*levels: int, broken: int = 0) -> list[Evidence]:

@@ -12,10 +12,14 @@ from pqlatte.engines.openssl import (
     parse_selection,
     parse_version,
 )
-from pqlatte.tls import Offer, offer
+from pqlatte.tls import GROUPS, Offer, canonical, offer
 from pqlatte.tls_suites import TLS13_SUITES, Version
 
 FIXTURES = Path(__file__).parent / "fixtures" / "s_client"
+# Every group, or a server that takes none of s_client's default ones refuses the
+# hello for a reason that has nothing to do with its suites or certificates.
+GROUPS_SENT = f"-groups *X25519MLKEM768:{':'.join(GROUPS[1:6])}:*X25519:{':'.join(GROUPS[7:])}"
+GROUPS_SENT += ":brainpoolP256r1:brainpoolP384r1:brainpoolP512r1"
 
 
 COMPLETE_REPORT = """\
@@ -69,6 +73,22 @@ def test_group_is_dropped_when_handshake_did_not_complete() -> None:
     hs = parse_s_client("Peer Temp Key: X25519, 253 bits\nNew, (NONE), Cipher is (NONE)\n")
     assert not hs.ok
     assert hs.group is None
+
+
+@pytest.mark.parametrize(
+    ("line", "group"),
+    [
+        ("Peer Temp Key: DH, 2048 bits", "ffdhe2048"),
+        ("Server Temp Key: DH, 8192 bits", "ffdhe8192"),
+        ("Peer Temp Key: ECDH, brainpoolP256r1, 256 bits", "brainpoolP256r1"),
+    ],
+)
+def test_groups_that_s_client_names_by_size_or_curve(line: str, group: str) -> None:
+    # Seen with s_client 3.5.10, which prints no "Negotiated TLS1.3 group" for these.
+    done = "New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384\n"
+    hs = parse_s_client(f"{line}\n---\n{done}")
+    assert (hs.ok, hs.group) == (True, group)
+    assert canonical(group) in GROUPS
 
 
 @pytest.mark.parametrize(
@@ -205,6 +225,7 @@ def test_certificates_asks_for_the_signature_algorithms(tmp_path: Path) -> None:
     assert "-connect [::1]:443" in args
     assert "-sigalgs mldsa65:mldsa87" in args
     assert "!aNULL" in args
+    assert GROUPS_SENT in args
 
 
 def test_certificates_timeout(tmp_path: Path) -> None:
@@ -254,11 +275,12 @@ def test_select_offers_one_version(tmp_path: Path) -> None:
     names = "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256"
     argv = (tmp_path / "argv").read_text()
     assert "-tls1_3 -msg" in argv
+    assert GROUPS_SENT in argv
     assert f"-ciphersuites {names}" in argv
     seen = engine.select("h", 443, Version.SSL3, TLS13_SUITES[:1], 5)
     assert seen.version is Version.SSL3
     argv = (tmp_path / "argv").read_text()
-    assert "-ssl3 -msg -provider legacy" in argv
+    assert f"-ssl3 -msg {GROUPS_SENT} -provider legacy" in argv
     assert "-cipher TLS_AES_256_GCM_SHA384:@SECLEVEL=0" in argv
 
 

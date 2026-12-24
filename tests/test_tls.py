@@ -9,8 +9,14 @@ CLASSICAL_FIRST = ("X25519", "X25519MLKEM768")
 CONTROL = ("X25519", "secp256r1")
 
 
-def obs(offered: tuple[str, ...], ok: bool, group: str | None, hrr: bool = False) -> Observation:
-    return Observation(peer_profile="p", offered=offered, ok=ok, group=group, hrr=hrr)
+def obs(
+    offered: tuple[str, ...],
+    ok: bool,
+    group: str | None,
+    hrr: bool = False,
+    alert: str | None = None,
+) -> Observation:
+    return Observation(peer_profile="p", offered=offered, ok=ok, group=group, hrr=hrr, alert=alert)
 
 
 @pytest.mark.parametrize(
@@ -67,6 +73,28 @@ def test_failed_handshake_is_inconclusive() -> None:
     f = classify("t", obs(PQ_FIRST, False, None), pq_capable=True)
     assert f.verdict is Verdict.INCONCLUSIVE
     assert f.evidence == ()
+
+
+@pytest.mark.parametrize(
+    ("capable", "verdict"),
+    [(True, Verdict.SUPPORTED), (False, Verdict.ABSENT), (None, Verdict.INCONCLUSIVE)],
+)
+def test_a_refused_client_is_judged_by_what_the_server_can(
+    capable: bool | None, verdict: Verdict
+) -> None:
+    f = classify("t", obs(PQ_FIRST, False, None, alert="handshake_failure"), pq_capable=capable)
+    assert f.verdict is verdict
+    assert f.reason is not None
+    assert "refused this client (handshake_failure)" in f.reason
+    if verdict is not Verdict.INCONCLUSIVE:
+        assert f.evidence[0].kind is EvidenceKind.ERROR
+        assert f.evidence[0].data["alert"] == "handshake_failure"
+
+
+def test_an_alert_that_is_no_refusal_stays_inconclusive_and_is_named() -> None:
+    f = classify("t", obs(PQ_FIRST, False, None, alert="internal_error"), pq_capable=False)
+    assert f.verdict is Verdict.INCONCLUSIVE
+    assert f.reason == "handshake did not complete (internal_error)"
 
 
 def test_control_profile_is_rejected() -> None:

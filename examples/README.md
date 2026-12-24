@@ -4,6 +4,7 @@
 |---|---|---|
 | [`scope.toml`](scope.toml) | a scope file with every field in use | [Scope](../docs/methodology/scanning.md#scope) |
 | [`harness/pyca_harness.py`](harness/pyca_harness.py) | connects a library, Python's `cryptography`, to the KEM and signature packs | [Writing a harness](../docs/architecture/writing-a-harness.md) |
+| [`securagen-lab/`](securagen-lab/) | a pack of two client offers, and a script that turns a report into answers for another project's test | [Score in the securagen lab](../docs/research/securagen-lab.md) |
 | [`custom-pack/`](custom-pack/) | an installable pack that tests a server with your own clients' TLS offers | [Writing a pack](../docs/architecture/writing-a-pack.md) |
 
 They run in the test suite (`tests/test_examples.py`), so they work with the code
@@ -44,7 +45,7 @@ hybrid and still takes its classical key share:
 ```console
 $ pqlatte scan 127.0.0.1:14437 -p example-own-clients -s lab/scope.toml
 127.0.0.1:14437	example-own-clients	supported..supported	agent=supported,terminal=supported
-127.0.0.1:14437	classical	ECC	key exchange: X25519, prime256v1
+127.0.0.1:14437	classical	ECC	key exchange: X25519, secp256r1
 ```
 
 Remove it with `uv pip uninstall pqlatte-example-pack`.

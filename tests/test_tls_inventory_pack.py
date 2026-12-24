@@ -3,13 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from pqlatte.builtin_packs.tls_inventory import TlsInventoryPack, digests, suites_of
-from pqlatte.engines.openssl import Selection
+from pqlatte.builtin_packs.tls_inventory import GROUPS, TlsInventoryPack, digests, suites_of
+from pqlatte.engines.openssl import Handshake, Selection
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.limits import RateLimiter
 from pqlatte.packs import RunContext, load_packs
 from pqlatte.report import PackRun
 from pqlatte.scope import Activity
+from pqlatte.tls import GROUPS as ALL_GROUPS
+from pqlatte.tls import Offer
 from pqlatte.tls_suites import TLS13_SUITES, Suite, Version, parse_suites
 from pqlatte.vuln import Vulnerability
 
@@ -29,6 +31,8 @@ class Server:
     otherwise: Selection = REFUSED
     listed: tuple[Suite, ...] = LISTED
     unsupported: tuple[Version, ...] = ()
+    groups: tuple[str, ...] = ()
+    group_end: str | None = "handshake_failure"
     name: str = "fake"
     addresses: tuple[str, ...] = ()
     hellos: list[int] = field(default_factory=list)
@@ -47,6 +51,14 @@ class Server:
         offered = {s.name: s.id for s in suites}
         chosen = next((n for n in self.accepts[version] if n in offered), None)
         return self.end if chosen is None else Selection(version, offered[chosen], None, None)
+
+    def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake:
+        self.hellos.append(len(offer.groups))
+        group = next((g for g in self.groups if g in offer.groups), None)
+        if group is None:
+            return Handshake(False, None, False, self.group_end, "")
+        # As s_client prints it.
+        return Handshake(True, "prime256v1" if group == "secp256r1" else group, False, None, "")
 
 
 def run(server: Server, *profiles: str) -> tuple[dict[str, Evidence], dict[str, Vulnerability]]:
@@ -118,6 +130,44 @@ def test_what_the_client_cannot_offer_is_said() -> None:
     checks, _ = run(server, "ssl3", "tls1.2")
     assert checks["ssl3"].kind is EvidenceKind.ERROR
     assert "cannot offer RC4, 3DES" in checks["tls1.2"].summary
+
+
+def test_every_group_is_found_in_the_servers_order() -> None:
+    server = Server({}, groups=("secp256r1", "MLKEM1024", "X25519MLKEM768", "ffdhe2048"))
+    checks, vulns = run(server, GROUPS)
+    n = len(ALL_GROUPS)
+    assert server.hellos == [n, n - 1, n - 2, n - 3, n - 4]
+    ev = checks[GROUPS]
+    assert ev.data["groups"] == list(server.groups)
+    assert ev.outcome is Outcome.PASSED
+    assert ev.summary == (
+        "TLS 1.3 groups: post-quantum MLKEM1024, X25519MLKEM768; classical secp256r1, ffdhe2048"
+    )
+    assert digests((ev,)) == {GROUPS: "groups MLKEM1024 X25519MLKEM768 ffdhe2048 secp256r1"}
+    assert vulns == {}
+
+
+def test_a_server_that_takes_every_group_ends_the_list() -> None:
+    checks, _ = run(Server({}, groups=ALL_GROUPS), GROUPS)
+    assert checks[GROUPS].outcome is Outcome.PASSED
+    assert checks[GROUPS].data["complete"] is True
+
+
+@pytest.mark.parametrize(
+    ("groups", "end", "kind", "outcome", "summary"),
+    [
+        (("X25519",), None, "inventory", "observed", "none; classical X25519; list cut short (no"),
+        ((), "protocol_version", "inventory", "observed", "groups: refused (protocol_version)"),
+        ((), None, "error", "observed", "groups: not checked (no answer)"),
+    ],
+)
+def test_a_group_list_says_how_it_ended(
+    groups: tuple[str, ...], end: str | None, kind: str, outcome: str, summary: str
+) -> None:
+    checks, _ = run(Server({}, groups=groups, group_end=end), GROUPS)
+    ev = checks[GROUPS]
+    assert (ev.kind.value, ev.outcome.value) == (kind, outcome)
+    assert summary in ev.summary
 
 
 def test_unknown_profile_is_an_error() -> None:

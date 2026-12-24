@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pqlatte-securagen-clients"
+version = "0.1.0"
+description = "PQLatte pack: the two mixed client offers of the securagen PQC TLS lab."
+requires-python = ">=3.12"
+dependencies = ["pqlatte"]
+
+[project.entry-points."pqlatte.packs"]
+securagen-clients = "securagen_clients:SecuragenClientsPack"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["securagen_clients.py"]

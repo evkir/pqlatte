@@ -14,13 +14,15 @@ from pqlatte.builtin_packs.tls_negotiation import (
 )
 from pqlatte.clients import CLIENTS
 from pqlatte.engine import aggregate
-from pqlatte.engines.openssl import Handshake
+from pqlatte.engines.openssl import Handshake, Selection
 from pqlatte.evidence import EvidenceKind
 from pqlatte.packs import RunContext, load_packs
 from pqlatte.tls import PQ_GROUPS, Offer
+from pqlatte.tls_suites import Suite, Version
 from pqlatte.verdict import Verdict
 
 PQ = "X25519MLKEM768"
+SILENT = Selection(None, None, None, "timed out")
 
 
 def hs(
@@ -36,11 +38,23 @@ class FakeEngine:
     answers: dict[Offer, Handshake]
     name: str = "fake-tls"
     addresses: tuple[str, ...] = ()
+    tls12: Selection = SILENT
     calls: list[tuple[str, int, Offer, float]] = field(default_factory=list)
+    controls: int = 0
 
     def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake:
         self.calls.append((host, port, offer, timeout_s))
         return self.answers[offer]
+
+    def suites(self, version: Version) -> tuple[Suite, ...]:
+        return ()
+
+    def select(
+        self, host: str, port: int, version: Version, suites: tuple[Suite, ...], timeout_s: float
+    ) -> Selection:
+        assert version is Version.TLS1_2
+        self.controls += 1
+        return self.tls12
 
 
 def run(engine: FakeEngine, target: str = "example.test:8443") -> dict[str, Verdict]:
@@ -119,6 +133,40 @@ def test_classical_server_is_absent() -> None:
     assert set(run(engine).values()) == {Verdict.ABSENT}
 
 
+def test_server_without_tls13_is_absent() -> None:
+    # Regression: a server that stops at TLS 1.2 was reported as inconclusive.
+    refused = hs(False, alert="protocol_version")
+    engine = server(refused, refused, refused)
+    assert set(run(engine).values()) == {Verdict.ABSENT}
+    assert engine.controls == 0  # the alert says it
+
+
+@pytest.mark.parametrize(
+    ("tls12", "verdict"),
+    [
+        # nginx 1.13 with OpenSSL 1.1.0 refuses a TLS 1.3 hello with handshake_failure.
+        (Selection(Version.TLS1_2, "0xC0,0x2B", None, None), Verdict.ABSENT),
+        (Selection(None, None, "protocol_version", None), Verdict.ABSENT),
+        # Refuses everything, for a reason we do not know.
+        (Selection(None, None, "handshake_failure", None), Verdict.INCONCLUSIVE),
+        (SILENT, Verdict.INCONCLUSIVE),
+    ],
+)
+def test_refusing_every_hello_needs_a_sign_of_life(tls12: Selection, verdict: Verdict) -> None:
+    refused = hs(False, alert="handshake_failure")
+    engine = server(refused, refused, refused)
+    engine.tls12 = tls12
+    assert set(run(engine).values()) == {verdict}
+    assert engine.controls == 1
+
+
+def test_one_refused_client_among_others_is_judged() -> None:
+    refused = hs(False, alert="handshake_failure")
+    engine = server(refused, hs(True, "secp384r1", hrr=True), refused)
+    assert run(engine)["classical-first"] is Verdict.ABSENT
+    assert engine.controls == 0
+
+
 def test_unreachable_target_is_inconclusive_not_absent() -> None:
     down = hs(False)
     engine = server(down, down, down)
@@ -151,6 +199,7 @@ def test_unknown_profile_is_rejected_before_any_handshake() -> None:
         (hs(True, PQ), True),
         (hs(False, alert="handshake_failure"), False),
         (hs(False, alert="insufficient_security"), False),
+        (hs(False, alert="protocol_version"), False),
         (hs(False, alert="internal_error"), None),
         (hs(False), None),
     ],
