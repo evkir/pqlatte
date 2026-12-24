@@ -31,6 +31,7 @@ targets ─► scope ─► packs ─► engines ─► evidence ─► findings
 | Pack API | `src/pqlatte/packs.py` | what a pack is and how it is found |
 | Built-in packs | `src/pqlatte/builtin_packs/` | the tests; see [Packs](../methodology/packs.md) |
 | Engines | `src/pqlatte/engines/` | external programs that do the protocol work: OpenSSL, OpenSSH, tlsfuzzer, harnesses |
+| Claims | `src/pqlatte/claims.py`, `src/pqlatte/claim_checks.py` | the claims file, and the rules that judge it from what the packs saw |
 | Evidence model | `src/pqlatte/evidence.py`, `src/pqlatte/verdict.py`, `src/pqlatte/vuln.py` | what may be claimed; see [Evidence and verdicts](evidence-and-verdicts.md) |
 | Protocol logic | `src/pqlatte/tls.py`, `src/pqlatte/ssh.py`, `src/pqlatte/pki.py`, `src/pqlatte/keyshare.py` | reads results; no input or output of its own |
 | Library checks | `src/pqlatte/rejection.py`, `src/pqlatte/wycheproof.py`, `src/pqlatte/mldsa.py`, `src/pqlatte/slhdsa.py` | the checks behind the library packs |
@@ -54,6 +55,10 @@ and nothing more. The core does not depend on liboqs, and any language works.
 Two things rely on the pack: the rate limit on `ctx.before_connection()`, and connecting
 only to the addresses that were checked on `ctx.engine()`.
 
+**Claims add no measurements.** `pqlatte claims check` runs the same packs through the same
+`run_scan`. A rule only reads their evidence, so a claim can never be confirmed by something
+a scan would not show.
+
 **No score.** A number from 0 to 100 would hide which client got what, and nobody could
 check it against the evidence.
 
@@ -68,5 +73,5 @@ from it in these points:
 | three levels: absent, supported, verified | four levels and `inconclusive` | "selected in a handshake" and "the implementation is sound" are different claims |
 | TLS through Python's `ssl` and oqs-provider | `openssl` 3.5 or newer as a program | OpenSSL has ML-KEM built in since 3.5; `s_client` can set the key shares |
 | discovery of services and dependencies | not built: you name each `host:port` | |
-| configuration in TOML | only the scope file | the rest are command line options |
+| configuration in TOML | only the scope file and the claims file | the rest are command line options |
 | error handling and serialization tests of libraries | only what the vectors cover | |

@@ -83,6 +83,14 @@ $ pqlatte scan 127.0.0.1:14433 -p tls-pq-negotiation --peer chrome-158 --peer cl
 127.0.0.1:14433	classical	ECC	key exchange: X25519
 ```
 
+What a vendor says can be tested claim by claim. You write the claims into a file and
+name a check for each; the answer is `confirmed`, `refuted`, `inconclusive` or
+`not-testable`, with the handshakes behind it. See [Vendor claims](https://github.com/evkir/pqlatte/blob/main/docs/methodology/claims.md):
+
+```bash
+pqlatte claims check claims.toml -s scope.toml -f html -o claims.html
+```
+
 A library is tested through a [harness](https://github.com/evkir/pqlatte/blob/main/docs/architecture/writing-a-harness.md), a small
 program in any language. No scope and no network are needed:
 
