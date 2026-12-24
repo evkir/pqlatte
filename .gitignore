@@ -227,3 +227,6 @@ __marimo__/
 
 # Local agent runs (agent/run.sh)
 .agent/
+
+# Audit log of a scan, next to its scope file.
+pqlatte-audit.jsonl

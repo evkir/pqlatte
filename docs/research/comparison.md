@@ -25,7 +25,8 @@ Replaying several clients is not our idea alone. [testssl.sh](https://testssl.sh
 simulated clients for years, and two papers from 2026 study how post-quantum negotiation
 depends on the client: [arXiv 2609.07849](https://arxiv.org/abs/2609.07849) and
 [arXiv 2612.05462](https://arxiv.org/pdf/2612.05462), which tests four TLS scanners against
-a lab with known answers.
+a lab with known answers. PQLatte's [score in that lab](securagen-lab.md) is no better than
+that of sslscan 2.2.4 and SSLyze 7.0.0 on the questions they were scored on.
 
 ## Libraries
 

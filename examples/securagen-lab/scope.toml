@@ -1,0 +1,9 @@
+# The securagen lab: containers on this machine, reached by the names it prints.
+version = 1
+name = "securagen PQC TLS lab"
+connections_per_minute = 6000
+
+[[target]]
+host = "lab.test"
+subdomains = true
+ports = [443]

@@ -4,6 +4,16 @@ Interfaces may change in any 0.x release; what changed is listed here.
 
 ## Unreleased
 
+- `tls-inventory` lists the TLS 1.3 groups a server accepts, post-quantum and classical
+  (profile `tls1.3-groups`). They are in the CBOM and the classical summary too.
+- A server without TLS 1.3 is `absent` in `tls-pq-negotiation`, not `inconclusive`. A client
+  that a working server refuses is `absent` or `supported`, and the finding names the alert.
+- `tls-inventory` no longer says "TLS 1.3: refused" for a server that takes only
+  SecP384r1MLKEM1024 or pure ML-KEM, and `tls-x509` gets its certificate.
+- FFDHE groups are reported by name. They were called "DH" and missing from the classical
+  summary.
+- PQLatte in [another project's lab](https://github.com/evkir/pqlatte/blob/main/docs/research/securagen-lab.md):
+  142 of 144 answers right in the first run, 144 after fixing the bug it found.
 - `tls-server-library` tests servers that run in a chroot, as HAProxy 3.5 does by
   itself. Before, they ended as "not checked". Needs sudo.
 
