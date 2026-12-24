@@ -12,7 +12,7 @@ from pqlatte.engines.openssl import (
     parse_selection,
     parse_version,
 )
-from pqlatte.tls import Offer, offer
+from pqlatte.tls import GROUPS, Offer, canonical, offer
 from pqlatte.tls_suites import TLS13_SUITES, Version
 
 FIXTURES = Path(__file__).parent / "fixtures" / "s_client"
@@ -69,6 +69,22 @@ def test_group_is_dropped_when_handshake_did_not_complete() -> None:
     hs = parse_s_client("Peer Temp Key: X25519, 253 bits\nNew, (NONE), Cipher is (NONE)\n")
     assert not hs.ok
     assert hs.group is None
+
+
+@pytest.mark.parametrize(
+    ("line", "group"),
+    [
+        ("Peer Temp Key: DH, 2048 bits", "ffdhe2048"),
+        ("Server Temp Key: DH, 8192 bits", "ffdhe8192"),
+        ("Peer Temp Key: ECDH, brainpoolP256r1, 256 bits", "brainpoolP256r1"),
+    ],
+)
+def test_groups_that_s_client_names_by_size_or_curve(line: str, group: str) -> None:
+    # Seen with s_client 3.5.10, which prints no "Negotiated TLS1.3 group" for these.
+    done = "New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384\n"
+    hs = parse_s_client(f"{line}\n---\n{done}")
+    assert (hs.ok, hs.group) == (True, group)
+    assert canonical(group) in GROUPS
 
 
 @pytest.mark.parametrize(

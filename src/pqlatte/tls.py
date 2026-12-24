@@ -26,6 +26,37 @@ PQ_GROUPS = frozenset(
         "MLKEM1024",
     }
 )
+# Every group OpenSSL 3.5 can offer in TLS 1.3.
+GROUPS = (
+    "X25519MLKEM768",
+    "SecP256r1MLKEM768",
+    "SecP384r1MLKEM1024",
+    "MLKEM768",
+    "MLKEM1024",
+    "MLKEM512",
+    "X25519",
+    "secp256r1",
+    "X448",
+    "secp384r1",
+    "secp521r1",
+    "brainpoolP256r1tls13",
+    "brainpoolP384r1tls13",
+    "brainpoolP512r1tls13",
+    "ffdhe2048",
+    "ffdhe3072",
+    "ffdhe4096",
+    "ffdhe6144",
+    "ffdhe8192",
+)
+# s_client reports a group by the name of its curve.
+_SAME_GROUP = {"prime256v1": "secp256r1"} | {
+    f"brainpoolP{n}r1": f"brainpoolP{n}r1tls13" for n in (256, 384, 512)
+}
+
+
+def canonical(group: str) -> str:
+    """The name to offer for the group that s_client says it got."""
+    return _SAME_GROUP.get(group, group)
 
 
 @dataclass(frozen=True)

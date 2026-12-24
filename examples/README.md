@@ -44,7 +44,7 @@ hybrid and still takes its classical key share:
 ```console
 $ pqlatte scan 127.0.0.1:14437 -p example-own-clients -s lab/scope.toml
 127.0.0.1:14437	example-own-clients	supported..supported	agent=supported,terminal=supported
-127.0.0.1:14437	classical	ECC	key exchange: X25519, prime256v1
+127.0.0.1:14437	classical	ECC	key exchange: X25519, secp256r1
 ```
 
 Remove it with `uv pip uninstall pqlatte-example-pack`.
