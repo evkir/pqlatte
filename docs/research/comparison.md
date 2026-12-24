@@ -1,8 +1,8 @@
 # Comparison with other tools
 
-**As of 2026-12-23; pqprobe and the section on claims 2026-12-24.** Read from each project's own pages, linked below, and for the tools
-marked with ¹ from parts of their published source code as well. We did not run the other
-tools. "Not mentioned" and "not seen" mean just that: what we read does not say so.
+**As of 2026-12-23; pqprobe, pqaudit, pq-doctor and the section on claims 2026-12-24.**
+Read from each project's own pages, linked below, and for the tools marked with ¹ from
+parts of their published source code as well. We did not run the other tools. "Not mentioned" and "not seen" mean just that: what we read does not say so.
 Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
 
 ## Servers
@@ -13,13 +13,15 @@ Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
 | [pqprobe](https://github.com/admiralhr99/pqprobe)¹ 0.11.1 | yes, STARTTLS, QUIC | key exchange made | default client plus separate probes; for SSH, OpenSSH versions derived from the server's list | not mentioned |
 | [KEMtrail](https://github.com/Nextron-Labs/KEMtrail) | yes, STARTTLS | yes | a browser-like and a classical client | not mentioned |
 | [qProbe](https://www.npmjs.com/package/@quantakrypto/qprobe) 0.12.0 | yes, STARTTLS | reads the server's lists | not mentioned | confirmation or list of own hosts required |
-| [pqaudit](https://docs.rs/crate/pqaudit/0.2.0/source/README.md) 0.2.0 | yes, STARTTLS | not mentioned | says it is out of scope | not mentioned |
+| [pqaudit](https://crates.io/crates/pqaudit) 0.4.0, the Rust one | yes, STARTTLS | not mentioned | says it is out of scope | not mentioned |
 | [qryx](https://pkg.go.dev/github.com/TAIPANBOX/qryx) 1.2.2 | yes | reads the server's lists | not mentioned | only the exact targets given |
 | [QU.I.R.K.](https://pypi.org/project/quirk-scanner/) 5.33.0 | yes | yes, with ssh-audit | not mentioned | optional list of allowed targets |
 | [pqscan](https://pypi.org/project/pqscan/)¹ 0.9.0 | yes, mail protocols | yes | reports "supports post-quantum but does not use it" | not read |
 | [kemprobe](https://github.com/mhammaddiranyeng-cell/kemprobe) 0.4.1 | yes, SMTP STARTTLS | reads the server's lists | one ClientHello per group | not mentioned |
 
-The newest pqaudit is 0.4.0; the page we read in full is that of 0.2.0.
+Unrelated projects share the name pqaudit. The one on [PyPI](https://pypi.org/project/pqaudit/)
+(1.1.0) reads source code and configurations and also probes TLS, STARTTLS, HTTP/3 and the
+lists of SSH servers.
 
 Replaying several clients is not our idea alone. [testssl.sh](https://testssl.sh/) has
 simulated clients for years, and two papers from 2026 study how post-quantum negotiation
@@ -51,7 +53,7 @@ ML-KEM correctly. `tls-server-library` asks both about one running server:
 | | Finds the library a process has loaded | Tests that file's ML-KEM | Joined with observed handshakes |
 |---|---|---|---|
 | **PQLatte** | yes, from the owner of the connection | yes | yes, as `verified` |
-| [pq-doctor](https://crates.io/crates/pq-doctor)¹ 0.52.0 | yes, for every listening service, with a plan to fix it | asks OpenSSL whether it knows the group | not seen |
+| [pq-doctor](https://crates.io/crates/pq-doctor)¹ 0.55.0 | yes, for every listening service, with a plan to fix it | asks OpenSSL whether it knows the group | not seen |
 | [pqtrace](https://crates.io/crates/pqtrace-cli)¹ 0.2.0 | yes, also for containers and with eBPF | not seen | handshakes are watched, the library is named |
 | [pq-verify](https://pypi.org/project/pq-verify/)¹ 2.24.0 | not seen | yes, for a file you name; OpenSSL is not among the libraries it lists | checks the bytes of one hybrid handshake that you supply |
 | [pqstatus](https://pypi.org/project/pqstatus/)¹ 2026.12.21 | no: a database of products and versions | known-answer tests per release | handshakes with official images |
@@ -68,7 +70,7 @@ machine where the server runs. pq-doctor and pqtrace recognise more kinds of pro
 | **PQLatte** | no, you write the claims and choose the checks | a handshake per real client, all versions and groups, SSH, certificates; the loaded library when run on the server | a verdict per claim, from fixed rules |
 | [quantum-vendor-check](https://github.com/arghyachaks/quantum-vendor-check)¹ | yes, with an AI agent, for all 31 questions of ASD, NSA and CISA | web and mail servers, one probe per group, no completed handshake | contradictions by kind of claim, a score, a draft e-mail |
 | [Qertain](https://github.com/kbpranay/qertain) | no | web hosts it discovers: a default handshake, one per hybrid group, one classical | a state per host, next to the questions it helps to answer; a hash that shows edits |
-| [pq-doctor](https://crates.io/crates/pq-doctor)¹ | no | the machine it runs on | a signed attestation |
+| [pq-doctor](https://crates.io/crates/pq-doctor)¹ | no | the machine it runs on, source code and the endpoints you name | an attestation signed by the operator, with a state for each of four fixed subjects such as key exchange; an assessor can countersign it |
 
 quantum-vendor-check covers mail, organisational questions and the reading itself, where
 PQLatte does nothing. Qertain finds hosts by itself.
@@ -85,9 +87,10 @@ PQLatte does nothing. Qertain finds hosts by itself.
   rates the evidence behind each result, confirms refusals with a control host and
   explains how to fix what it finds.
 - **Reach**: qProbe, pqaudit, KEMtrail and QU.I.R.K. cover mail protocols, and kemprobe
-  industrial ones. QU.I.R.K. and qProbe's
-  sibling qScan also read source code, and QU.I.R.K. covers cloud services and
-  containers.
+  industrial ones. pq-doctor probes mail, databases, QUIC, IKEv2 and more, and audits
+  Kubernetes clusters, containers, cloud accounts and packet captures. QU.I.R.K.,
+  pq-doctor, the pqaudit on PyPI and qProbe's sibling qScan also read source code, and
+  QU.I.R.K. covers cloud services and containers.
 - **Around the scan**: qryx signs its evidence and shows trends, pq-doctor signs an
   attestation for a supplier or an auditor, pqaudit compares with an earlier scan, and
   QU.I.R.K. writes a migration roadmap. PQLatte does none of this.
