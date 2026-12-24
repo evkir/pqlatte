@@ -20,6 +20,7 @@ New here? Read [Scanning](methodology/scanning.md), then
 **Research**
 
 - [Reproduced bugs](research/reproduced-bugs.md): published bugs that PQLatte finds
+- [ML-KEM in server images](research/server-images.md): nginx, HAProxy, Redis and others, tested
 - [Comparison with other tools](research/comparison.md): where PQLatte is ahead and behind
 
 **Elsewhere**: [examples](../examples/README.md), [ground-truth lab](../lab/README.md),

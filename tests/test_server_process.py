@@ -6,6 +6,7 @@ import os
 import socket
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -127,6 +128,33 @@ def test_copy(proc: FakeProc, tmp_path: Path) -> None:
     original.unlink()
     with pytest.raises(LibraryUnknown, match="cannot read /usr/lib/libcrypto"):
         server_process.copy(good, to)
+
+
+def test_copy_from_a_chrooted_server(
+    proc: FakeProc, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mapping = tmp_path / "library"
+    mapping.write_bytes(b"library")
+    library = Library(CRYPTO, mapping.stat().st_ino)
+    process = proc.add(20, maps((SSL, 6), (CRYPTO, library.inode)))
+    (process / "root").mkdir()  # the empty directory it has locked itself into
+    (process / "map_files").mkdir()
+    (process / "map_files" / "7f010000-7f011000").symlink_to(mapping)
+    server = Server(20, "haproxy", library, Library(SSL, 6))
+    assert (
+        server_process.copy(server, tmp_path / "copy.so") == hashlib.sha256(b"library").hexdigest()
+    )
+
+    real = Path.open
+
+    def without_root(path: Path, *args: Any, **kwargs: Any) -> object:
+        if "map_files" in path.parts:
+            raise PermissionError
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", without_root)
+    with pytest.raises(LibraryUnknown, match="runs in a chroot, run PQLatte with sudo"):
+        server_process.copy(server, tmp_path / "copy.so")
 
 
 @LINUX
