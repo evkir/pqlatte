@@ -2,12 +2,22 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
-## Unreleased
+## 0.2.0 - 2026-12-24
 
-- `tls-server-library` finds the libcrypto that a running TLS server has loaded and tests
-  its ML-KEM. It is the first pack that reports `verified`. Linux, on the server itself.
-- An adapter for OpenSSL 3.5 and newer: ML-KEM, ML-DSA and SLH-DSA.
+The first release that can report `verified`.
+
+- `tls-server-library` runs on a TLS server, finds the libcrypto that the server's process
+  has loaded and tests the ML-KEM in that file. If the tests pass, each client that got
+  this ML-KEM in a handshake is `verified`. Linux and shared OpenSSL only, and only when
+  named with `-p`.
+- An adapter for OpenSSL 3.5 and newer, `python -m pqlatte.adapters.openssl`: ML-KEM,
+  ML-DSA and SLH-DSA without a harness of your own.
+- The Wycheproof vectors for ML-KEM encapsulation, most of them malformed keys. Only
+  `tls-server-library` uses them so far.
 - The text output shows the checks of a pack that has both a verdict and checks.
+
+`verified` covers ML-KEM in one file, not the whole server: see the
+[limitations](https://github.com/evkir/pqlatte/blob/main/docs/methodology/limitations.md).
 
 ## 0.1.0 - 2026-12-23
 
