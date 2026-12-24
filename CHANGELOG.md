@@ -2,7 +2,9 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
-## Unreleased
+## 0.3.0 - 2026-12-24
+
+More servers get an answer. Verdicts of some servers differ from 0.2.0, see below.
 
 - `tls-inventory` lists the TLS 1.3 groups a server accepts, post-quantum and classical
   (profile `tls1.3-groups`). They are in the CBOM and the classical summary too.
