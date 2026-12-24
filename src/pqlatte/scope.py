@@ -264,6 +264,14 @@ class LoadedScope(BaseModel):
         return self.path.parent / self.scope.audit_log
 
 
+def explain(exc: ValidationError, root: str) -> str:
+    """What is wrong in a file, by field; ``root`` names the file as a whole."""
+    return "; ".join(
+        f"{'.'.join(map(str, e['loc'])) or root}: {e['msg'].removeprefix('Value error, ')}"
+        for e in exc.errors()
+    )
+
+
 def load_scope(path: Path) -> LoadedScope:
     try:
         raw = path.read_bytes()
@@ -271,11 +279,7 @@ def load_scope(path: Path) -> LoadedScope:
     except OSError as exc:
         raise ScopeError(f"cannot read scope file {path}: {exc.strerror}") from None
     except ValidationError as exc:
-        errors = "; ".join(
-            f"{'.'.join(map(str, e['loc'])) or 'scope'}: {e['msg'].removeprefix('Value error, ')}"
-            for e in exc.errors()
-        )
-        raise ScopeError(f"bad scope file {path}: {errors}") from None
+        raise ScopeError(f"bad scope file {path}: {explain(exc, 'scope')}") from None
     except ValueError as exc:  # TOML syntax or encoding
         raise ScopeError(f"bad scope file {path}: {exc}") from None
     return LoadedScope(scope=scope, path=path, sha256=hashlib.sha256(raw).hexdigest())
