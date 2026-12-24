@@ -14,13 +14,12 @@ Content-Security-Policy allows nothing but the page's own style.
 import base64
 import hashlib
 import json
-import shlex
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from html import escape
 
 from pqlatte.evidence import Evidence, Finding, Outcome
-from pqlatte.report import PackRun, Report, Reproduction
+from pqlatte.report import PackRun, Report
 from pqlatte.text import visible
 from pqlatte.verdict import Verdict
 from pqlatte.vuln import Severity, Vulnerability
@@ -297,15 +296,6 @@ def _all_evidence(report: Report) -> str:
     )
 
 
-def command(r: Reproduction, scoped: bool) -> str:
-    """The scan again, for a shell. The scope file is named by its hash above."""
-    args = ["pqlatte", "scan", *r.targets]
-    args += ["--scope", "scope.toml"] if scoped else []
-    args += [a for name in r.packs for a in ("--pack", name)]
-    args += [a for name in r.peers for a in ("--peer", name)]
-    return shlex.join([*args, "--timeout", f"{r.timeout_s:g}"])
-
-
 def _reproduction(report: Report) -> str:
     r = report.reproduction
     if r is None:
@@ -313,7 +303,7 @@ def _reproduction(report: Report) -> str:
     packs = {x.pack: x.pack_version for x in report.runs}
     versions = ", ".join(f"{name} {version}" for name, version in sorted(packs.items()))
     return (
-        f"<pre>{_t(command(r, report.scope is not None))}</pre>\n<dl>\n"
+        f"<pre>{_t(r.command(scoped=report.scope is not None))}</pre>\n<dl>\n"
         f"<dt>Packs run</dt><dd>{_t(versions)}</dd>\n"
         f"<dt>Python</dt><dd>{_t(r.python)}</dd>\n"
         f"<dt>System</dt><dd>{_t(r.platform)}</dd>\n</dl>\n"

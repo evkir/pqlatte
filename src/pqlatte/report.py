@@ -10,6 +10,7 @@ missing.
 """
 
 import platform
+import shlex
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any, Self
@@ -172,6 +173,14 @@ class Reproduction(BaseModel):
     timeout_s: float
     python: str = Field(default_factory=platform.python_version)
     platform: str = Field(default_factory=lambda: f"{platform.system()} {platform.machine()}")
+
+    def command(self, scoped: bool) -> str:
+        """The scan again, for a shell. The report has the hash of the scope file."""
+        args = ["pqlatte", "scan", *self.targets]
+        args += ["--scope", "scope.toml"] if scoped else []
+        args += [a for name in self.packs for a in ("--pack", name)]
+        args += [a for name in self.peers for a in ("--peer", name)]
+        return shlex.join([*args, "--timeout", f"{self.timeout_s:g}"])
 
 
 class Report(BaseModel):
