@@ -2,6 +2,15 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
+## Unreleased
+
+- `pqlatte claims check FILE` tests what a vendor claims. Each claim in the TOML file names
+  one of six checks, for example `pq-by-default` or `pq-only`, and is `confirmed`, `refuted`,
+  `inconclusive` or `not-testable`, with evidence. Text, JSON and HTML. See
+  [Vendor claims](https://github.com/evkir/pqlatte/blob/main/docs/methodology/claims.md).
+- `run_scan` and `plan_scan` take `only`, the packs wanted per target. `html_report.command`
+  is now `Reproduction.command`.
+
 ## 0.3.0 - 2026-12-24
 
 More servers get an answer. Verdicts of some servers differ from 0.2.0, see below.

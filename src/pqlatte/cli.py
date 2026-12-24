@@ -10,14 +10,16 @@ import typer
 
 from pqlatte import __version__, bench, packs, targets
 from pqlatte.cbom import to_cbom
-from pqlatte.html_report import to_html
+from pqlatte.claim_checks import RULES, ClaimsReport, ClaimVerdict, check_claims
+from pqlatte.claims import ClaimsError, load_claims
+from pqlatte.html_report import claims_to_html, to_html
 from pqlatte.report import Report, to_sarif
 from pqlatte.scan import plan_scan, run_scan
 from pqlatte.scope import LoadedScope, ScopeError, load_scope
 from pqlatte.text import visible
 from pqlatte.verdict import Verdict
 
-# Exit codes of `pqlatte scan`.
+# Exit codes of `pqlatte scan`; a refuted claim is "below" what was promised.
 EXIT_PACK_ERROR = 2
 EXIT_BELOW_THRESHOLD = 3
 EXIT_VULNERABLE = 4
@@ -345,6 +347,106 @@ def report_(
     except (OSError, ValueError) as exc:
         raise typer.BadParameter(f"not a PQLatte JSON report: {exc}", param_hint="FILE") from None
     _write(report, fmt, output, {n: c.info for n, c in packs.load_packs().packs.items()})
+
+
+class ClaimsFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+    HTML = "html"
+
+
+ClaimsFormatOption = Annotated[ClaimsFormat, typer.Option("--format", "-f")]
+
+claims_app = typer.Typer(help="Check what a vendor claims.", no_args_is_help=True)
+app.add_typer(claims_app, name="claims")
+
+
+@claims_app.command("list")
+def claims_list() -> None:
+    """List the checks a claim can name, with the protocols and the pack behind each."""
+    for check, rule in RULES.items():
+        measured = ", ".join(f"{p}: {c.info.name}" for p, c in rule.packs.items())
+        typer.echo(_row(check.value, measured, rule.summary))
+
+
+def _claims_text(report: ClaimsReport) -> str:
+    rows = [
+        _row(r.claim.id, r.verdict.value, r.claim.target or "-", r.reason) for r in report.results
+    ]
+    return "\n".join(rows) + "\n"
+
+
+def _write_claims(report: ClaimsReport, fmt: ClaimsFormat, output: Path | None) -> None:
+    render = {
+        ClaimsFormat.TEXT: _claims_text,
+        ClaimsFormat.JSON: ClaimsReport.to_json,
+        ClaimsFormat.HTML: claims_to_html,
+    }
+    rendered = render[fmt](report)
+    if output is None:
+        typer.echo(rendered, nl=False)
+        return
+    _save(output, rendered)
+    if fmt is not ClaimsFormat.TEXT:
+        typer.echo(_claims_text(report), nl=False, err=True)
+
+
+@claims_app.command("check")
+def claims_check(
+    source: Annotated[
+        Path, typer.Argument(metavar="FILE", help="TOML file of claims, see examples/claims.toml.")
+    ],
+    scope: ScopeOption = None,
+    timeout: Annotated[float, typer.Option(min=0.1, help="Per-handshake timeout, s.")] = 10.0,
+    fmt: ClaimsFormatOption = ClaimsFormat.TEXT,
+    output: OutputOption = None,
+) -> None:
+    """Test each claim in a file: confirmed, refuted, inconclusive or not testable.
+
+    Exit codes: 0 no claim was refuted and every testable one was decided, 2
+    refused by the scope or a pack failed, 3 a claim was refuted, 5 a claim is
+    inconclusive. The first that applies wins, in the order 2, 3, 5.
+    """
+    try:
+        claims = load_claims(source)
+    except ClaimsError as exc:
+        raise typer.BadParameter(str(exc), param_hint="FILE") from None
+    loaded = _load_scope(scope, [c.target for c in claims.file.claim if c.target])
+    try:
+        report = check_claims(claims, loaded, timeout)
+    except ScopeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--scope") from None
+    except OSError as exc:  # as in scan
+        raise typer.BadParameter(
+            f"cannot write the audit log: {exc}", param_hint="--scope"
+        ) from None
+    _write_claims(report, fmt, output)
+
+    if report.scan is not None and report.scan.errors:
+        raise typer.Exit(code=EXIT_PACK_ERROR)
+    if report.count(ClaimVerdict.REFUTED):
+        raise typer.Exit(code=EXIT_BELOW_THRESHOLD)
+    if report.count(ClaimVerdict.INCONCLUSIVE):
+        raise typer.Exit(code=EXIT_UNASSESSED)
+
+
+@claims_app.command("report")
+def claims_report(
+    source: Annotated[
+        Path, typer.Argument(metavar="FILE", help="Claims checked with --format json.")
+    ],
+    fmt: ClaimsFormatOption = ClaimsFormat.HTML,
+    output: OutputOption = None,
+) -> None:
+    """Show a saved claims report in another format, without connecting again.
+
+    Exit codes: 0 converted, 2 not a readable claims report.
+    """
+    try:
+        report = ClaimsReport.model_validate_json(source.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(f"not a claims report: {exc}", param_hint="FILE") from None
+    _write_claims(report, fmt, output)
 
 
 class BenchFormat(StrEnum):

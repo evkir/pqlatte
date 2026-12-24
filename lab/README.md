@@ -17,7 +17,8 @@ make down
 
 `lab/scope.toml` authorizes the lab's ports for `pqlatte scan`, for example
 `pqlatte scan 127.0.0.1:14433 -s lab/scope.toml`. Active testing is allowed only
-on the wolfSSL targets. The audit log goes to `.lab/audit.jsonl`.
+on the wolfSSL targets. The audit log goes to `.lab/audit.jsonl`. `lab/claims.toml` holds
+claims about these servers, true and false, for `pqlatte claims check`.
 
 Manual probe from the host (ports bind to 127.0.0.1 only):
 

@@ -1,0 +1,75 @@
+# What a vendor told you, written so that it can be tested. Copy it and change
+# every value; the addresses below are reserved for documentation.
+#
+#     pqlatte claims check claims.toml -s scope.toml -f html -o claims.html
+#
+# The numbers are those of "Post-quantum questions to ask your vendors" by ASD,
+# NSA and CISA. Which check fits which question is our reading, not theirs.
+version = 1
+name = "ACME gateway, vendor's answers of 2026-12-20"
+
+[[claim]]
+id = "hybrid-by-default"                                  # yours, unique in the file
+says = "Hybrid post-quantum key exchange is on by default." # the vendor's own words
+source = "question 24, how customers enable PQC"          # optional
+target = "gateway.example.com:443"
+check = "pq-by-default"
+
+# The same for the clients you have. Without this line: all real clients.
+[[claim]]
+id = "hybrid-for-our-clients"
+says = "Current browsers and Java are protected."
+target = "gateway.example.com:443"
+check = "pq-by-default"
+clients = ["chrome-158", "firefox-162", "java-25.0.5"]
+
+[[claim]]
+id = "ml-kem-1024"
+says = "ML-KEM-1024 is available for CNSA 2.0."
+source = "question 20, which algorithms"
+target = "gateway.example.com:443"
+check = "accepts"
+algorithms = ["SecP384r1MLKEM1024"]
+
+[[claim]]
+id = "no-classical-fallback"
+says = "The classical fallback can be switched off, and is in this test system."
+source = "question 17, hybrid modes and the way to PQC only"
+target = "test.example.com:443"
+check = "pq-only"
+
+[[claim]]
+id = "modern-tls"
+says = "TLS 1.0 and 1.1 have been removed."
+source = "question 28, how old cryptography is retired"
+target = "gateway.example.com:443"
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "ml-dsa-certificate"
+says = "The gateway can present an ML-DSA certificate."
+source = "question 20, which algorithms"
+target = "gateway.example.com:443"
+check = "pq-certificate"
+
+[[claim]]
+id = "admin-ssh"
+says = "Administration over SSH is post-quantum too."
+target = "gateway.example.com:22"
+protocol = "ssh"
+check = "pq-by-default"
+
+# Works only when PQLatte runs on the gateway itself, see tls-server-library.
+[[claim]]
+id = "sound-library"
+says = "Our cryptographic library has been validated."
+source = "question 22, how libraries are validated"
+target = "127.0.0.1:443"
+check = "library-correct"
+
+# No check: it stays in the report as not testable.
+[[claim]]
+id = "trained-staff"
+says = "All support engineers are trained in PQC."
+source = "question 29, training"

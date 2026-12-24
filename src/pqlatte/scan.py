@@ -5,7 +5,7 @@ pack first and connects only if nothing was refused, so a scan with one
 unauthorized target does not half run.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -51,18 +51,23 @@ def _refusal(
     return scope.refusal(host, port, cls.activity, resolver)
 
 
-def plan_scan(
+def plan_scan(  # noqa: PLR0913 - the scan's options
     names: Sequence[str],
     packs: Mapping[str, type[AttackPack]],
     scope: Scope | None,
     explicit: bool = True,
     resolver: Resolver = resolve,
+    *,
+    only: Mapping[str, Collection[str]] | None = None,
 ) -> Plan:
     """Check every target and pack against the scope.
 
     ``explicit``: the caller chose these packs, so each one that is not
     allowed is a refusal. Otherwise a pack is only skipped, unless nothing
     at all is allowed on that target.
+
+    ``only``: target -> the packs wanted there, for callers that do not want
+    every pack on every target.
     """
     runs: list[tuple[str, str]] = []
     skipped: list[Skipped] = []
@@ -74,6 +79,8 @@ def plan_scan(
         allowed = []
         for name in sorted(packs):
             if not packs[name].accepts(target):
+                continue
+            if only is not None and name not in only[target]:
                 continue
             reason = _refusal(packs[name], target, scope, lookup)
             if reason is None:
@@ -148,10 +155,13 @@ def run_scan(  # noqa: PLR0913 - the scan's options
     scope: LoadedScope | None = None,
     explicit: bool = True,
     resolver: Resolver = resolve,
+    only: Mapping[str, Collection[str]] | None = None,
 ) -> Report:
     """Run the packs the scope allows. Raises ScopeError before any connection.
 
-    With a scope, its audit log records the scan, refused ones included.
+    With a scope, its audit log records the scan, refused ones included. With
+    ``only`` (see plan_scan) the report has no command to repeat it, because no
+    single one would run the same packs.
     """
     started = datetime.now(UTC)
     with AuditLog(scope.audit_path) if scope else nullcontext() as log:
@@ -165,7 +175,9 @@ def run_scan(  # noqa: PLR0913 - the scan's options
                 targets=list(names),
                 packs=sorted(packs),
             )
-        plan = plan_scan(names, packs, scope.scope if scope else None, explicit, resolver)
+        plan = plan_scan(
+            names, packs, scope.scope if scope else None, explicit, resolver, only=only
+        )
         if log:
             for event, items in (("refused", plan.refused), ("skipped", plan.skipped)):
                 for item in items:
@@ -198,7 +210,9 @@ def run_scan(  # noqa: PLR0913 - the scan's options
             packs=tuple(packs) if explicit else (),
             peers=tuple(peers or ()),
             timeout_s=timeout_s,
-        ),
+        )
+        if only is None
+        else None,
         runs=tuple(runs),
         skipped=plan.skipped,
         classical=classical_uses(runs),

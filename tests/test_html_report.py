@@ -8,7 +8,7 @@ import pytest
 
 from pqlatte.classical import ClassicalUse, Family, Role
 from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
-from pqlatte.html_report import command, to_html
+from pqlatte.html_report import to_html
 from pqlatte.report import PackRun, Report, Reproduction, ScopeRef, Skipped
 from pqlatte.verdict import Verdict
 from pqlatte.vuln import Severity, Vulnerability
@@ -212,7 +212,7 @@ def test_evidence_keeps_data_and_artifact() -> None:
 )
 def test_command(fields: dict[str, object], scoped: bool, want: str) -> None:
     r = Reproduction.model_validate({"timeout_s": 10.0, **fields})
-    assert command(r, scoped) == want
+    assert r.command(scoped) == want
 
 
 def test_reproduction() -> None:

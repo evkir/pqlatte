@@ -6,6 +6,7 @@ New here? Read [Scanning](methodology/scanning.md), then
 **Methodology**
 
 - [Scanning](methodology/scanning.md): authorize, run and read a scan; formats; exit codes
+- [Vendor claims](methodology/claims.md): test what a vendor says, claim by claim
 - [Packs](methodology/packs.md): what each test asks, how, and what it leaves out
 - [Benchmarks](methodology/benchmarks.md): measuring libraries
 - [Limitations](methodology/limitations.md): what a result does not mean

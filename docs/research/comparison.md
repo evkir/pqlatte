@@ -1,6 +1,6 @@
 # Comparison with other tools
 
-**As of 2026-12-23, pqprobe 2026-12-24.** Read from each project's own pages, linked below, and for the tools
+**As of 2026-12-23; pqprobe and the section on claims 2026-12-24.** Read from each project's own pages, linked below, and for the tools
 marked with ¹ from parts of their published source code as well. We did not run the other
 tools. "Not mentioned" and "not seen" mean just that: what we read does not say so.
 Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
@@ -59,6 +59,20 @@ ML-KEM correctly. `tls-server-library` asks both about one running server:
 PQLatte does this for programs that load OpenSSL as a shared library, on Linux, on the
 machine where the server runs. pq-doctor and pqtrace recognise more kinds of programs.
 
+## Vendor claims
+
+`pqlatte claims check` is not the first tool for this job:
+
+| | Reads the vendor's documents | What it measures | Result |
+|---|---|---|---|
+| **PQLatte** | no, you write the claims and choose the checks | a handshake per real client, all versions and groups, SSH, certificates; the loaded library when run on the server | a verdict per claim, from fixed rules |
+| [quantum-vendor-check](https://github.com/arghyachaks/quantum-vendor-check)¹ | yes, with an AI agent, for all 31 questions of ASD, NSA and CISA | web and mail servers, one probe per group, no completed handshake | contradictions by kind of claim, a score, a draft e-mail |
+| [Qertain](https://github.com/kbpranay/qertain) | no | web hosts it discovers: a default handshake, one per hybrid group, one classical | a state per host, next to the questions it helps to answer; a hash that shows edits |
+| [pq-doctor](https://crates.io/crates/pq-doctor)¹ | no | the machine it runs on | a signed attestation |
+
+quantum-vendor-check covers mail, organisational questions and the reading itself, where
+PQLatte does nothing. Qertain finds hosts by itself.
+
 ## Where PQLatte is behind
 
 - **Depth of library tests**: pq-verify runs all of NIST's ACVP vectors, covers LMS and
@@ -75,10 +89,10 @@ machine where the server runs. pq-doctor and pqtrace recognise more kinds of pro
   sibling qScan also read source code, and QU.I.R.K. covers cloud services and
   containers.
 - **Around the scan**: qryx signs its evidence and shows trends, pq-doctor signs an
-  attestation for a supplier or an auditor, pqaudit compares with an earlier scan,
-  QU.I.R.K. writes a migration roadmap, and
-  [quantum-vendor-check](https://github.com/arghyachaks/quantum-vendor-check) uses an AI
-  agent to compare what a vendor claims with a scan. PQLatte does none of this.
+  attestation for a supplier or an auditor, pqaudit compares with an earlier scan, and
+  QU.I.R.K. writes a migration roadmap. PQLatte does none of this.
+- **Vendor documents**: quantum-vendor-check reads them, see above. In PQLatte you write
+  the claims down yourself.
 - **Maturity**: PQLatte is at 0.x and new.
 
 ## What we did not see elsewhere

@@ -128,3 +128,19 @@ def test_report_says_how_to_run_it_again() -> None:
     rep = run_scan(["harness:x"], {"kem": KemPack}, explicit=False)
     assert rep.reproduction is not None
     assert (rep.reproduction.packs, rep.reproduction.peers) == ((), ())
+
+
+def test_only_names_the_packs_each_target_gets(tmp_path: Path) -> None:
+    scope = loaded(tmp_path, "t1", "t2")
+    packs = {"good": GoodPack, "absent": AbsentPack}
+    only = {"t1": {"good"}, "t2": {"absent"}}
+    rep = run_scan(["t1", "t2"], packs, scope=scope, only=only)
+    assert [(r.target, r.pack) for r in rep.runs] == [("t1", "good"), ("t2", "absent")]
+    assert rep.reproduction is None  # one command would run both packs on both targets
+
+
+def test_only_does_not_widen_the_scope(tmp_path: Path) -> None:
+    scope = loaded(tmp_path, "t1")
+    with pytest.raises(ScopeError, match="t2 is not listed"):
+        run_scan(["t1", "t2"], {"good": GoodPack}, scope=scope, only={"t1": [], "t2": ["good"]})
+    assert "run_started" not in (tmp_path / "pqlatte-audit.jsonl").read_text()

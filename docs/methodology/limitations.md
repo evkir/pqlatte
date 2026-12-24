@@ -23,6 +23,9 @@ loaded passed these tests, in another process on the same machine. It does not c
 server's own code, its certificate, its random numbers or side channels, and it trusts the
 operating system: whoever controls the server can fool it.
 
+**A confirmed claim is only as good as the check you chose.** What each check leaves out is
+in [Vendor claims](claims.md#what-it-does-not-do).
+
 **Vectors and bit flips find known kinds of mistakes.** A pass is not a proof of
 correctness and not a FIPS 140 validation.
 

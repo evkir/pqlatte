@@ -1,0 +1,73 @@
+# Claims about the lab's servers, as a vendor might make them. Some are false:
+# tests/test_lab_claims.py knows which.
+version = 1
+name = "PQLatte lab"
+
+[[claim]]
+id = "hybrid-by-default"
+says = "Hybrid post-quantum key exchange is on by default."
+target = "127.0.0.1:14433"
+check = "pq-by-default"
+
+[[claim]]
+id = "hybrid-everywhere"
+says = "Every client that supports it gets hybrid key exchange."
+target = "127.0.0.1:14433"
+check = "pq-by-default"
+clients = ["chrome-158", "classical-first"]
+
+[[claim]]
+id = "no-classical-fallback"
+says = "Classical key exchange is switched off."
+target = "127.0.0.1:14433"
+check = "pq-only"
+
+[[claim]]
+id = "cnsa-only"
+says = "The CNSA 2.0 profile accepts ML-KEM-1024 and nothing classical."
+target = "127.0.0.1:14439"
+check = "pq-only"
+
+[[claim]]
+id = "ml-kem-1024"
+says = "ML-KEM-1024 is available."
+target = "127.0.0.1:14433"
+check = "accepts"
+algorithms = ["SecP384r1MLKEM1024"]
+
+[[claim]]
+id = "modern-tls"
+says = "TLS 1.0 and 1.1 have been removed."
+target = "127.0.0.1:14454"
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "ml-dsa-certificate"
+says = "The server has an ML-DSA certificate."
+target = "127.0.0.1:14452"
+check = "pq-certificate"
+
+[[claim]]
+id = "sound-library"
+says = "Our cryptographic library has been validated."
+target = "127.0.0.1:14462"
+check = "library-correct"
+
+[[claim]]
+id = "ssh-hybrid"
+says = "SSH is post-quantum for all supported OpenSSH versions."
+target = "127.0.0.1:12223"
+protocol = "ssh"
+check = "pq-by-default"
+
+[[claim]]
+id = "ssh-port-is-tls"
+says = "TLS 1.3 only."
+target = "127.0.0.1:12221"
+check = "min-version"
+minimum = "tls1.3"
+
+[[claim]]
+id = "trained-staff"
+says = "All support engineers are trained in PQC."
