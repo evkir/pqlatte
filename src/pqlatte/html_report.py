@@ -18,6 +18,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from html import escape
 
+from pqlatte.claim_checks import ClaimResult, ClaimsReport, ClaimVerdict
 from pqlatte.evidence import Evidence, Finding, Outcome
 from pqlatte.report import PackRun, Report
 from pqlatte.text import visible
@@ -56,6 +57,7 @@ th { font-weight: 600; white-space: nowrap; }
 .range { display: flex; gap: 2px; width: 8rem; margin: .45rem 0 0; }
 .range i { flex: 1; height: .45rem; background: var(--line); }
 .range i.on { background: var(--range); }
+blockquote { margin: .5rem 0; padding-left: .75rem; border-left: 3px solid var(--line); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 1rem 0; }
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
@@ -83,6 +85,12 @@ _SEVERITY_CLASS = {
     Severity.MEDIUM: "serious",
     Severity.LOW: "warning",
     Severity.INFO: "",
+}
+_CLAIM_CLASS = {
+    ClaimVerdict.CONFIRMED: "good",
+    ClaimVerdict.REFUTED: "critical",
+    ClaimVerdict.INCONCLUSIVE: "",
+    ClaimVerdict.NOT_TESTABLE: "",
 }
 _STATE_CLASS = {"passed": "good", "failed": "critical"}
 _SCALE = [v for v in Verdict if v.is_conclusive]
@@ -323,11 +331,9 @@ def _legend() -> str:
     )
 
 
-def to_html(report: Report) -> str:
-    body = "".join(
+def _scan_sections(report: Report) -> str:
+    return "".join(
         (
-            _header(report),
-            "<main>\n",
             _section("Vulnerabilities", _vulnerabilities(report)),
             _section("Results", _results(report)),
             _section("Not assessed", _gaps(report)),
@@ -335,14 +341,78 @@ def to_html(report: Report) -> str:
             _section("What the verdicts mean", _legend()),
             _section("Evidence", _all_evidence(report)),
             _section("Run it again", _reproduction(report)),
-            "</main>\n",
         )
     )
+
+
+def _page(title: str, body: str) -> str:
     return (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         f'<meta http-equiv="Content-Security-Policy" content="{_POLICY}">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         '<meta name="referrer" content="no-referrer">\n'
-        f"<title>PQLatte scan report, {_utc(report.started_at)}</title>\n"
+        f"<title>{_t(title)}</title>\n"
         f"<style>{_STYLE}</style>\n</head>\n<body>\n{body}</body>\n</html>\n"
+    )
+
+
+def to_html(report: Report) -> str:
+    return _page(
+        f"PQLatte scan report, {_utc(report.started_at)}",
+        f"{_header(report)}<main>\n{_scan_sections(report)}</main>\n",
+    )
+
+
+# --- claims -------------------------------------------------------------------
+
+
+def _claims_header(report: ClaimsReport) -> str:
+    facts = [
+        ("Claims", report.name),
+        ("Claims file", f"sha256 {report.claims_sha256}"),
+        ("Started", _utc(report.started_at)),
+        ("Finished", _utc(report.finished_at)),
+        *((v.value.capitalize(), report.count(v)) for v in ClaimVerdict),
+        ("Tool", f"{report.tool} {report.tool_version}"),
+    ]
+    if report.scan is not None and report.scan.scope is not None:
+        scope = report.scan.scope
+        facts.append(("Authorized by scope", f"{scope.name}, sha256 {scope.sha256}"))
+    rows = "".join(f"<dt>{name}</dt><dd>{_t(value)}</dd>\n" for name, value in facts)
+    return f"<header>\n<h1>PQLatte claims report</h1>\n<dl>\n{rows}</dl>\n</header>\n"
+
+
+def _claim(r: ClaimResult) -> str:
+    c = r.claim
+    source = f'<p class="muted">Source: {_t(c.source)}</p>\n' if c.source else ""
+    tested = f"{c.check.value} on {c.target}" if c.check else ""
+    facts = (("Check", tested), ("Not covered", r.limits), ("Repeat", r.repeat))
+    rows = "".join(f"<dt>{name}</dt><dd>{_t(value)}</dd>\n" for name, value in facts if value)
+    return (
+        f"<article>\n<h3>{_t(c.id)}: {_state(_CLAIM_CLASS[r.verdict], r.verdict.value)}</h3>\n"
+        f"<blockquote>{_t(c.says)}</blockquote>\n{source}<p>{_t(r.reason)}</p>\n"
+        + (f"<dl>\n{rows}</dl>\n" if rows else "")
+        + "".join(map(_evidence, r.evidence))
+        + "</article>\n"
+    )
+
+
+def claims_to_html(report: ClaimsReport) -> str:
+    """The claims with their evidence first, then the scan they rest on."""
+    order = (
+        ClaimVerdict.REFUTED,
+        ClaimVerdict.INCONCLUSIVE,
+        ClaimVerdict.CONFIRMED,
+        ClaimVerdict.NOT_TESTABLE,
+    )
+    claims = "".join(map(_claim, sorted(report.results, key=lambda r: order.index(r.verdict))))
+    note = (
+        "<p>A verdict is about this target on this day. Confirmed means that everything the check"
+        " looks at was seen, and each claim says what that leaves out. Inconclusive is not a"
+        " pass.</p>\n"
+    )
+    scan = _scan_sections(report.scan) if report.scan is not None else ""
+    return _page(
+        f"PQLatte claims report, {_utc(report.started_at)}",
+        f"{_claims_header(report)}<main>\n{_section('Claims', note + claims)}{scan}</main>\n",
     )
