@@ -128,7 +128,8 @@ def verify_checks(suite: dict[str, Any]) -> int:
     pack = load_packs().packs[suite["pack"]]
     failures = 0
     for target, spec in suite["targets"].items():
-        run = run_pack(pack, f"127.0.0.1:{spec['port']}", None, 10)
+        protocol = f"{spec['starttls']}://" if "starttls" in spec else ""
+        run = run_pack(pack, f"{protocol}127.0.0.1:{spec['port']}", None, 10)
         if run.error is not None:
             print(f"BAD {target:<26} pack error: {run.error}")
             failures += 1
