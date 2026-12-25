@@ -1,5 +1,6 @@
 """Command-line entry point."""
 
+import hashlib
 import json
 import os
 import sys
@@ -14,6 +15,10 @@ from pqlatte.cbom import to_cbom
 from pqlatte.claim_checks import RULES, ClaimsReport, ClaimVerdict, check_claims
 from pqlatte.claims import ClaimsError, load_claims
 from pqlatte.discovery import MAX_HOSTS, Discovery, Kind, discover, read_names
+from pqlatte.documents import FORMATS, DocumentError
+from pqlatte.documents import read as read_document
+from pqlatte.drafts import draft as draft_claims
+from pqlatte.drafts import to_toml as drafts_to_toml
 from pqlatte.engines import EngineUnavailable
 from pqlatte.html_report import claims_to_html, to_html
 from pqlatte.report import Report, to_sarif
@@ -506,6 +511,61 @@ def _write_claims(report: ClaimsReport, fmt: ClaimsFormat, output: Path | None) 
     _save(output, rendered)
     if fmt is not ClaimsFormat.TEXT:
         typer.echo(_claims_text(report), nl=False, err=True)
+
+
+@claims_app.command("draft")
+def claims_draft(
+    files: Annotated[
+        list[Path], typer.Argument(metavar="FILES", help=f"Documents: {', '.join(FORMATS)}.")
+    ],
+    target: Annotated[
+        str | None, typer.Option(help="Server that the claims are about. Without it: no checks.")
+    ] = None,
+    name: Annotated[str | None, typer.Option(help="Name of the claims file.")] = None,
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="File to create; it must not exist.")
+    ] = None,
+) -> None:
+    """Draft a claims file from a vendor's documents in English, offline.
+
+    Fixed rules pick the sentences and suggest checks. They miss claims and misread some, so
+    `claims check` refuses the draft until you have reviewed it. Nothing is connected.
+
+    Exit codes: 0 drafted, 2 a document cannot be read, 5 pages without text or no claim.
+    """
+    if target is not None:
+        try:
+            if targets.is_harness(target):
+                raise ValueError("a claim is about a server")
+            targets.parse_target(target, 1)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc), param_hint="--target") from None
+    documents = []
+    for path in files:
+        data = _read(path, "FILES")
+        try:
+            documents.append((read_document(data, path.name), hashlib.sha256(data).hexdigest()))
+        except DocumentError as exc:
+            raise typer.BadParameter(f"{path}: {exc}", param_hint="FILES") from None
+    drafts = draft_claims(documents)
+    title = name or f"Drafted from {', '.join(f.name for f in files)}"
+    text = drafts_to_toml(drafts, title, target)
+    if output is None:
+        typer.echo(text, nl=False)
+    else:
+        _create(output, text.encode(), 0o600)
+    checks = sum(1 for item in drafts.claims if item.reading.check)
+    typer.echo(
+        f"{drafts.sentences} sentences read: {len(drafts.claims)} claims, {checks} of them with"
+        f" a suggested check, and {len(drafts.unmatched)} sentences that no rule fits",
+        err=True,
+    )
+    unread = [f"{d.name}, {place}" for d, _ in documents for place in d.unread]
+    if unread:
+        shown = ", ".join(unread[:10]) + (f" and {len(unread) - 10} more" * (len(unread) > 10))
+        typer.echo(f"no text, not read: {shown}", err=True)
+    if unread or not drafts.claims:
+        raise typer.Exit(code=EXIT_UNASSESSED)
 
 
 @claims_app.command("check")
