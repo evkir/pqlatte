@@ -7,7 +7,7 @@ import pytest
 from pqlatte.evidence import Finding
 from pqlatte.packs import RunContext
 from pqlatte.scan import plan_scan, run_pack, run_scan
-from pqlatte.scope import LoadedScope, Scope, ScopeError
+from pqlatte.scope import Activity, LoadedScope, Scope, ScopeError
 from pqlatte.verdict import Verdict
 from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack, KemPack
 
@@ -145,3 +145,26 @@ def test_only_does_not_widen_the_scope(tmp_path: Path) -> None:
     with pytest.raises(ScopeError, match="t2 is not listed"):
         run_scan(["t1", "t2"], {"good": GoodPack}, scope=scope, only={"t1": [], "t2": ["good"]})
     assert "run_started" not in (tmp_path / "pqlatte-audit.jsonl").read_text()
+
+
+def test_mysql_has_to_be_allowed_as_active(tmp_path: Path) -> None:
+    """MariaDB shuts out an address after too many handshakes without a login."""
+
+    class Asks(GoodPack):
+        starttls = True
+
+    def scope(*allow: str) -> LoadedScope:
+        entry = {"host": "h.test", "ports": "any", "allow": list(allow)}
+        raw = {"version": 1, "name": "t", "target": [entry], "connections_per_minute": 60_000}
+        return LoadedScope(
+            scope=Scope.model_validate(raw), path=tmp_path / "scope.toml", sha256="0" * 64
+        )
+
+    assert Asks.activity is Activity.DISCOVERY
+    assert not run_scan(["smtp://h.test"], {"a": Asks}, scope=scope("discovery")).errors
+    with pytest.raises(ScopeError, match="active"):
+        run_scan(["mysql://h.test"], {"a": Asks}, scope=scope("discovery"))
+    allowed = scope("discovery", "active")
+    run_scan(["mysql://h.test"], {"a": Asks}, scope=allowed)
+    log = [json.loads(line) for line in allowed.audit_path.read_text().splitlines()]
+    assert [e["activity"] for e in log if e["event"] == "run_started"] == ["discovery", "active"]

@@ -118,6 +118,11 @@ class AttackPack(ABC):
             return False
         return cls.starttls or targets.starttls(target) is None
 
+    @classmethod
+    def activity_on(cls, target: str) -> Activity:
+        """What the pack does to this target: some servers take offence at any scan."""
+        return Activity.ACTIVE if targets.starttls(target) in targets.DISTURBED else cls.activity
+
     @abstractmethod
     def run(self, ctx: RunContext) -> Iterable[Result]:
         """Run the pack against ``ctx.target`` and yield its results."""

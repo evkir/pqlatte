@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Protocol
 
-from pqlatte.engines import EngineUnavailable, NetworkEngine, StartTlsUnavailable
+from pqlatte.engines import EngineUnavailable, NetworkEngine, StartTlsUnavailable, TargetBlocked
 from pqlatte.tls import GROUPS, Offer
 from pqlatte.tls_suites import TLS13_SUITES, Suite, Version, parse_suites
 
@@ -48,6 +48,8 @@ _ERROR_LINE = re.compile(r"^(?:[0-9A-F]+:)?error:[0-9A-F]+:.*$", re.MULTILINE)
 _CLIENT_HELLO = re.compile(r"^>>> .*, ClientHello$", re.MULTILINE)
 # s_client goes on after this, and talks TLS to a server that waits for a command.
 _NOT_ANNOUNCED = re.compile(r"^Didn't find STARTTLS in server response", re.MULTILINE)
+# An error packet, such as "Host '...' is blocked", in place of the greeting.
+_NO_GREETING = re.compile(r"^(?:MySQL packet |Only MySQL protocol version 10 )", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -124,6 +126,11 @@ def _require_tls(protocol: str, stdout: str, stderr: str) -> None:
     """Raise if a server that s_client reached did not switch to TLS."""
     if not _CONNECTED.search(stdout) or _COMPLETED_ANY.search(stdout):
         return
+    if protocol == "mysql" and _NO_GREETING.search(stderr):
+        raise TargetBlocked(
+            "no MySQL greeting: the server may have shut out this address after too many"
+            " broken connections (FLUSH HOSTS ends that)"
+        )
     if _NOT_ANNOUNCED.search(stderr) and not _SERVER_HELLO.search(stdout):
         raise StartTlsUnavailable(f"the server does not announce STARTTLS ({protocol})")
     if not _CLIENT_HELLO.search(stdout) and not _ERROR_LINE.search(stderr):

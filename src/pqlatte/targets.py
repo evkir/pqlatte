@@ -26,6 +26,11 @@ STARTTLS_PORTS = {
     "smtp": 25,
 }
 
+# MariaDB 12 shut out our address after about 100 connections that ended without a login
+# (max_connect_errors). MySQL documents the same, MySQL 9.7 did not do it in our test. It
+# hits whatever else connects from there, so a scan has to be allowed as active.
+DISTURBED = frozenset({"mysql"})
+
 
 def is_harness(target: str) -> bool:
     return target.startswith((KEM_PREFIX, SIGNATURE_PREFIX))
