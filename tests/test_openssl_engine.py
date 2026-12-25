@@ -137,7 +137,7 @@ def test_data_from_the_server_is_not_read_as_a_report(tmp_path: Path, name: str)
     if name == "pq_direct":
         hs = engine.handshake("h", 443, offer("X25519MLKEM768"), 5)
         assert (hs.ok, hs.group, hs.hrr) == (True, "X25519MLKEM768", False)
-        assert hs.transcript.endswith("---\nDONE\n")
+        assert hs.transcript.endswith("(self-signed certificate)\n---\n")
     else:
         seen = engine.certificates("h", 443, ("rsa_pss_rsae_sha256",), 5)
         assert seen.ok

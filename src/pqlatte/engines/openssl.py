@@ -44,6 +44,7 @@ _PEM = re.compile(
 _REPORT = re.compile(r"\A.*?^ *Verify return code: [^\n]*\n.*?^---\n", re.MULTILINE | re.DOTALL)
 _HELLO_BYTES = re.compile(r"^<<< .*, ServerHello\n((?: {4}[0-9a-f ]+\n)+)", re.MULTILINE)
 _ERROR = re.compile(r"^[0-9A-F]+:error:[0-9A-F]+:[^:]*:[^:]*:([^:]+):", re.MULTILINE)
+_ERROR_LINE = re.compile(r"^(?:[0-9A-F]+:)?error:[0-9A-F]+:.*$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -241,7 +242,10 @@ class OpenSSLEngine:
         )
 
     def _connect(self, host: str, port: int, args: list[str], timeout_s: float) -> str:
-        """What s_client says about one connection. Raises TimeoutExpired."""
+        """What s_client says about one connection. Raises TimeoutExpired.
+
+        Of stderr only OpenSSL's errors are kept: text that the server sends can get there.
+        """
         deadline = time.monotonic() + timeout_s
         output = ""
         for where in self.addresses or (host,):
@@ -249,7 +253,9 @@ class OpenSSLEngine:
             sni = ["-servername", host.removesuffix(".")] if self.addresses else []
             command = ["s_client", "-connect", _host_port(where, port), *sni, *args]
             proc = self._run(command, timeout_s=max(0.001, deadline - time.monotonic()))
-            output = without_peer_data(proc.stdout) + proc.stderr
+            report = without_peer_data(proc.stdout)
+            errors = "\n".join(_ERROR_LINE.findall(proc.stderr))
+            output = f"{report}\n{errors}\n" if errors else report
             if _CONNECTED.search(output):
                 break
         return output
