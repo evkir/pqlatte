@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -12,6 +13,8 @@ from pqlatte import __version__, bench, packs, recheck, signing, targets
 from pqlatte.cbom import to_cbom
 from pqlatte.claim_checks import RULES, ClaimsReport, ClaimVerdict, check_claims
 from pqlatte.claims import ClaimsError, load_claims
+from pqlatte.discovery import MAX_HOSTS, Discovery, Kind, discover, read_names
+from pqlatte.engines import EngineUnavailable
 from pqlatte.html_report import claims_to_html, to_html
 from pqlatte.report import Report, to_sarif
 from pqlatte.scan import plan_scan, run_scan
@@ -243,6 +246,10 @@ Targets = Annotated[
     list[str],
     typer.Argument(metavar="TARGETS", help="host, host:port, [v6]:port or smtp://host:port"),
 ]
+OptionalTargets = Annotated[
+    list[str] | None,
+    typer.Argument(metavar="[TARGETS]", help="As in scope check. Not needed with --found."),
+]
 PackOption = Annotated[
     list[str] | None,
     typer.Option("--pack", "-p", help="Pack to run (repeat); default all but opt-in."),
@@ -285,9 +292,31 @@ def scope_check(names: Targets, scope: ScopeOption = None, pack: PackOption = No
         raise typer.Exit(code=2)
 
 
+def _found(path: Path) -> dict[str, packs.Surface]:
+    """The services in the output of `pqlatte discover` that a scan can test."""
+    try:
+        found = Discovery.model_validate_json(path.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(
+            f"not from pqlatte discover: {exc}", param_hint="--found"
+        ) from None
+    surfaces = {Kind.TLS: packs.Surface.TLS, Kind.SSH: packs.Surface.SSH}
+    return {s.target: surfaces[s.kind] for s in found.services if s.kind in surfaces}
+
+
+def _only(
+    names: list[str], found: dict[str, packs.Surface], selected: dict[str, type[packs.AttackPack]]
+) -> dict[str, set[str]]:
+    """Every selected pack for a target the user typed, those that fit for one that was found."""
+    return {
+        t: {n for n, c in selected.items() if t in names or found[t] in c.info.surfaces}
+        for t in (*names, *found)
+    }
+
+
 @app.command()
 def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
-    names: Targets,
+    names: OptionalTargets = None,
     scope: ScopeOption = None,
     pack: PackOption = None,
     peer: Annotated[
@@ -301,6 +330,10 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
         Verdict | None,
         typer.Option(help="Exit 3 if any target's floor is below this or incomplete."),
     ] = None,
+    found: Annotated[
+        Path | None,
+        typer.Option("--found", help="Also scan what `pqlatte discover -f json` wrote here."),
+    ] = None,
 ) -> None:
     """Run attack packs against targets and report evidence-backed verdicts.
 
@@ -311,10 +344,18 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     if fail_under is Verdict.INCONCLUSIVE:
         raise typer.BadParameter("inconclusive is not a threshold", param_hint="--fail-under")
     selected = _select(pack)
-    _check_targets(names, selected)
-    loaded = _load_scope(scope, names)
+    typed = names or []
+    services = _found(found) if found else {}
+    everything = list(dict.fromkeys([*typed, *services]))
+    if not everything:
+        raise typer.BadParameter("nothing to scan", param_hint="--found" if found else "TARGETS")
+    _check_targets(everything, selected)
+    loaded = _load_scope(scope, everything)
+    only = _only(typed, services, selected) if found else None
     try:
-        report = run_scan(names, selected, peer, timeout, scope=loaded, explicit=bool(pack))
+        report = run_scan(
+            everything, selected, peer, timeout, scope=loaded, explicit=bool(pack), only=only
+        )
     except ScopeError as exc:
         raise typer.BadParameter(str(exc), param_hint="--scope") from None
     except OSError as exc:  # packs keep their own errors, so this is the audit log
@@ -330,6 +371,78 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     if fail_under is not None and any(r.below(fail_under) for r in report.runs):
         raise typer.Exit(code=EXIT_BELOW_THRESHOLD)
     if report.unassessed(explicit=bool(pack)):
+        raise typer.Exit(code=EXIT_UNASSESSED)
+
+
+class DiscoverFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+
+
+def _discovery_text(found: Discovery) -> str:
+    rows = [_row(s.target, s.kind.value, s.detail, s.source) for s in found.services]
+    rows += [_row(name, "not covered by the scope") for name in found.not_covered]
+    rows += [_row(name, "does not resolve") for name in found.unresolved]
+    rows += [_row("INCOMPLETE", why) for why in found.incomplete]
+    return "".join(f"{row}\n" for row in rows)
+
+
+@app.command("discover")
+def discover_(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
+    scope: ScopeOption = None,
+    names: Annotated[
+        Path | None,
+        typer.Option(help="File with one name per line, - for stdin, as from subfinder."),
+    ] = None,
+    ct: Annotated[
+        bool,
+        typer.Option("--ct", help="Ask crt.sh for names. It learns which domains you look at."),
+    ] = False,
+    guess: Annotated[bool, typer.Option(help="Try names such as mail and vpn in DNS.")] = True,
+    max_hosts: Annotated[int, typer.Option(min=1)] = MAX_HOSTS,
+    timeout: Annotated[float, typer.Option(min=0.1, help="Per connection, s.")] = 5.0,
+    fmt: Annotated[DiscoverFormat, typer.Option("--format", "-f")] = DiscoverFormat.TEXT,
+    output: OutputOption = None,
+) -> None:
+    """Find what answers with TLS, STARTTLS or SSH among the hosts and ports of the scope.
+
+    Subdomains are looked for only where the scope says subdomains = true. Pass the JSON
+    output to `pqlatte scan --found`.
+
+    Exit codes: 0 done, 2 bad arguments or refused, 5 nothing to scan was found, or
+    something was left out.
+    """
+    if scope is None:
+        raise typer.BadParameter(NO_SCOPE, param_hint="--scope")
+    try:
+        loaded = load_scope(scope)
+    except ScopeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--scope") from None
+    listed: list[str] = []
+    if names is not None:
+        raw = sys.stdin.buffer.read() if str(names) == "-" else _read(names, "--names")
+        listed = read_names(raw.decode("utf-8", errors="replace"))
+    try:
+        result = discover(
+            loaded, listed, guess=guess, ct=ct, max_hosts=max_hosts, timeout_s=timeout
+        )
+    except ScopeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--scope") from None
+    except EngineUnavailable as exc:
+        raise typer.BadParameter(str(exc)) from None
+    except OSError as exc:
+        raise typer.BadParameter(
+            f"cannot write the audit log: {exc}", param_hint="--scope"
+        ) from None
+    text = _discovery_text(result)
+    if output is None:
+        typer.echo(text if fmt is DiscoverFormat.TEXT else result.to_json(), nl=False)
+    else:
+        _save(output, text if fmt is DiscoverFormat.TEXT else result.to_json())
+        if fmt is not DiscoverFormat.TEXT:
+            typer.echo(text, nl=False, err=True)
+    useful = any(s.kind in {Kind.TLS, Kind.SSH} for s in result.services)
+    if result.incomplete or not useful:
         raise typer.Exit(code=EXIT_UNASSESSED)
 
 
