@@ -2,7 +2,9 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
-## Unreleased
+## 0.4.0 - 2026-12-24
+
+A vendor's statements about a server can be tested one by one.
 
 - `pqlatte claims check FILE` tests what a vendor claims. Each claim in the TOML file names
   one of six checks, for example `pq-by-default` or `pq-only`, and is `confirmed`, `refuted`,
