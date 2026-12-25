@@ -16,6 +16,11 @@ subdomains = true
 ports = [443]
 allow = ["discovery"]
 
+# STARTTLS targets are listed by their port, as in: pqlatte scan smtp://mail.example.com
+[[target]]
+host = "mail.example.com"
+ports = [25, 587]
+
 # Malformed input as well: ask for this permission explicitly.
 [[target]]
 host = "192.0.2.0/28"

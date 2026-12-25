@@ -1,6 +1,7 @@
 # Comparison with other tools
 
-**As of 2026-12-23; pqprobe, pqaudit, pq-doctor and the section on claims 2026-12-24.**
+**As of 2026-12-23; pqaudit, pq-doctor and the section on claims 2026-12-24; pqprobe,
+KEMtrail and kemprobe 2026-12-25.**
 Read from each project's own pages, linked below, and for the tools marked with ¹ from
 parts of their published source code as well. We did not run the other tools. "Not mentioned" and "not seen" mean just that: what we read does not say so.
 Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
@@ -9,8 +10,8 @@ Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
 
 | | TLS | SSH | Several client offers | Limits on what may be scanned |
 |---|---|---|---|---|
-| **PQLatte** | yes, no STARTTLS | key exchange made | yes, TLS and SSH, as a range | scope file required, rate limit, audit log |
-| [pqprobe](https://github.com/admiralhr99/pqprobe)¹ 0.11.1 | yes, STARTTLS, QUIC | key exchange made | default client plus separate probes; for SSH, OpenSSH versions derived from the server's list | not mentioned |
+| **PQLatte** | yes, STARTTLS for mail, FTP, LDAP, PostgreSQL and MySQL | key exchange made | yes, TLS and SSH, as a range | scope file required, rate limit, audit log |
+| [pqprobe](https://github.com/admiralhr99/pqprobe)¹ 0.11.1 | yes, QUIC, STARTTLS for mail, FTP, PostgreSQL and RDP | key exchange made | default client plus separate probes; for SSH, OpenSSH versions derived from the server's list | not mentioned |
 | [KEMtrail](https://github.com/Nextron-Labs/KEMtrail) | yes, STARTTLS | yes | a browser-like and a classical client | not mentioned |
 | [qProbe](https://www.npmjs.com/package/@quantakrypto/qprobe) 0.12.0 | yes, STARTTLS | reads the server's lists | not mentioned | confirmation or list of own hosts required |
 | [pqaudit](https://crates.io/crates/pqaudit) 0.4.0, the Rust one | yes, STARTTLS | not mentioned | says it is out of scope | not mentioned |
@@ -82,12 +83,11 @@ PQLatte does nothing. Qertain finds hosts by itself.
 - **Depth of ML-KEM and ML-DSA tests**: Crucible also tests internals such as the NTT,
   compression and sampling, and ships harnesses for 19 implementations.
 - **Side channels**: pqc-scanner measures timing. PQLatte does not.
-- **Network checks**: pqprobe does more than our TLS and SSH packs. It covers STARTTLS,
+- **Network checks**: pqprobe does more than our TLS and SSH packs. It covers RDP,
   QUIC, WireGuard, OpenVPN and IKEv2, checks trust in the certificate chain, tests ML-DSA certificates,
   rates the evidence behind each result, confirms refusals with a control host and
   explains how to fix what it finds.
-- **Reach**: qProbe, pqaudit, KEMtrail and QU.I.R.K. cover mail protocols, and kemprobe
-  industrial ones. pq-doctor probes mail, databases, QUIC, IKEv2 and more, and audits
+- **Reach**: kemprobe covers industrial protocols. pq-doctor probes QUIC, IKEv2 and more, and audits
   Kubernetes clusters, containers, cloud accounts and packet captures. QU.I.R.K.,
   pq-doctor, the pqaudit on PyPI and qProbe's sibling qScan also read source code, and
   QU.I.R.K. covers cloud services and containers.

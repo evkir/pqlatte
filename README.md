@@ -71,6 +71,7 @@ export PQLATTE_SCOPE=scope.toml
 pqlatte scope check example.com 10.0.0.5:8443    # connects to no target
 pqlatte scan example.com -p tls-pq-negotiation --fail-under negotiated
 pqlatte scan example.com -f json -o scan.json
+pqlatte scan smtp://mail.example.com             # STARTTLS: also imap, pop3, ftp, ldap, postgres, mysql
 pqlatte report scan.json -o report.html          # or -f sarif, cbom, text
 ```
 

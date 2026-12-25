@@ -35,7 +35,13 @@ tested.
 **No discovery.** PQLatte tests the `host:port` pairs you name. It does not look for
 services, read source code or search files for cryptography.
 
-**No STARTTLS, QUIC, IKE or WireGuard.** TLS on a TCP port and SSH only.
+**No QUIC, IKE or WireGuard.** TLS on a TCP port and SSH only. STARTTLS works for
+[seven protocols](scanning.md#servers-that-start-without-tls), not for LMTP, XMPP, NNTP,
+Sieve or RDP. `tls-key-share-checks` cannot do STARTTLS at all.
+
+**STARTTLS has been tested on software we ran ourselves**: PostgreSQL, MySQL, MariaDB,
+Postfix, Dovecot, OpenLDAP and vsftpd, one or two versions of each. The lab repeats
+PostgreSQL and Dovecot on every change.
 
 **One address.** A name is tested at the address the engine connects to. Other servers
 behind the same name may differ.

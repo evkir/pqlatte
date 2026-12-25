@@ -30,7 +30,8 @@ check = "pq-by-default"
 | `pq-certificate` | a client that offers ML-DSA gets a certificate with an ML-DSA key | | TLS |
 | `library-correct` | the ML-KEM in the library that the server has loaded passes its tests | run on the server | TLS |
 
-SSH claims say `protocol = "ssh"`. `pqlatte claims list` shows the [pack](packs.md)
+A target can be a server that [starts without TLS](scanning.md#servers-that-start-without-tls),
+such as `smtp://mail.example.com`. SSH claims say `protocol = "ssh"`. `pqlatte claims list` shows the [pack](packs.md)
 behind each check.
 
 A claim without a `check` is `not-testable`. Keep such claims in the file: the report then
