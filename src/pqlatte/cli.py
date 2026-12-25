@@ -8,7 +8,7 @@ from typing import Annotated
 
 import typer
 
-from pqlatte import __version__, bench, packs, targets
+from pqlatte import __version__, bench, packs, recheck, signing, targets
 from pqlatte.cbom import to_cbom
 from pqlatte.claim_checks import RULES, ClaimsReport, ClaimVerdict, check_claims
 from pqlatte.claims import ClaimsError, load_claims
@@ -24,6 +24,9 @@ EXIT_PACK_ERROR = 2
 EXIT_BELOW_THRESHOLD = 3
 EXIT_VULNERABLE = 4
 EXIT_UNASSESSED = 5
+EXIT_BAD_SIGNATURE = 3  # of `pqlatte verify`
+
+ENV_PASSPHRASE = "PQLATTE_KEY_PASSPHRASE"  # noqa: S105 - its name, not its value
 
 NO_SCOPE = (
     "network targets need --scope FILE (or $PQLATTE_SCOPE): a TOML list of what you are "
@@ -448,6 +451,138 @@ def claims_report(
     except (OSError, ValueError) as exc:
         raise typer.BadParameter(f"not a claims report: {exc}", param_hint="FILE") from None
     _write_claims(report, fmt, output)
+
+
+def _read(path: Path, hint: str) -> bytes:
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise typer.BadParameter(f"cannot read {path}: {exc.strerror}", param_hint=hint) from None
+
+
+def _create(path: Path, data: bytes, mode: int) -> None:
+    """Write a file that must not exist yet: a lost key or signature does not come back."""
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+    except OSError as exc:
+        raise typer.BadParameter(f"cannot create {path}: {exc.strerror}") from None
+    with os.fdopen(fd, "wb") as file:
+        file.write(data)
+
+
+@app.command()
+def keygen(
+    path: Annotated[
+        Path, typer.Argument(metavar="FILE", help="Private key; FILE.pub gets the public one.")
+    ],
+) -> None:
+    """Make a key for signing reports: Ed25519 and ML-DSA-65 in one file.
+
+    Asks for a passphrase, or takes it from $PQLATTE_KEY_PASSPHRASE. An empty one leaves
+    the key unencrypted. Existing files are never replaced.
+    """
+    public = path.with_name(path.name + ".pub")
+    for file in (path, public):
+        if file.exists():
+            raise typer.BadParameter(f"{file} exists already", param_hint="FILE")
+    passphrase = os.environ.get(ENV_PASSPHRASE)
+    if passphrase is None:
+        passphrase = typer.prompt(
+            "Passphrase (empty for none)",
+            default="",
+            show_default=False,
+            hide_input=True,
+            confirmation_prompt=True,
+        )
+    try:
+        keys = signing.PrivateKeys.generate()
+    except signing.SigningError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    _create(path, keys.to_pem(passphrase.encode()), 0o600)
+    _create(public, keys.public.to_pem(), 0o644)
+    typer.echo(_row(public, keys.public.fingerprint))
+
+
+@app.command("sign")
+def sign_(
+    source: Annotated[Path, typer.Argument(metavar="FILE", help="A report in any format.")],
+    key: Annotated[Path, typer.Option("--key", "-k", help="Private key from keygen.")],
+    signer: Annotated[
+        str | None, typer.Option(help="Your name, for the reader. It proves nothing.")
+    ] = None,
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="Default: FILE.sig.")
+    ] = None,
+) -> None:
+    """Sign a report. The report stays as it is, the signature goes into FILE.sig.
+
+    A second person signs the same report into a file of their own, with -o. Takes the
+    passphrase from $PQLATTE_KEY_PASSPHRASE or asks for it. Existing files are never
+    replaced.
+    """
+    pem = _read(key, "--key")
+    passphrase = None
+    if signing.is_encrypted(pem):
+        passphrase = os.environ.get(ENV_PASSPHRASE)
+        if passphrase is None:
+            passphrase = typer.prompt("Passphrase", hide_input=True)
+    try:
+        keys = signing.PrivateKeys.from_pem(pem, passphrase.encode() if passphrase else None)
+    except signing.SigningError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--key") from None
+    text = signing.sign(_read(source, "FILE"), source.name, keys, signer)
+    target = output or source.with_name(source.name + signing.SUFFIX)
+    _create(target, text.encode(), 0o600)
+    typer.echo(_row(target, keys.public.fingerprint))
+
+
+@app.command()
+def verify(
+    source: Annotated[Path, typer.Argument(metavar="FILE", help="The report.")],
+    key: Annotated[
+        Path, typer.Option("--key", "-k", help="The signer's public key, got from the signer.")
+    ],
+    signature: Annotated[
+        Path | None, typer.Option("--signature", "-s", help="Default: FILE.sig.")
+    ] = None,
+) -> None:
+    """Check who signed a report, that nobody changed it, and that its verdicts follow
+    from its evidence.
+
+    Exit codes: 0 all of it is right, 2 a file cannot be read, 3 the signature is wrong or
+    a verdict does not follow, 5 a verdict does not follow, but another version of PQLatte
+    made it. HTML and other formats have no evidence to judge again: 0 says that the
+    signature is right.
+    """
+    path = signature or source.with_name(source.name + signing.SUFFIX)
+    data, made = _read(source, "FILE"), _read(path, "--signature")
+    try:
+        keys = signing.PublicKeys.from_pem(_read(key, "--key"))
+    except signing.SigningError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--key") from None
+    try:
+        signed = signing.verify(data, made, keys)
+    except signing.SigningError as exc:
+        typer.echo(_row(source, "BAD SIGNATURE", exc))
+        raise typer.Exit(code=EXIT_BAD_SIGNATURE) from None
+    who = f"by {signed.signer}, " if signed.signer else ""
+    when = signed.signed_at.strftime("%Y-%m-%d %H:%M UTC")
+    typer.echo(_row(source, "signed", f"{who}{when} by the signer's clock", keys.fingerprint))
+
+    report = recheck.load(data)
+    if report is None:
+        typer.echo(_row(source, "not judged again", "only JSON reports have the evidence"))
+        return
+    wrong = recheck.problems(report)
+    if not wrong:
+        typer.echo(_row(source, "consistent", "the verdicts follow from the evidence"))
+        return
+    for problem in wrong:
+        typer.echo(_row(source, "INCONSISTENT", problem))
+    if report.tool_version != __version__:
+        typer.echo(_row(source, f"made by {report.tool_version}, judged again by {__version__}"))
+        raise typer.Exit(code=EXIT_UNASSESSED)
+    raise typer.Exit(code=EXIT_BAD_SIGNATURE)
 
 
 class BenchFormat(StrEnum):
