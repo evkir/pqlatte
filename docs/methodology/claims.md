@@ -21,6 +21,8 @@ target = "gateway.example.com:443"
 check = "pq-by-default"
 ```
 
+If the vendor sent documents, `pqlatte claims draft` [writes a first version](#drafting-the-file-from-documents).
+
 | `check` | Confirmed if | Also needs | Protocol |
 |---|---|---|---|
 | `pq-by-default` | every replayed client gets a post-quantum key exchange | `clients`, optional | TLS, SSH |
@@ -40,6 +42,65 @@ shows what nobody tested.
 The file grants nothing. Targets have to be in the [scope](scanning.md#scope), and if one
 is not, nothing is tested. The file cannot name a program to run either, because it may
 come from somebody else: `harness:` targets are refused.
+
+## Drafting the file from documents
+
+`pqlatte claims draft` reads the vendor's documents and writes a claims file for you to
+correct:
+
+<!-- run: exit 0 -->
+```console
+$ pqlatte claims draft examples/vendor-statement.md --target gateway.example.com:443
+...
+draft = true
+...
+# says that clients get it
+[[claim]]
+id = "pq-by-default-1"
+says = "Hybrid post-quantum key exchange (X25519MLKEM768) is enabled by default for all customers."
+source = "vendor-statement.md, line 3"
+target = "gateway.example.com:443"
+check = "pq-by-default"
+...
+# the quote names ML-KEM, not the hybrid group: the usual one is assumed
+...
+# about the future, or conditional: nothing to test today
+[[claim]]
+id = "statement-1"
+says = "We plan to introduce ML-DSA certificates in 2028."
+source = "vendor-statement.md, line 6"
+
+# No rule fits these sentences. Read them: a claim may be among them.
+# - vendor-statement.md, line 1: ACME gateway: post-quantum statement (made up)
+# - vendor-statement.md, line 6: Our post-quantum programme is led by the security team.
+```
+
+It reads text, Markdown, HTML, CSV, Word, PowerPoint, Excel, OpenDocument text and PDF, the
+last with `pdftotext` from the package `poppler-utils`. The file goes to standard output or,
+with `-o`, into a new file. Each claim is a sentence of the document, with its page, slide,
+cell or line; the file also has the SHA-256 of every document. Nothing is sent anywhere, and
+no language model takes part, so the same documents give the same draft.
+
+The rules look for words. They do not understand the text:
+
+- **Review every check.** `claims check` refuses the file while it says `draft = true`. On
+  21 public documentation pages that had no part in writing the rules, the first run suggested
+  12 checks, and we agreed with 5. Manuals and tables mislead the rules more than a vendor's
+  written answers do.
+- **Claims are missed** if they are worded in a way that no rule knows. Sentences about
+  post-quantum cryptography that no rule fits stand at the end as comments. A claim that
+  names neither that nor a TLS version, such as "we use the latest encryption", is not shown.
+- English only. A bare "yes" next to a question, text in pictures and scanned pages are not
+  read. Pages of a PDF without text are listed, with exit code 5.
+- Sentences longer than 400 characters are not interpreted, and code blocks are skipped.
+- Checks for SSH stay comments, because `--target` names a TLS server. Without `--target`
+  all checks do.
+
+| Exit | Meaning |
+|---|---|
+| 0 | a draft was written |
+| 2 | bad arguments, or a document that cannot be read; nothing is written |
+| 5 | a draft was written, but no claim was found or some pages have no text |
 
 ## The verdict
 
@@ -94,8 +155,8 @@ scope. Whoever has an unsigned report can change it:
 
 ## What it does not do
 
-- It does not read the vendor's documents. You choose the check, and a wrong choice gives
-  a right answer to another question.
+- You choose the check, also after `claims draft`, and a wrong choice gives a right answer
+  to another question.
 - A verdict is about one address on one day. A vendor's demo system can differ from what
   you get.
 - `pq-only` and `min-version` cover what the engine can offer. An OpenSSL without SSL 3.0

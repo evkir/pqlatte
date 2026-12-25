@@ -68,13 +68,16 @@ machine where the server runs. pq-doctor and pqtrace recognise more kinds of pro
 
 | | Reads the vendor's documents | What it measures | Result |
 |---|---|---|---|
-| **PQLatte** | no, you write the claims and choose the checks | a handshake per real client, all versions and groups, SSH, certificates; the loaded library when run on the server | a verdict per claim, from fixed rules |
+| **PQLatte** | drafts claims by fixed rules, offline; you review them and choose the checks | a handshake per real client, all versions and groups, SSH, certificates; the loaded library when run on the server | a verdict per claim, from fixed rules |
 | [quantum-vendor-check](https://github.com/arghyachaks/quantum-vendor-check)¹ | yes, with an AI agent, for all 31 questions of ASD, NSA and CISA | web and mail servers, one probe per group, no completed handshake | contradictions by kind of claim, a score, a draft e-mail |
 | [Qertain](https://github.com/kbpranay/qertain) | no | web hosts it discovers: a default handshake, one per hybrid group, one classical | a state per host, next to the questions it helps to answer; a hash that shows edits |
 | [pq-doctor](https://crates.io/crates/pq-doctor)¹ | no | the machine it runs on, source code and the endpoints you name | an attestation signed by the operator, with a state for each of four fixed subjects such as key exchange; an assessor can countersign it |
 
-quantum-vendor-check covers mail, organisational questions and the reading itself, where
-PQLatte does nothing. Qertain finds web hosts by itself: it asks crt.sh unless told not to,
+quantum-vendor-check understands more of a document: it answers questions about plans,
+inventories and staff, and finds claims in any wording, where our rules
+[miss some and misread others](../methodology/claims.md#drafting-the-file-from-documents).
+PQLatte needs no language model and sends the document nowhere. It tests nothing before a
+person has reviewed the claims. Qertain finds web hosts by itself: it asks crt.sh unless told not to,
 tries likely names and connects to port 443 unless told otherwise. `pqlatte discover` asks crt.sh only on
 request, looks at every port of the scope and refuses what the scope does not cover.
 
@@ -110,8 +113,8 @@ verify them with OpenSSL and `jq` alone.
   PQLatte does none of this.
 - **Around a signature**: pq-doctor's attestation has an expiry date, can be revoked and
   countersigned, and is checked against a policy file. PQLatte signs a file and no more, see above.
-- **Vendor documents**: quantum-vendor-check reads them, see above. In PQLatte you write
-  the claims down yourself.
+- **Vendor documents**: quantum-vendor-check understands them and answers all 31 questions.
+  PQLatte only picks sentences by fixed rules, see above.
 - **Maturity**: PQLatte is at 0.x and new.
 
 ## What we did not see elsewhere

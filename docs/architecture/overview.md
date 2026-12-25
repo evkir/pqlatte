@@ -32,6 +32,7 @@ targets ─► scope ─► packs ─► engines ─► evidence ─► findings
 | Pack API | `src/pqlatte/packs.py` | what a pack is and how it is found |
 | Built-in packs | `src/pqlatte/builtin_packs/` | the tests; see [Packs](../methodology/packs.md) |
 | Engines | `src/pqlatte/engines/` | external programs that do the protocol work: OpenSSL, OpenSSH, tlsfuzzer, harnesses |
+| Documents | `src/pqlatte/documents.py`, `src/pqlatte/drafts.py` | the text of a vendor's documents with its place, and the rules that draft claims from it |
 | Claims | `src/pqlatte/claims.py`, `src/pqlatte/claim_checks.py` | the claims file, and the rules that judge it from what the packs saw |
 | Signatures | `src/pqlatte/signing.py`, `src/pqlatte/recheck.py` | sign a report, and derive its verdicts again when it is verified |
 | Evidence model | `src/pqlatte/evidence.py`, `src/pqlatte/verdict.py`, `src/pqlatte/vuln.py` | what may be claimed; see [Evidence and verdicts](evidence-and-verdicts.md) |

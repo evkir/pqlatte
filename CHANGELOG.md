@@ -4,7 +4,8 @@ Interfaces may change in any 0.x release; what changed is listed here.
 
 ## Unreleased
 
-Servers that begin in plain text can be tested, and reports can be signed.
+Servers that begin in plain text can be tested, targets can be found, reports can be signed,
+and claims can be drafted from documents.
 
 - STARTTLS: name the protocol in the target, as in `smtp://mail.example.com` or
   `postgres://db.example.com:5432`. Also `imap`, `pop3`, `ftp`, `ldap` and `mysql`. Works
@@ -24,6 +25,10 @@ Servers that begin in plain text can be tested, and reports can be signed.
   `verify` also derives the verdicts again from the evidence, so a changed verdict is found
   even if the signer changed it. See
   [Signed reports](https://github.com/evkir/pqlatte/blob/main/docs/methodology/signing.md).
+- `pqlatte claims draft` picks claims from a vendor's documents (PDF, Word, PowerPoint, Excel,
+  OpenDocument text, CSV, HTML, Markdown, text) and suggests checks, by fixed rules and offline.
+  `claims check` refuses the draft until you have reviewed it. See
+  [Vendor claims](https://github.com/evkir/pqlatte/blob/main/docs/methodology/claims.md#drafting-the-file-from-documents).
 - For pack authors: `AttackPack.starttls`, `AttackPack.activity_on`, and engines need a
   `starttls` attribute.
 
