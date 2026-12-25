@@ -184,6 +184,30 @@ class Scope(BaseModel):
     def _exclude(cls, v: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(_canonical(x) for x in v)
 
+    def expired(self, today: date | None = None) -> str | None:
+        """Why nothing is authorized any more, or None."""
+        if self.expires is not None and (today or date.today()) > self.expires:
+            return f"the scope expired on {self.expires}"
+        return None
+
+    def ports_for(self, host: str, any_port: tuple[int, ...] = ()) -> tuple[int, ...]:
+        """The ports where discovery is allowed on ``host``; ``any_port`` stands for "any".
+
+        Empty if the host is not covered or excluded. refusal() still has to agree: it also
+        compares names with addresses, for which it asks DNS.
+        """
+        try:
+            wanted = _single_host(host)
+        except ValueError:
+            return ()
+        if any(_covers(x, wanted, subdomains=True) for x in self.exclude):
+            return ()
+        ports: set[int] = set()
+        for entry in self.target:
+            if Activity.DISCOVERY in entry.allow and _covers(entry.host, wanted, entry.subdomains):
+                ports.update(any_port if entry.ports == "any" else entry.ports)
+        return tuple(sorted(ports))
+
     def refusal(
         self,
         host: str,
@@ -198,8 +222,8 @@ class Scope(BaseModel):
         together. Names are looked up only once the target is authorized, and
         only to compare names with addresses across target and exclusions.
         """
-        if self.expires is not None and (today or date.today()) > self.expires:
-            return f"the scope expired on {self.expires}"
+        if reason := self.expired(today):
+            return reason
         try:
             wanted = _single_host(host)
         except ValueError as exc:

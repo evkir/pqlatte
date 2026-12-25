@@ -194,3 +194,18 @@ def test_the_example_file_is_valid() -> None:
     assert refusal(s, "192.0.2.5", 22) == "192.0.2.5 is excluded"
     assert s.refusal("www.example.com", 443, D, lambda _: ["198.51.100.1"]) is None
     assert s.refusal("www.example.com", 443, A, lambda _: ["198.51.100.1"]) is not None
+
+
+def test_ports_for() -> None:
+    entries = [
+        {"host": "a.test", "ports": [443, 25], "subdomains": True},
+        {"host": "mx.a.test", "ports": "any"},
+        {"host": "b.test", "ports": [1], "allow": ["active"]},
+    ]
+    scope = Scope.model_validate(
+        {"version": 1, "name": "t", "target": entries, "exclude": ["no.a.test"]}
+    )
+    assert scope.ports_for("www.a.test", (7,)) == (25, 443)
+    assert scope.ports_for("mx.a.test", (7,)) == (7, 25, 443)
+    for host in ("b.test", "no.a.test", "x.no.a.test", "c.test", "a.test/24", "*.a.test"):
+        assert scope.ports_for(host, (7,)) == ()
