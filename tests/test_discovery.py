@@ -7,6 +7,7 @@ import urllib.error
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date
+from email.message import Message
 from pathlib import Path
 from typing import Any
 
@@ -298,6 +299,7 @@ def test_a_list_from_another_tool() -> None:
 CT = [
     {"common_name": "a.test", "name_value": "*.a.test\nA.test\nmail.a.test"},
     {"common_name": "a.test", "name_value": "admin@a.test"},
+    {"common_name": "a.test", "name_value": "test intermediate - a.test"},
 ]
 
 
@@ -323,6 +325,34 @@ def test_the_certificate_log(tmp_path: Path) -> None:
     assert len(urls) == 1
     assert discover(scope, ct=True, **options).hosts == ("a.test", "mail.a.test")
     assert "certificate_log_asked" in scope.audit_path.read_text()
+
+
+def test_a_busy_log_is_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    pauses: list[float] = []
+    answers: list[bytes | Exception] = []
+
+    def ask(_: str) -> bytes:
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def http(code: int) -> urllib.error.HTTPError:
+        return urllib.error.HTTPError("https://crt.sh/", code, "x", Message(), None)
+
+    monkeypatch.setattr(discovery, "_fetch", ask)
+    monkeypatch.setattr("time.sleep", pauses.append)
+    answers += [http(502), TimeoutError(), b"[]"]
+    assert discovery.fetch("https://crt.sh/") == b"[]"
+    assert pauses == [5.0, 15.0]
+
+    answers += [http(502), http(429), http(503)]
+    with pytest.raises(urllib.error.HTTPError, match="503"):
+        discovery.fetch("https://crt.sh/")
+    answers += [http(404), b"[]"]
+    with pytest.raises(urllib.error.HTTPError, match="404"):
+        discovery.fetch("https://crt.sh/")
+    assert answers == [b"[]"]
 
 
 @pytest.mark.parametrize(

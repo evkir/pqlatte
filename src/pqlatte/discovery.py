@@ -14,6 +14,7 @@ import json
 import re
 import secrets
 import socket
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -57,6 +58,10 @@ LIKELY = (
 CT_LOG = "https://crt.sh/?q={query}&output=json&exclude=expired"
 _CT_TIMEOUT_S = 60.0
 _CT_BYTES = 32 << 20
+_CT_PAUSES_S = (5.0, 15.0)
+# The logs also hold names of people, companies and test certificates.
+_LABEL = r"[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?"
+_HOST_NAME = re.compile(rf"(?=.{{1,253}}$){_LABEL}(?:\.{_LABEL})+")
 
 
 class Kind(StrEnum):
@@ -98,6 +103,18 @@ class Discovery(BaseModel):
 
 
 def fetch(url: str) -> bytes:
+    """crt.sh is often busy, and answers the next request."""
+    for pause in _CT_PAUSES_S:
+        try:
+            return _fetch(url)
+        except OSError as exc:
+            if isinstance(exc, urllib.error.HTTPError) and exc.code < 500 and exc.code != 429:
+                raise  # it understood, and asking again changes nothing
+        time.sleep(pause)
+    return _fetch(url)
+
+
+def _fetch(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": f"pqlatte/{__version__}"})  # noqa: S310
     with urllib.request.urlopen(request, timeout=_CT_TIMEOUT_S) as answer:  # noqa: S310 - https
         data: bytes = answer.read(_CT_BYTES + 1)
@@ -113,7 +130,7 @@ def ct_names(domain: str, get: Callable[[str], bytes] = fetch) -> list[str]:
     if not isinstance(rows, list):
         raise ValueError("the answer is not a list")
     found = {n for row in rows for n in str(row["name_value"]).lower().splitlines()}
-    return sorted(n for n in found if "*" not in n and "@" not in n)
+    return sorted(n for n in found if _HOST_NAME.fullmatch(n))
 
 
 def read_names(text: str) -> list[str]:
