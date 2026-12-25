@@ -213,6 +213,7 @@ class TlsInventoryPack(AttackPack):
     default_profiles: ClassVar[tuple[str, ...]] = PROFILES
     activity: ClassVar[Activity] = Activity.DISCOVERY
     default_port: ClassVar[int | None] = DEFAULT_PORT
+    starttls: ClassVar[bool] = True
 
     def __init__(self, engine_factory: Callable[[], InventoryEngine] = OpenSSLEngine) -> None:
         self._engine_factory = engine_factory

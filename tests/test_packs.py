@@ -98,3 +98,17 @@ def test_each_surface_takes_its_own_targets(surface: Surface, accepted: str) -> 
 
     taken = [t for t in ("harness:x", "sig-harness:x", "h:443") if Pack.accepts(t)]
     assert taken == [accepted]
+
+
+def test_only_packs_that_can_ask_for_tls_get_starttls_targets() -> None:
+    packs = load_packs().packs
+    assert {n for n, p in packs.items() if p.accepts("smtp://mail.test")} == {
+        "tls-inventory",
+        "tls-pq-negotiation",
+        "tls-server-library",
+        "tls-x509",
+    }
+    # A pack from elsewhere does not get them until it says that it can.
+    good = load_packs([ep("good", "GoodPack")]).packs["good"]
+    assert good.accepts("mail.test:465")
+    assert not good.accepts("smtp://mail.test")

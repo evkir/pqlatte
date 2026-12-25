@@ -151,12 +151,14 @@ def _connect(where: tuple[str, ...], port: int, timeout_s: float) -> socket.sock
 
 
 @contextmanager
-def owner(where: tuple[str, ...], port: int, timeout_s: float) -> Iterator[set[int]]:
+def owner(
+    where: tuple[str, ...], port: int, timeout_s: float, first_bytes: bytes = FIRST_BYTES
+) -> Iterator[set[int]]:
     """The processes at the other end of one new connection, which stays open meanwhile."""
     deadline = time.monotonic() + timeout_s
     with _connect(where, port, timeout_s) as conn:
         name = conn.getsockname()
-        conn.sendall(FIRST_BYTES)
+        conn.sendall(first_bytes)
         while True:
             pids, hidden = _owners((_address(name[0]), name[1]))
             if pids:
@@ -222,11 +224,16 @@ def _server(pid: int) -> Server:
     return Server(pid, name, libcrypto, libssl, _cpu_mask(environ))
 
 
-def find(where: tuple[str, ...], port: int, timeout_s: float) -> Server:
-    """The server at an address. ``where``: its name or addresses, tried in order."""
+def find(
+    where: tuple[str, ...], port: int, timeout_s: float, starttls: str | None = None
+) -> Server:
+    """The server at an address. ``where``: its name or addresses, tried in order.
+
+    With ``starttls`` nothing is sent: Postfix hangs up on a client that talks first.
+    """
     if not (PROC / "self" / "maps").exists():
         raise LibraryUnknown("needs Linux: there is no /proc here")
-    with owner(where, port, timeout_s) as pids:
+    with owner(where, port, timeout_s, b"" if starttls else FIRST_BYTES) as pids:
         servers = [_server(pid) for pid in sorted(pids)]
         if len({(s.libcrypto, s.libssl, s.cpu_mask) for s in servers}) != 1:
             raise LibraryUnknown("the connection is shared by processes with different libraries")

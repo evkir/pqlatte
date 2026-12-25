@@ -33,6 +33,7 @@ SHA = "ab" * 32
 class FakeEngine:
     name = "fake"
     addresses: tuple[str, ...] = ()
+    starttls: str | None = None
 
     def __init__(self, groups: tuple[str, ...]) -> None:
         self.groups = groups
@@ -69,8 +70,8 @@ def run(
     asked: list[list[int]] = []
     answers = iter(found)
 
-    def find(where: tuple[str, ...], port: int, timeout_s: float) -> Server:
-        assert (where, port) == (("192.0.2.1",), 443)
+    def find(where: tuple[str, ...], port: int, timeout_s: float, starttls: str | None) -> Server:
+        assert (where, port, starttls) == (("192.0.2.1",), 443, None)
         got = next(answers)
         if isinstance(got, LibraryUnknown):
             raise got

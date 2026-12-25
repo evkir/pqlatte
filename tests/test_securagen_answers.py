@@ -30,6 +30,7 @@ class Server:
 
     name = "fake"
     addresses: tuple[str, ...] = ()
+    starttls: str | None = None
 
     def __init__(self, *groups: str, strict: bool = False, alert: str | None = None) -> None:
         self.groups = groups

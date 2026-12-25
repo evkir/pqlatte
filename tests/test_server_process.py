@@ -226,7 +226,8 @@ def test_processes_that_cannot_be_read(tmp_path: Path, monkeypatch: pytest.Monke
     assert server_process._owners(peer) == ({2}, True)
 
 
-# Forks for the one connection it takes, as PostgreSQL does.
+# Forks for the one connection it takes, sends nothing first, and hangs up if the client
+# speaks before it: what PostgreSQL and Postfix do between them.
 FORKING_SERVER = """
 import os, socket, ssl
 server = socket.create_server(("127.0.0.1", 0))
@@ -234,8 +235,7 @@ print(server.getsockname()[1], flush=True)
 conn = server.accept()[0]
 if os.fork() == 0:
     server.close()
-    while conn.recv(9):
-        pass
+    conn.recv(1)
     os._exit(0)
 conn.close()
 os.wait()
@@ -257,7 +257,7 @@ def test_a_process_that_lives_as_long_as_its_connection(tmp_path: Path) -> None:
     with subprocess.Popen(argv, stdout=subprocess.PIPE, text=True) as server:
         assert server.stdout is not None
         port = int(server.stdout.readline())
-        found = server_process.find(("127.0.0.1",), port, 5)
+        found = server_process.find(("127.0.0.1",), port, 5, "postgres")
         assert server.wait(5) == 0  # and with it the process that was found
     assert found.pid != server.pid
     sha256 = server_process.copy(found, tmp_path / "copy.so")

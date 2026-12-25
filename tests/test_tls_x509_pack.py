@@ -32,6 +32,7 @@ def served(*pems: str) -> PeerCertificates:
 class FakeEngine:
     name = "fake"
     addresses: tuple[str, ...] = ()
+    starttls: str | None = None
 
     def __init__(self, **answers: PeerCertificates) -> None:
         self.answers = {PROFILES[p.replace("_", "-")]: a for p, a in answers.items()}

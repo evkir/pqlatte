@@ -93,6 +93,7 @@ def test_a_scan_connects_to_the_addresses_that_were_checked(tmp_path: Path) -> N
     class Engine:
         name = "fake"
         addresses: tuple[str, ...] = ()
+        starttls: str | None = None
 
     class Spy(GoodPack):
         def run(self, ctx: RunContext) -> Iterator[Finding]:

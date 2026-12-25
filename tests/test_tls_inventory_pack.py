@@ -35,6 +35,7 @@ class Server:
     group_end: str | None = "handshake_failure"
     name: str = "fake"
     addresses: tuple[str, ...] = ()
+    starttls: str | None = None
     hellos: list[int] = field(default_factory=list)
 
     def suites(self, version: Version) -> tuple[Suite, ...]:

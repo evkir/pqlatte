@@ -22,6 +22,7 @@ class FakeEngine:
     dies: bool = False
     name: str = "fake"
     addresses: tuple[str, ...] = ()
+    starttls: str | None = None
     calls: list[list[str]] = field(default_factory=list)
 
     def run(

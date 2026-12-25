@@ -74,6 +74,8 @@ def test_groups_are_found_by_any_spelling(given: str, want: str) -> None:
         ({"check": "accepts", "algorithms": ["MLKEM786"]}, "unknown TLS group"),
         ({"check": "accepts", "protocol": "ssh", "algorithms": ["mlkm"]}, "unknown SSH key"),
         ({"check": "pq-certificate", "protocol": "ssh"}, "not available for ssh"),
+        ({"target": "smtp://h", "protocol": "ssh"}, "'smtp://h' is not an SSH server"),
+        ({"target": "gopher://h"}, "unknown protocol"),
         ({"clients": ["netscape"]}, "unknown clients: netscape"),
         ({"clients": ["chrome-158"], "protocol": "ssh"}, "unknown clients: chrome-158"),
         ({"id": "A b"}, "lowercase slug"),

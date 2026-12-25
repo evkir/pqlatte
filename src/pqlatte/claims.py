@@ -123,6 +123,8 @@ class Claim(BaseModel):
                 raise ValueError(f"check {check.value} needs {field}")
         if self.protocol == "ssh" and self.check not in _SSH:
             raise ValueError(f"check {self.check.value} is not available for ssh")
+        if self.protocol == "ssh" and targets.starttls(self.target):
+            raise ValueError(f"{self.target!r} is not an SSH server")
         unknown = [c for c in self.clients if c not in CLIENTS[self.protocol]]
         if unknown:
             known = ", ".join(CLIENTS[self.protocol])

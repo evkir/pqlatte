@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Protocol
 
-from pqlatte.engines import EngineUnavailable, NetworkEngine
+from pqlatte.engines import EngineUnavailable, NetworkEngine, StartTlsUnavailable
 from pqlatte.tls import GROUPS, Offer
 from pqlatte.tls_suites import TLS13_SUITES, Suite, Version, parse_suites
 
@@ -45,6 +45,9 @@ _REPORT = re.compile(r"\A.*?^ *Verify return code: [^\n]*\n.*?^---\n", re.MULTIL
 _HELLO_BYTES = re.compile(r"^<<< .*, ServerHello\n((?: {4}[0-9a-f ]+\n)+)", re.MULTILINE)
 _ERROR = re.compile(r"^[0-9A-F]+:error:[0-9A-F]+:[^:]*:[^:]*:([^:]+):", re.MULTILINE)
 _ERROR_LINE = re.compile(r"^(?:[0-9A-F]+:)?error:[0-9A-F]+:.*$", re.MULTILINE)
+_CLIENT_HELLO = re.compile(r"^>>> .*, ClientHello$", re.MULTILINE)
+# s_client goes on after this, and talks TLS to a server that waits for a command.
+_NOT_ANNOUNCED = re.compile(r"^Didn't find STARTTLS in server response", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,16 @@ def without_peer_data(stdout: str) -> str:
     """Cut what the server sent after the handshake, which could imitate s_client."""
     report = _REPORT.match(stdout)
     return report[0] if report else stdout
+
+
+def _require_tls(protocol: str, stdout: str, stderr: str) -> None:
+    """Raise if a server that s_client reached did not switch to TLS."""
+    if not _CONNECTED.search(stdout) or _COMPLETED_ANY.search(stdout):
+        return
+    if _NOT_ANNOUNCED.search(stderr) and not _SERVER_HELLO.search(stdout):
+        raise StartTlsUnavailable(f"the server does not announce STARTTLS ({protocol})")
+    if not _CLIENT_HELLO.search(stdout) and not _ERROR_LINE.search(stderr):
+        raise StartTlsUnavailable(f"the server declined TLS or hung up before it ({protocol})")
 
 
 def parse_s_client(output: str) -> Handshake:
@@ -219,6 +232,7 @@ _EVERYTHING = "ALL:COMPLEMENTOFALL:@SECLEVEL=0"
 class OpenSSLEngine:
     def __init__(self, binary: str | None = None) -> None:
         self.addresses: tuple[str, ...] = ()
+        self.starttls: str | None = None
         path = binary or os.environ.get(ENV_BINARY) or shutil.which("openssl")
         if not path or not os.access(path, os.X_OK):
             raise EngineUnavailable(f"openssl not found (set {ENV_BINARY})")
@@ -244,16 +258,20 @@ class OpenSSLEngine:
     def _connect(self, host: str, port: int, args: list[str], timeout_s: float) -> str:
         """What s_client says about one connection. Raises TimeoutExpired.
 
-        Of stderr only OpenSSL's errors are kept: text that the server sends can get there.
+        ``args`` must have -msg. Of stderr only OpenSSL's errors are kept: after
+        STARTTLS s_client writes the server's greeting there, any text it likes.
         """
+        ask = ["-starttls", self.starttls] if self.starttls else []
         deadline = time.monotonic() + timeout_s
         output = ""
         for where in self.addresses or (host,):
             # s_client sends SNI by itself only if it is given the name to connect to.
             sni = ["-servername", host.removesuffix(".")] if self.addresses else []
-            command = ["s_client", "-connect", _host_port(where, port), *sni, *args]
+            command = ["s_client", "-connect", _host_port(where, port), *ask, *sni, *args]
             proc = self._run(command, timeout_s=max(0.001, deadline - time.monotonic()))
             report = without_peer_data(proc.stdout)
+            if self.starttls:
+                _require_tls(self.starttls, report, proc.stderr)
             errors = "\n".join(_ERROR_LINE.findall(proc.stderr))
             output = f"{report}\n{errors}\n" if errors else report
             if _CONNECTED.search(output):

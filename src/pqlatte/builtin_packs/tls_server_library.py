@@ -45,7 +45,9 @@ _LEVEL = re.compile(r"MLKEM(512|768|1024)$")
 
 
 class Finder(Protocol):
-    def __call__(self, where: tuple[str, ...], port: int, timeout_s: float) -> Server: ...
+    def __call__(
+        self, where: tuple[str, ...], port: int, timeout_s: float, starttls: str | None
+    ) -> Server: ...
 
 
 def level_of(finding: Finding) -> int | None:
@@ -116,6 +118,7 @@ class TlsServerLibraryPack(AttackPack):
     opt_in: ClassVar[bool] = True  # works only on the server itself
     activity: ClassVar[Activity] = Activity.DISCOVERY
     default_port: ClassVar[int | None] = DEFAULT_PORT
+    starttls: ClassVar[bool] = True
 
     def __init__(
         self,
@@ -130,7 +133,8 @@ class TlsServerLibraryPack(AttackPack):
     def _locate(self, ctx: RunContext) -> Server:
         host, port = targets.parse_target(ctx.target, DEFAULT_PORT)
         ctx.before_connection()
-        return self._find(ctx.addresses or (host,), port, ctx.timeout_s)
+        where = ctx.addresses or (host,)
+        return self._find(where, port, ctx.timeout_s, targets.starttls(ctx.target))
 
     def _examine(
         self, ctx: RunContext, before: Server, findings: list[Finding]

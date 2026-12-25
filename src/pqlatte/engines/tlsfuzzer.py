@@ -50,6 +50,7 @@ class TlsFuzzerEngine:
 
     def __init__(self, command: str | None = None) -> None:
         self.addresses: tuple[str, ...] = ()
+        self.starttls: str | None = None  # not supported here; the packs refuse such targets
         value = command or os.environ.get(ENV_COMMAND, "")
         try:
             self.argv = shlex.split(value)

@@ -237,7 +237,8 @@ def _load_scope(path: Path | None, names: list[str]) -> LoadedScope | None:
 
 
 Targets = Annotated[
-    list[str], typer.Argument(metavar="TARGETS", help="host, host:port or [v6]:port")
+    list[str],
+    typer.Argument(metavar="TARGETS", help="host, host:port, [v6]:port or smtp://host:port"),
 ]
 PackOption = Annotated[
     list[str] | None,

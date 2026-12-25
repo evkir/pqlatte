@@ -38,6 +38,7 @@ class FakeEngine:
     answers: dict[Offer, Handshake]
     name: str = "fake-tls"
     addresses: tuple[str, ...] = ()
+    starttls: str | None = None
     tls12: Selection = SILENT
     calls: list[tuple[str, int, Offer, float]] = field(default_factory=list)
     controls: int = 0

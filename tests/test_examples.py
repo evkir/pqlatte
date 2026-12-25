@@ -71,6 +71,7 @@ class FakeServer:
 
     name = "fake-tls"
     addresses: tuple[str, ...] = ()
+    starttls: str | None = None
 
     def __init__(self, *groups: str, alert: str = "handshake_failure") -> None:
         self.groups = groups

@@ -176,6 +176,7 @@ class TlsX509Pack(AttackPack):
     default_profiles: ClassVar[tuple[str, ...]] = tuple(PROFILES)
     activity: ClassVar[Activity] = Activity.DISCOVERY
     default_port: ClassVar[int | None] = DEFAULT_PORT
+    starttls: ClassVar[bool] = True
 
     def __init__(
         self,
