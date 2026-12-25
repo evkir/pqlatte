@@ -28,6 +28,7 @@ targets ─► scope ─► packs ─► engines ─► evidence ─► findings
 | Part | Files | Task |
 |---|---|---|
 | Scope, limits, audit | `src/pqlatte/scope.py`, `src/pqlatte/limits.py`, `src/pqlatte/audit.py` | who may be tested, how fast, and a record of it |
+| Discovery | `src/pqlatte/discovery.py` | which TLS and SSH servers the scope covers |
 | Pack API | `src/pqlatte/packs.py` | what a pack is and how it is found |
 | Built-in packs | `src/pqlatte/builtin_packs/` | the tests; see [Packs](../methodology/packs.md) |
 | Engines | `src/pqlatte/engines/` | external programs that do the protocol work: OpenSSL, OpenSSH, tlsfuzzer, harnesses |
@@ -76,6 +77,6 @@ from it in these points:
 | packages `core/`, `modules/`, `reporting/` | flat modules, tests as packs in `src/pqlatte/builtin_packs/` | third parties can add a pack the way the built-in ones are added |
 | three levels: absent, supported, verified | four levels and `inconclusive` | "selected in a handshake" and "the implementation is sound" are different claims |
 | TLS through Python's `ssl` and oqs-provider | `openssl` 3.5 or newer as a program | OpenSSL has ML-KEM built in since 3.5; `s_client` can set the key shares |
-| discovery of services and dependencies | not built: you name each `host:port` | |
+| discovery of services and dependencies | services inside the scope: `src/pqlatte/discovery.py`. Dependencies: not built | |
 | configuration in TOML | only the scope file and the claims file | the rest are command line options |
 | error handling and serialization tests of libraries | only what the vectors cover | |

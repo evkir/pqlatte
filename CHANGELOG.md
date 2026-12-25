@@ -17,6 +17,9 @@ Servers that begin in plain text can be tested, and reports can be signed.
 - `tls-inventory` lists all TLS 1.3 suites with an OpenSSL that knows AES-CCM-8 suites. The
   list was cut short before.
 - Text that a server sends before TLS cannot pass for output of OpenSSL.
+- `pqlatte discover` finds the TLS, STARTTLS and SSH servers that the scope covers, and
+  `pqlatte scan --found` tests them. See
+  [Finding targets](https://github.com/evkir/pqlatte/blob/main/docs/methodology/scanning.md#finding-targets).
 - `pqlatte keygen`, `sign` and `verify`: reports signed with Ed25519 and ML-DSA-65 together.
   `verify` also derives the verdicts again from the evidence, so a changed verdict is found
   even if the signer changed it. See

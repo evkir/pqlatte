@@ -74,7 +74,9 @@ machine where the server runs. pq-doctor and pqtrace recognise more kinds of pro
 | [pq-doctor](https://crates.io/crates/pq-doctor)¹ | no | the machine it runs on, source code and the endpoints you name | an attestation signed by the operator, with a state for each of four fixed subjects such as key exchange; an assessor can countersign it |
 
 quantum-vendor-check covers mail, organisational questions and the reading itself, where
-PQLatte does nothing. Qertain finds hosts by itself.
+PQLatte does nothing. Qertain finds web hosts by itself: it asks crt.sh unless told not to,
+tries likely names and connects to port 443 unless told otherwise. `pqlatte discover` asks crt.sh only on
+request, looks at every port of the scope and refuses what the scope does not cover.
 
 ## Signed results
 
@@ -104,7 +106,8 @@ verify them with OpenSSL and `jq` alone.
   pq-doctor, the pqaudit on PyPI and qProbe's sibling qScan also read source code, and
   QU.I.R.K. covers cloud services and containers.
 - **Around the scan**: qryx shows trends, pqaudit compares with an earlier scan, and
-  QU.I.R.K. writes a migration roadmap. PQLatte does none of this.
+  QU.I.R.K. writes a migration roadmap. pqprobe and KEMtrail import the output of Nmap.
+  PQLatte does none of this.
 - **Around a signature**: pq-doctor's attestation has an expiry date, can be revoked and
   countersigned, and is checked against a policy file. PQLatte signs a file and no more, see above.
 - **Vendor documents**: quantum-vendor-check reads them, see above. In PQLatte you write

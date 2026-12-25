@@ -68,6 +68,48 @@ What the scope does not do:
   tamper-proof.
 - `harness:` targets are local programs and need no scope.
 
+## Finding targets
+
+`pqlatte discover` lists what answers with TLS, STARTTLS or SSH among the hosts and ports
+of the scope:
+
+```bash
+pqlatte discover -s scope.toml -f json -o found.json
+pqlatte scan --found found.json -s scope.toml -f json -o scan.json
+```
+
+`scan --found` runs the TLS packs on the TLS servers and the SSH packs on the SSH servers.
+
+**The scope decides about every name and address first.** A name that it does not cover is
+listed as `not covered by the scope`; it is neither looked up in DNS nor connected to.
+Subdomains are looked for only where the scope says `subdomains = true`.
+
+Names come from here:
+
+| Source | |
+|---|---|
+| `scope` | hosts in the scope file, and every address of a network |
+| `list` | `--names FILE`, or `--names -` for stdin: `subfinder -d example.com -silent \| pqlatte discover -s scope.toml --names -` |
+| `guess` | 20 likely names such as `mail`, `vpn` and `api`, if DNS knows them. Skipped if DNS knows every name. `--no-guess` turns it off |
+| `certificate of ...` | names in the certificates of servers that were found |
+| `certificate log` | [crt.sh](https://crt.sh/), only with `--ct`: it learns which domains you look at |
+
+Collecting names connects to no target; the DNS servers see the questions. After that,
+PQLatte connects to each port that the scope lists, one after the other and within its rate
+limit. With `ports = "any"` these are the 22 usual ones for TLS, SSH and STARTTLS, not all 65535.
+
+- It reads the greeting, and if there is none it tries a TLS handshake. It sends no other
+  probes and does not tell which program a server is.
+- A server that waits in plain text is recognised by its port only: 389 for LDAP, 5432 for
+  PostgreSQL. On another port it is `unknown`.
+- `plain` means that the server speaks a known protocol and offers no TLS.
+- UDP, and so QUIC, is not looked at.
+- It is slow on purpose. For a large network find open ports with a port scanner and put
+  them into the scope.
+
+Exit codes: 0 done, 2 bad arguments or refused, 5 nothing to scan was found, or something is
+missing, for example because `--max-hosts` (256) was reached.
+
 ## Running
 
 ```bash
