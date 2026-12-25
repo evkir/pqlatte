@@ -299,3 +299,10 @@ def test_suites_are_what_the_build_can_offer(tmp_path: Path) -> None:
     assert len(engine.suites(Version.TLS1_2)) == 5
     assert engine.suites(Version.SSL3) == ()
     assert engine.suites(Version.TLS1_3) == TLS13_SUITES
+
+
+def test_tls13_suites_are_offered_at_security_level_0(tmp_path: Path) -> None:
+    """Or s_client offers nothing once only TLS_AES_128_CCM_8_SHA256 is left."""
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", "exit 0"))
+    engine.select("h", 443, Version.TLS1_3, TLS13_SUITES[-1:], 5)
+    assert "@SECLEVEL=0" in (tmp_path / "argv").read_text()

@@ -308,7 +308,8 @@ class OpenSSLEngine:
         names = ":".join(s.name for s in suites)
         args = [_FLAG[version], "-msg", *_ALL_GROUPS, *self._providers]
         if version is Version.TLS1_3:
-            args += ["-ciphersuites", names]
+            # The level is part of -cipher only, and CCM_8 with its short tag needs 0.
+            args += ["-ciphersuites", names, "-cipher", "ALL:@SECLEVEL=0"]
         else:
             args += ["-cipher", f"{names}:@SECLEVEL=0"]
         try:
