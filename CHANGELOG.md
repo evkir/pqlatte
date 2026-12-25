@@ -4,7 +4,7 @@ Interfaces may change in any 0.x release; what changed is listed here.
 
 ## Unreleased
 
-Servers that begin in plain text can be tested.
+Servers that begin in plain text can be tested, and reports can be signed.
 
 - STARTTLS: name the protocol in the target, as in `smtp://mail.example.com` or
   `postgres://db.example.com:5432`. Also `imap`, `pop3`, `ftp`, `ldap` and `mysql`. Works
@@ -17,6 +17,10 @@ Servers that begin in plain text can be tested.
 - `tls-inventory` lists all TLS 1.3 suites with an OpenSSL that knows AES-CCM-8 suites. The
   list was cut short before.
 - Text that a server sends before TLS cannot pass for output of OpenSSL.
+- `pqlatte keygen`, `sign` and `verify`: reports signed with Ed25519 and ML-DSA-65 together.
+  `verify` also derives the verdicts again from the evidence, so a changed verdict is found
+  even if the signer changed it. See
+  [Signed reports](https://github.com/evkir/pqlatte/blob/main/docs/methodology/signing.md).
 - For pack authors: `AttackPack.starttls`, `AttackPack.activity_on`, and engines need a
   `starttls` attribute.
 

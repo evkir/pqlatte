@@ -89,7 +89,8 @@ pqlatte claims report claims.json -o claims.html
 
 Both hold the vendor's words, the verdict, each handshake behind it, what the check leaves
 out, a `pqlatte scan` command that repeats it, and the hashes of the claims file and the
-scope. The report is not signed: whoever has it can change it.
+scope. Whoever has an unsigned report can change it:
+[sign](signing.md) the JSON file if it goes to somebody else.
 
 ## What it does not do
 

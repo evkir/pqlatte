@@ -163,6 +163,8 @@ pqlatte report scan.json -o report.html
 pqlatte report scan.json -f sarif -o pqlatte.sarif
 ```
 
+To hand a report to somebody else, [sign](signing.md) it.
+
 ## Exit codes
 
 | Exit | Meaning |

@@ -32,6 +32,7 @@ targets ─► scope ─► packs ─► engines ─► evidence ─► findings
 | Built-in packs | `src/pqlatte/builtin_packs/` | the tests; see [Packs](../methodology/packs.md) |
 | Engines | `src/pqlatte/engines/` | external programs that do the protocol work: OpenSSL, OpenSSH, tlsfuzzer, harnesses |
 | Claims | `src/pqlatte/claims.py`, `src/pqlatte/claim_checks.py` | the claims file, and the rules that judge it from what the packs saw |
+| Signatures | `src/pqlatte/signing.py`, `src/pqlatte/recheck.py` | sign a report, and derive its verdicts again when it is verified |
 | Evidence model | `src/pqlatte/evidence.py`, `src/pqlatte/verdict.py`, `src/pqlatte/vuln.py` | what may be claimed; see [Evidence and verdicts](evidence-and-verdicts.md) |
 | Protocol logic | `src/pqlatte/tls.py`, `src/pqlatte/ssh.py`, `src/pqlatte/pki.py`, `src/pqlatte/keyshare.py` | reads results; no input or output of its own |
 | Library checks | `src/pqlatte/rejection.py`, `src/pqlatte/wycheproof.py`, `src/pqlatte/mldsa.py`, `src/pqlatte/slhdsa.py` | the checks behind the library packs |
@@ -58,6 +59,9 @@ only to the addresses that were checked on `ctx.engine()`.
 **Claims add no measurements.** `pqlatte claims check` runs the same packs through the same
 `run_scan`. A rule only reads their evidence, so a claim can never be confirmed by something
 a scan would not show.
+
+**A signature is not taken for proof.** Whoever can sign can also change a verdict first, so
+`pqlatte verify` checks both the signature and that the verdicts follow from the evidence.
 
 **No score.** A number from 0 to 100 would hide which client got what, and nobody could
 check it against the evidence.

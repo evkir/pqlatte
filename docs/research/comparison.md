@@ -1,7 +1,7 @@
 # Comparison with other tools
 
 **As of 2026-12-23; pqaudit, pq-doctor and the section on claims 2026-12-24; pqprobe,
-KEMtrail and kemprobe 2026-12-25.**
+KEMtrail and kemprobe, and the section on signatures, 2026-12-25.**
 Read from each project's own pages, linked below, and for the tools marked with ¹ from
 parts of their published source code as well. We did not run the other tools. "Not mentioned" and "not seen" mean just that: what we read does not say so.
 Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
@@ -76,6 +76,18 @@ machine where the server runs. pq-doctor and pqtrace recognise more kinds of pro
 quantum-vendor-check covers mail, organisational questions and the reading itself, where
 PQLatte does nothing. Qertain finds hosts by itself.
 
+## Signed results
+
+| | Algorithms | When it is verified |
+|---|---|---|
+| **PQLatte** | Ed25519 and ML-DSA-65, always both | the signer's key is mandatory; verdicts are derived again from the evidence in the report |
+| [pq-doctor](https://crates.io/crates/pq-doctor)¹ 0.57.0 | Ed25519, with ML-DSA-65 required for attestations and optional for reports | attestations: claims, evidence coverage, digest of the rules, expiry, assessors, policy, and on request the live target |
+| [qryx](https://github.com/TAIPANBOX/qryx) | Ed25519, ECDSA or ML-DSA | in CI only with a named signer |
+
+We did not look for signatures in the other tools' code. PQLatte uses an existing format,
+in-toto statements in DSSE envelopes, and [says](../methodology/signing.md#the-format) how to
+verify them with OpenSSL and `jq` alone.
+
 ## Where PQLatte is behind
 
 - **Depth of library tests**: pq-verify runs all of NIST's ACVP vectors, covers LMS and
@@ -91,9 +103,10 @@ PQLatte does nothing. Qertain finds hosts by itself.
   Kubernetes clusters, containers, cloud accounts and packet captures. QU.I.R.K.,
   pq-doctor, the pqaudit on PyPI and qProbe's sibling qScan also read source code, and
   QU.I.R.K. covers cloud services and containers.
-- **Around the scan**: qryx signs its evidence and shows trends, pq-doctor signs an
-  attestation for a supplier or an auditor, pqaudit compares with an earlier scan, and
+- **Around the scan**: qryx shows trends, pqaudit compares with an earlier scan, and
   QU.I.R.K. writes a migration roadmap. PQLatte does none of this.
+- **Around a signature**: pq-doctor's attestation has an expiry date, can be revoked and
+  countersigned, and is checked against a policy file. PQLatte signs a file and no more, see above.
 - **Vendor documents**: quantum-vendor-check reads them, see above. In PQLatte you write
   the claims down yourself.
 - **Maturity**: PQLatte is at 0.x and new.

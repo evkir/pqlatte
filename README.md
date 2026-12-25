@@ -73,7 +73,12 @@ pqlatte scan example.com -p tls-pq-negotiation --fail-under negotiated
 pqlatte scan example.com -f json -o scan.json
 pqlatte scan smtp://mail.example.com             # STARTTLS: also imap, pop3, ftp, ldap, postgres, mysql
 pqlatte report scan.json -o report.html          # or -f sarif, cbom, text
+pqlatte sign scan.json --key my.key              # my.key: from pqlatte keygen my.key
+pqlatte verify scan.json --key my.key.pub
 ```
+
+A signature is Ed25519 and ML-DSA-65 together. `verify` also derives the verdicts again from
+the evidence, see [Signed reports](https://github.com/evkir/pqlatte/blob/main/docs/methodology/signing.md).
 
 A server that supports ML-KEM and does not always use it looks like this:
 
