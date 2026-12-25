@@ -139,10 +139,21 @@ class Claim(BaseModel):
         return tuple(_algorithm(a, self.protocol) for a in self.algorithms)
 
 
+class SourceDocument(BaseModel):
+    """A document that `pqlatte claims draft` read."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    sha256: str
+
+
 class ClaimFile(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     version: Literal[1]
+    draft: bool = False  # nobody has compared the checks with the quotes yet
+    document: tuple[SourceDocument, ...] = ()
     name: str = Field(min_length=1)
     claim: tuple[Claim, ...] = Field(min_length=1)
 
@@ -175,4 +186,8 @@ def load_claims(path: Path) -> LoadedClaims:
         raise ClaimsError(f"bad claims file {path}: {explain(exc, 'claims')}") from None
     except ValueError as exc:  # TOML syntax or encoding
         raise ClaimsError(f"bad claims file {path}: {exc}") from None
+    if file.draft:
+        raise ClaimsError(
+            f"{path} is a draft: compare each check with its quote, then remove 'draft = true'"
+        )
     return LoadedClaims(file=file, sha256=hashlib.sha256(raw).hexdigest())
