@@ -1,7 +1,8 @@
 # Comparison with other tools
 
-**As of 2026-12-23; pqaudit, pq-doctor and the section on claims 2026-12-24; pqprobe,
-KEMtrail and kemprobe, and the section on signatures, 2026-12-25.**
+**As of 2026-12-26 for pqprobe, KEMtrail, kemprobe, pqscan, kvant, pqc-readiness, pq-doctor,
+qryx, Qertain and quantum-vendor-check. The others were read on 2026-12-23 or 2026-12-24 and
+had no newer release on 2026-12-26.**
 Read from each project's own pages, linked below, and for the tools marked with ¹ from
 parts of their published source code as well. We did not run the other tools. "Not mentioned" and "not seen" mean just that: what we read does not say so.
 Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
@@ -12,12 +13,13 @@ Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
 |---|---|---|---|---|
 | **PQLatte** | yes, STARTTLS for mail, FTP, LDAP, PostgreSQL and MySQL | key exchange made | yes, TLS and SSH, as a range | scope file required, rate limit, audit log |
 | [pqprobe](https://github.com/admiralhr99/pqprobe)¹ 0.11.1 | yes, QUIC, STARTTLS for mail, FTP, PostgreSQL and RDP | key exchange made | default client plus separate probes; for SSH, OpenSSH versions derived from the server's list | not mentioned |
-| [KEMtrail](https://github.com/Nextron-Labs/KEMtrail) | yes, STARTTLS | yes | a browser-like and a classical client | not mentioned |
+| [KEMtrail](https://github.com/Nextron-Labs/KEMtrail) 0.3.0 | yes, STARTTLS for mail | yes | a browser-like and a classical client | not mentioned |
 | [qProbe](https://www.npmjs.com/package/@quantakrypto/qprobe) 0.12.0 | yes, STARTTLS | reads the server's lists | not mentioned | confirmation or list of own hosts required |
 | [pqaudit](https://crates.io/crates/pqaudit) 0.4.0, the Rust one | yes, STARTTLS | not mentioned | says it is out of scope | not mentioned |
-| [qryx](https://pkg.go.dev/github.com/TAIPANBOX/qryx) 1.2.2 | yes | reads the server's lists | not mentioned | only the exact targets given |
+| [qryx](https://pkg.go.dev/github.com/TAIPANBOX/qryx) 1.3.0 | yes | reads the server's lists | not mentioned | only the exact targets given |
 | [QU.I.R.K.](https://pypi.org/project/quirk-scanner/) 5.33.0 | yes | yes, with ssh-audit | not mentioned | optional list of allowed targets |
-| [pqscan](https://pypi.org/project/pqscan/)¹ 0.9.0 | yes, mail protocols | yes | reports "supports post-quantum but does not use it" | not read |
+| [pqscan](https://pypi.org/project/pqscan/)¹ 0.10.2 | yes, STARTTLS for mail, FTP, LDAP and PostgreSQL | reads the server's lists | reports "supports post-quantum but does not use it" | asks before each scan; optional scope file; rate limit; operator and engagement in the report |
+| [kvant](https://github.com/ferlosec/kvant-scanner) 0.1.0 | yes, QUIC, STARTTLS for mail, directories, databases and chat | yes, like a current client | a current client plus separate probes; reports "supported, not used" | not mentioned |
 | [kemprobe](https://github.com/mhammaddiranyeng-cell/kemprobe) 0.4.1 | yes, SMTP STARTTLS | reads the server's lists | one ClientHello per group | not mentioned |
 
 Unrelated projects share the name pqaudit. The one on [PyPI](https://pypi.org/project/pqaudit/)
@@ -54,13 +56,15 @@ ML-KEM correctly. `tls-server-library` asks both about one running server:
 | | Finds the library a process has loaded | Tests that file's ML-KEM | Joined with observed handshakes |
 |---|---|---|---|
 | **PQLatte** | yes, from the owner of the connection | yes | yes, as `verified` |
-| [pq-doctor](https://crates.io/crates/pq-doctor)¹ 0.55.0 | yes, for every listening service, with a plan to fix it | asks OpenSSL whether it knows the group | not seen |
+| [pq-doctor](https://crates.io/crates/pq-doctor)¹ 0.61.0 | yes, for every listening service, with a plan to fix it | asks OpenSSL whether it knows the group | not seen |
 | [pqtrace](https://crates.io/crates/pqtrace-cli)¹ 0.2.0 | yes, also for containers and with eBPF | not seen | handshakes are watched, the library is named |
 | [pq-verify](https://pypi.org/project/pq-verify/)¹ 2.24.0 | not seen | yes, for a file you name; OpenSSL is not among the libraries it lists | checks the bytes of one hybrid handshake that you supply |
+| [pqc-readiness](https://github.com/aclater/pqc-readiness) 2.6.0 | yes, for every process, also in containers | not mentioned | what endpoints negotiated is compared with what the host is configured for |
 | [pqstatus](https://pypi.org/project/pqstatus/)¹ 2026.12.21 | no: a database of products and versions | known-answer tests per release | handshakes with official images |
 
 PQLatte does this for programs that load OpenSSL as a shared library, on Linux, on the
-machine where the server runs. pq-doctor and pqtrace recognise more kinds of programs.
+machine where the server runs. pq-doctor, pqtrace and pqc-readiness recognise more kinds
+of programs.
 
 ## Vendor claims
 
@@ -86,7 +90,7 @@ request, looks at every port of the scope and refuses what the scope does not co
 | | Algorithms | When it is verified |
 |---|---|---|
 | **PQLatte** | Ed25519 and ML-DSA-65, always both | the signer's key is mandatory; verdicts are derived again from the evidence in the report |
-| [pq-doctor](https://crates.io/crates/pq-doctor)¹ 0.57.0 | Ed25519, with ML-DSA-65 required for attestations and optional for reports | attestations: claims, evidence coverage, digest of the rules, expiry, assessors, policy, and on request the live target |
+| [pq-doctor](https://crates.io/crates/pq-doctor)¹ 0.61.0 | Ed25519, with ML-DSA-65 required for attestations and optional for reports | attestations: claims, evidence coverage, digest of the rules, expiry, assessors, policy, and on request the live target |
 | [qryx](https://github.com/TAIPANBOX/qryx) | Ed25519, ECDSA or ML-DSA | in CI only with a named signer |
 
 We did not look for signatures in the other tools' code. PQLatte uses an existing format,
@@ -107,8 +111,14 @@ verify them with OpenSSL and `jq` alone.
 - **Reach**: kemprobe covers industrial protocols. pq-doctor probes QUIC, IKEv2 and more, and audits
   Kubernetes clusters, containers, cloud accounts and packet captures. QU.I.R.K.,
   pq-doctor, the pqaudit on PyPI and qProbe's sibling qScan also read source code, and
-  QU.I.R.K. covers cloud services and containers.
-- **Around the scan**: qryx shows trends, pqaudit compares with an earlier scan, and
+  QU.I.R.K. covers cloud services and containers. kvant probes QUIC and IKEv2 and reads source
+  code, keys and container images. pqscan probes IKEv2 and can ask whether a certificate was
+  revoked.
+- **The host**: pqc-readiness reads the TLS settings of server programs, observes what the
+  installed clients offer, and sums up a fleet. PQLatte looks at one running TLS server at a time.
+- **Standards**: pqscan maps its findings to controls of the Australian ISM and the Saudi
+  NCS-2, kvant to eleven standards. PQLatte maps nothing to a standard.
+- **Around the scan**: qryx shows trends, pqaudit, Qertain and kvant compare with an earlier scan, and
   QU.I.R.K. writes a migration roadmap. pqprobe and KEMtrail import the output of Nmap.
   PQLatte does none of this.
 - **Around a signature**: pq-doctor's attestation has an expiry date, can be revoked and

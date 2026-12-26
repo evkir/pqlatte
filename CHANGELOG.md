@@ -2,7 +2,7 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
-## Unreleased
+## 0.5.0 - 2026-12-26
 
 Servers that begin in plain text can be tested, targets can be found, reports can be signed,
 and claims can be drafted from documents.
