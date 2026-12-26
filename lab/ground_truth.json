@@ -827,6 +827,40 @@
             "floor": "negotiated",
             "ceiling": "negotiated"
           }
+        },
+        "tls-library-musl": {
+          "port": 14463,
+          "expect": {
+            "768 encapsulation": "passed total=265 failed=- rejection=0",
+            "768 decapsulation": "passed total=201 failed=- rejection=0",
+            "768 rejection": "passed roundtrip=1 checked=1088 accepted=0 wrong=0",
+            "1024 encapsulation": "passed total=269 failed=- rejection=0",
+            "1024 decapsulation": "passed total=202 failed=- rejection=0",
+            "1024 rejection": "passed roundtrip=1 checked=1568 accepted=0 wrong=0"
+          },
+          "vulnerabilities": [],
+          "verdict": {
+            "floor": "verified",
+            "ceiling": "verified"
+          }
+        },
+        "tls-library-musl-broken": {
+          "port": 14464,
+          "expect": {
+            "768 encapsulation": "passed total=265 failed=- rejection=0",
+            "768 decapsulation": "failed total=201 failed=200,201 rejection=2",
+            "768 rejection": "failed roundtrip=1 checked=1088 accepted=32[1056..1087] wrong=0",
+            "1024 encapsulation": "passed total=269 failed=- rejection=0",
+            "1024 decapsulation": "failed total=202 failed=201,202 rejection=2",
+            "1024 rejection": "failed roundtrip=1 checked=1568 accepted=23[1537..1567] wrong=0"
+          },
+          "vulnerabilities": [
+            "tls-server-library"
+          ],
+          "verdict": {
+            "floor": "negotiated",
+            "ceiling": "negotiated"
+          }
         }
       }
     }

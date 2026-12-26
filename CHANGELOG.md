@@ -7,6 +7,9 @@ Interfaces may change in any 0.x release; what changed is listed here.
 - `claims draft` makes fewer wrong suggestions: it no longer reads the description of one
   option as what the server does, and it reads "before TLS 1.0" and "only TLS 1.2 and TLS 1.3
   are enabled" right. It also finds "negotiates a hybrid with every client that offers one".
+- `tls-server-library` tests the OpenSSL of servers in Alpine containers, on x86-64. They
+  ended as "not checked" before. See
+  [the pack](https://github.com/evkir/pqlatte/blob/main/docs/methodology/packs.md#tls-server-library).
 - [Documentation against images](https://github.com/evkir/pqlatte/blob/main/docs/research/documentation-claims.md):
   what the documentation of popular servers says about TLS, checked on 30 of their images.
 

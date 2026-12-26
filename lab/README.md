@@ -120,18 +120,20 @@ Dovecot uses the one in its image.
 
 ## Library targets (tls-server-library pack)
 
-`s_server` with OpenSSL 3.5.10 as a shared library. Both negotiate ML-KEM-768 or
+`s_server` with OpenSSL 3.5.10 as a shared library. All four negotiate ML-KEM-768 or
 ML-KEM-1024 with every client, and their handshakes look the same.
 
 | Service | Port | libcrypto | Expected |
 |---|---|---|---|
 | `tls-library-sound` | 14461 | as released | **verified..verified** |
 | `tls-library-broken` | 14462 | decapsulation leaves the last 32 bytes of the ciphertext out of its comparison | negotiated..negotiated, **one vulnerability** |
+| `tls-library-musl` | 14463 | as released, built for musl, on Alpine | **verified..verified** |
+| `tls-library-musl-broken` | 14464 | the same, with the comparison of `tls-library-broken` | negotiated..negotiated, **one vulnerability** |
 
-We broke the second one ourselves; no OpenSSL release has this bug. It is the one of
+We broke two of them ourselves; no OpenSSL release has this bug. It is the one of
 wolfSSL 5.9.1, and for ML-KEM-1024 it fails at the same 23 bytes.
 
-These two run on the host's network, on 127.0.0.1 only, and with your user id. The pack has
+These four run on the host's network, on 127.0.0.1 only, and with your user id. The pack has
 to reach the server's process and not Docker's proxy, and may then read its memory map
 without root. `make up` sets `LAB_UID` and `LAB_GID`; without them it is 1000.
 

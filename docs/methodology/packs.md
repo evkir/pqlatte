@@ -95,6 +95,13 @@ If all pass, each client that got this parameter set is `verified`, with the SHA
 file as evidence. Then the process is looked up again: if its library has changed, or if
 anything on the way is not certain, the verdict stays `negotiated` and the report says why.
 
+A container with Alpine runs a libcrypto built for musl. On an x86-64 machine with glibc the
+unchanged file is loaded all the same: a small library under musl's name passes its calls on
+to glibc. So the ML-KEM code is the server's own, but memory and locks come from this
+machine's C library, and the report says so. For three such files the 4,886 answers to
+the same requests were identical on real musl. On 64-bit Arm this is not done, because locks
+have different sizes in musl and glibc, and the file ends as "not checked".
+
 | Vulnerability | Severity |
 |---|---|
 | the loaded library fails a check | medium |
@@ -108,7 +115,7 @@ decapsulates with a long-lived key through the same file.
 
 - programs without a shared OpenSSL: Go, Rust, Java, static builds, other TLS libraries,
 - a server that uses an OpenSSL provider module or engine,
-- containers with another C library, such as Alpine: their libcrypto does not start here,
+- a library built for a C library other than this machine's, except for musl on x86-64,
 - a published container port, which belongs to Docker's proxy: scan the container's own
   address,
 - a file that was replaced since the server started. That one is worth a look of its own:

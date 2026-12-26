@@ -22,6 +22,8 @@ import re
 from collections.abc import Callable, Iterator
 from typing import ClassVar, Protocol
 
+from pydantic import JsonValue
+
 from pqlatte import rejection, server_process, targets, wycheproof
 from pqlatte.builtin_packs.tls_negotiation import (
     DEFAULT_PORT,
@@ -61,15 +63,21 @@ def level_of(finding: Finding) -> int | None:
 
 def check_library(server: Server, levels: list[int], timeout_s: float) -> list[Evidence]:
     """The file, then three checks per parameter set. All carry the file's SHA-256."""
-    with open_library(server, timeout_s) as (harness, sha256):
+    with open_library(server, timeout_s) as (harness, sha256, foreign_libc):
         engine = f"harness:{harness.hello().impl}"
         path = server.libcrypto.path
+        data: dict[str, JsonValue] = {"process": server.name, "pid": server.pid, "path": path}
+        runs = f"{server.name} (pid {server.pid}) runs {path}"
+        if foreign_libc is not None:
+            # The file is the server's, but the C library under it is not.
+            data["built_for"] = foreign_libc
+            runs += f" (built for {foreign_libc}, tested on this machine's C library)"
         out = [
             Evidence(
                 kind=EvidenceKind.LIBRARY,
                 engine=ENGINE,
-                summary=f"{server.name} (pid {server.pid}) runs {path}, {engine[8:]}",
-                data={"process": server.name, "pid": server.pid, "path": path},
+                summary=f"{runs}, {engine[8:]}",
+                data=data,
             )
         ]
         for level in levels:
@@ -106,7 +114,7 @@ def _only_unchecked_keys(ev: Evidence) -> bool:
 class TlsServerLibraryPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="tls-server-library",
-        version="0.1.0",
+        version="0.2.0",
         summary="TLS 1.3 on this machine: test the ML-KEM of the very libcrypto the server runs",
         surfaces=frozenset({Surface.TLS}),
         references=(
