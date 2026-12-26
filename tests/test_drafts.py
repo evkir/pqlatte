@@ -74,6 +74,8 @@ def test_a_sentence_can_say_two_things() -> None:
         ("Present an ML-DSA certificate in the client.", NO_RULE),
         ("Cloudflare presents an ML-DSA client certificate.", NO_RULE),
         (f"Hybrid key exchange is on by default. {'x ' * 200}", NO_RULE),
+        ("The following default TLS option only accepts post-quantum clients.", NO_RULE),
+        ("As it only allows post-quantum key exchange, this TLS option logs nothing.", NO_RULE),
     ],
 )
 def test_post_quantum_but_nothing_to_test(text: str, note: str) -> None:
@@ -95,6 +97,9 @@ def test_post_quantum_but_nothing_to_test(text: str, note: str) -> None:
         "SSLv2 doesn't block disabled ciphers.",
         "Is hybrid post-quantum key exchange on by default?",
         "Our staff is trained every year.",
+        "This option enforces use of TLSv1.2 only on connections of this listener.",
+        "The example below only accepts TLSv1.3.",
+        "TLSv1.3 only supports 5 cipher suites:",
     ],
 )
 def test_no_statement_for_us(text: str) -> None:

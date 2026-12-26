@@ -85,6 +85,13 @@ _ADVICE = re.compile(
     r"|\b(?:recommend\w*|ensure|best practice|customers? (?:should|must)|transitioning)\b",
     re.IGNORECASE,
 )
+# What one option or an example does says nothing about a server that does not use it.
+_ABOUT_AN_OPTION = re.compile(
+    r"\b(?:this|these|the following) (?:[\w.-]+ ){0,3}"
+    r"(?:options?|settings?|directives?|parameters?|examples?|keywords?)\b"
+    r"|\bexamples? below\b",
+    re.IGNORECASE,
+)
 _CERTIFICATE = re.compile(
     r"\bcertificates?\b[^.;:]* (?:is|are|uses?|using|with|carry|have|has) [^.;:]*"
     r"(?:ml|slh|fn)-?dsa"
@@ -125,13 +132,15 @@ _ONLY = _any(
     r"no classical key[- ]\w+",
     r"classical(?:-only)? (?:[\w-]+ ){1,5}(?:disabled|rejected|refused|removed|blocked)",
 )
+_VERB = r"(?:support|accept|allow|us|enabl|offer|negotiat|permit)\w*"
 _V = r"(?:tls|ssl)[- ]?(?:v(?:ersion)?[- ]?)?(\d(?:\.\d)?)"
 _AND_NEWER = re.compile(
     rf"(?:{_V}(?:\+| (?:or|and|&) (?:higher|later|above|newer|greater|up)\b)"
     r"|(?:minimum|at least|requires?|required|enforces?|no (?:lower|older|less) than"
     r"|only (?:accept|allow|support|use|negotiate|permit)s?)"
     rf"(?: (?:of|is|version|the|use|supported|accepted|allowed|tls)){{0,5}} {_V}"
-    rf"|{_V} (?:only|is (?:the minimum|required|enforced|mandatory)))",
+    rf"|{_V} (?:only(?! {_VERB}| (?:has|have|works?|defines?)\b)"
+    r"|is (?:the minimum|required|enforced|mandatory)))",
     re.IGNORECASE,
 )
 _OLD = re.compile(r"\b(tls|ssl)[- ]?v?((?:1\.[01]|[23](?:\.0)?)(?!\.?\d))", re.IGNORECASE)
@@ -140,7 +149,6 @@ _OFF = (
     r"(?:disabled|removed|retired|dropped|refused|rejected|blocked|unsupported|prohibited"
     r"|disallowed|turned off|switched off)"
 )
-_VERB = r"(?:support|accept|allow|us|enabl|offer|negotiat|permit)\w*"
 _NO = r"(?:not|never|no longer|cannot be|\w+n['’]t)(?: be)?"  # noqa: RUF001
 # Before the old version, as in "we disabled TLS 1.0", or after it.
 _GONE = re.compile(
@@ -250,7 +258,8 @@ def interpret(text: str, today: date | None = None) -> list[Reading]:
     if text.endswith("?"):  # a questionnaire: the vendor claims nothing by the question
         return []
     now = today or date.today()
-    if len(text) > _MAX_READ or _ADVICE.search(text) or _CIPHER.search(text):
+    skipped = (_ADVICE, _ABOUT_AN_OPTION, _CIPHER)
+    if len(text) > _MAX_READ or any(rule.search(text) for rule in skipped):
         return [Reading(NO_RULE)] if _PQ.search(text) else []
     planned = _planned(text, now)
     readings: list[Reading] = []
