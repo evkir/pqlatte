@@ -1,0 +1,283 @@
+# What server documentation says about TLS, word for word, and which check tests it.
+# Read by tools/documentation_claims.py, which explains the fields. The quotes were
+# compared with the documentation on 2026-12-26; markup and line breaks are left out.
+
+[[claim]]
+id = "nginx-pq"
+of = "NGINX blog"
+says = "NGINX Open Source supports it by default when it uses OpenSSL 3.5 or later."
+url = "https://blog.nginx.org/blog/pqc-nginx"
+needs = "OpenSSL 3.5"
+images = ["nginx:latest", "nginx:1.30", "nginx:1.29", "nginx:1.28", "nginx:alpine"]
+check = "pq-by-default"
+
+[[claim]]
+id = "nginx-versions"
+of = "nginx ssl_protocols"
+says = "Default: ssl_protocols TLSv1.2 TLSv1.3;"
+url = "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_protocols"
+images = ["nginx:latest", "nginx:1.30", "nginx:1.29", "nginx:1.28", "nginx:alpine"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "haproxy-builds"
+of = "HAProxy blog"
+says = "are only available when HAProxy is built by us"
+url = "https://www.haproxy.com/blog/how-to-enable-post-quantum-cryptography-and-tls-termination-with-haproxy"
+denied = true
+images = ["haproxy:latest", "haproxy:3.2", "haproxy:3.0", "haproxy:lts-alpine"]
+check = "accepts"
+algorithms = ["X25519MLKEM768"]
+
+[[claim]]
+id = "haproxy-versions"
+of = "HAProxy 3.5 ssl-min-ver"
+says = "The default value is \"TLSv1.2\"."
+url = "https://docs.haproxy.org/3.5/configuration.html"
+images = ["haproxy:latest"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "envoy-pq"
+of = "Envoy 1.40 TLS"
+says = "X25519MLKEM768 is included in the default ECDH curves for both downstream and upstream TLS connections (including FIPS builds)."
+url = "https://github.com/envoyproxy/envoy/blob/v1.40.2/docs/root/intro/arch_overview/security/ssl.rst"
+images = ["envoyproxy/envoy:v1.40-latest"]
+check = "pq-by-default"
+
+[[claim]]
+id = "envoy-versions"
+of = "Envoy 1.40 TlsParameters"
+says = "Minimum TLS protocol version. By default, it's TLSv1_2 for both clients and servers."
+url = "https://github.com/envoyproxy/envoy/blob/v1.40.2/api/envoy/extensions/transport_sockets/tls/v3/common.proto"
+images = ["envoyproxy/envoy:v1.40-latest"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "traefik-pq"
+of = "Traefik 3.8 TLS algorithms"
+says = "Without any TLS option, Traefik negotiates a post-quantum hybrid key exchange with every TLS 1.3 client that offers one."
+url = "https://github.com/traefik/traefik/blob/v3.8.3/docs/content/security/tls-algorithms.md"
+images = ["traefik:3"]
+check = "pq-by-default"
+
+[[claim]]
+id = "traefik-groups"
+of = "Traefik 3.8 TLS algorithms"
+says = "Post-quantum hybrids (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024), then X25519, CurveP256, CurveP384, CurveP521"
+url = "https://github.com/traefik/traefik/blob/v3.8.3/docs/content/security/tls-algorithms.md"
+images = ["traefik:3"]
+check = "accepts"
+exactly = true
+algorithms = [
+  "X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024",
+  "X25519", "secp256r1", "secp384r1", "secp521r1",
+]
+
+[[claim]]
+id = "traefik-versions"
+of = "Traefik 3.8 TLS algorithms"
+says = "Minimum TLS version: TLS 1.2"
+url = "https://github.com/traefik/traefik/blob/v3.8.3/docs/content/security/tls-algorithms.md"
+images = ["traefik:3"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "caddy-pq"
+of = "Caddy tls directive"
+says = "specifies the list of EC groups to support. It is recommended to not change the defaults. Supported values are: x25519mlkem768 (PQC)"
+url = "https://caddyserver.com/docs/caddyfile/directives/tls"
+images = ["caddy:2"]
+check = "accepts"
+algorithms = ["X25519MLKEM768"]
+
+[[claim]]
+id = "caddy-versions"
+of = "Caddy tls directive"
+says = "Default min: tls1.2, Default max: tls1.3"
+url = "https://caddyserver.com/docs/caddyfile/directives/tls"
+images = ["caddy:2"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "mysql-pq"
+of = "MySQL 26.10 manual"
+says = "PQC key exchange is preferred by default when available, but classical key exchange groups remain available as fallbacks unless PQC key exchange is explicitly required."
+url = "https://dev.mysql.com/doc/refman/26.10/en/post-quantum-crytpography-ssl.html"
+images = ["mysql:26.10"]
+check = "pq-by-default"
+
+[[claim]]
+id = "mysql-versions"
+of = "MySQL 9.7 manual"
+says = "MySQL 9.7 does not support the old TLSv1 and TLSv1.1 protocols."
+url = "https://dev.mysql.com/doc/refman/9.7/en/encrypted-connection-protocols-ciphers.html"
+images = ["mysql:9.7"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "mariadb-pq"
+of = "MariaDB documentation"
+says = "MariaDB automatically negotiates ML-KEM for TLS 1.3 key exchange when linked against OpenSSL 3.5 or later, requiring no further configuration."
+url = "https://mariadb.com/docs/server/security/encryption/data-in-transit-encryption/post-quantum-cryptography-in-mariadb-tls"
+needs = "OpenSSL 3.5"
+images = ["mariadb:latest", "mariadb:lts", "mariadb:11.8"]
+check = "pq-by-default"
+
+[[claim]]
+id = "postgres-groups"
+of = "PostgreSQL 18 ssl_groups"
+says = "The default is X25519:prime256v1."
+url = "https://www.postgresql.org/docs/18/runtime-config-connection.html#GUC-SSL-GROUPS"
+images = ["postgres:18"]
+check = "accepts"
+exactly = true
+algorithms = ["X25519", "secp256r1"]
+
+[[claim]]
+id = "postgres-versions"
+of = "PostgreSQL 18 ssl_min_protocol_version"
+says = "The default is TLSv1.2"
+url = "https://www.postgresql.org/docs/18/runtime-config-connection.html#GUC-SSL-MIN-PROTOCOL-VERSION"
+images = ["postgres:18"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "redis-versions"
+of = "redis.conf 8.12"
+says = "By default, only TLSv1.2 and TLSv1.3 are enabled"
+url = "https://github.com/redis/redis/blob/8.12.2/redis.conf"
+images = ["redis:8", "redis:8-alpine"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "redis74-versions"
+of = "redis.conf 7.4"
+says = "By default, only TLSv1.2 and TLSv1.3 are enabled"
+url = "https://github.com/redis/redis/blob/7.4.12/redis.conf"
+images = ["redis:7.4"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "valkey-versions"
+of = "valkey.conf 9.2"
+says = "By default, only TLSv1.2 and TLSv1.3 are enabled"
+url = "https://github.com/valkey-io/valkey/blob/9.2.2/valkey.conf"
+images = ["valkey/valkey:9"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "memcached-versions"
+of = "memcached 1.6 -h"
+says = "ssl_min_version: minimum protocol version to accept (default: tlsv1.2)"
+url = "https://github.com/memcached/memcached/blob/1.6.47/memcached.c"
+images = ["memcached:1.6"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "mosquitto-versions"
+of = "mosquitto.conf 2.1"
+says = "If left unset, the default is to allow TLS v1.3 and v1.2."
+url = "https://mosquitto.org/man/mosquitto-conf-5.html"
+images = ["eclipse-mosquitto:2"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "node-versions"
+of = "Node.js 24 tls.DEFAULT_MIN_VERSION"
+says = "Default: 'TLSv1.2', unless changed using CLI options."
+url = "https://github.com/nodejs/node/blob/v24.24.0/doc/api/tls.md"
+images = ["node:24-slim"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "python-versions"
+of = "Python 3.13 ssl"
+says = "PROTOCOL_TLS, PROTOCOL_TLS_CLIENT, and PROTOCOL_TLS_SERVER use TLS 1.2 as minimum TLS version."
+url = "https://docs.python.org/3.13/library/ssl.html"
+images = ["python:3.13-slim"]
+check = "min-version"
+minimum = "tls1.2"
+
+[[claim]]
+id = "httpd-silent"
+of = "Apache httpd 2.4 mod_ssl"
+url = "https://httpd.apache.org/docs/2.4/mod/mod_ssl.html"
+images = ["httpd:2.4", "httpd:2.4-alpine"]
+check = "pq-by-default"
+
+[[claim]]
+id = "redis-silent"
+of = "Redis 8.12 TLS.md"
+url = "https://github.com/redis/redis/blob/8.12.2/TLS.md"
+images = ["redis:8", "redis:8-alpine"]
+check = "pq-by-default"
+
+[[claim]]
+id = "valkey-silent"
+of = "valkey.conf 9.2"
+url = "https://github.com/valkey-io/valkey/blob/9.2.2/valkey.conf"
+images = ["valkey/valkey:9"]
+check = "pq-by-default"
+
+[[claim]]
+id = "memcached-silent"
+of = "memcached 1.6 doc/tls.txt"
+url = "https://github.com/memcached/memcached/blob/1.6.47/doc/tls.txt"
+images = ["memcached:1.6"]
+check = "pq-by-default"
+
+[[claim]]
+id = "mosquitto-silent"
+of = "mosquitto.conf 2.1"
+url = "https://mosquitto.org/man/mosquitto-conf-5.html"
+images = ["eclipse-mosquitto:2"]
+check = "pq-by-default"
+
+[[claim]]
+id = "rabbitmq-silent"
+of = "RabbitMQ 4.4 TLS"
+url = "https://www.rabbitmq.com/docs/ssl"
+images = ["rabbitmq:4"]
+check = "pq-by-default"
+
+[[claim]]
+id = "node-silent"
+of = "Node.js 24 tls"
+url = "https://github.com/nodejs/node/blob/v24.24.0/doc/api/tls.md"
+images = ["node:24-slim"]
+check = "pq-by-default"
+
+[[claim]]
+id = "python-silent"
+of = "Python 3.13 ssl"
+url = "https://docs.python.org/3.13/library/ssl.html"
+images = ["python:3.13-slim"]
+check = "pq-by-default"
+
+[[claim]]
+id = "mongodb-silent"
+of = "MongoDB 9.0 hybrid PQC"
+url = "https://www.mongodb.com/docs/manual/core/tls/enable-hybrid-pqc-tls/"
+images = ["mongo:9"]
+check = "pq-by-default"
+
+[[claim]]
+id = "mysql97-silent"
+of = "MySQL 9.7 manual"
+url = "https://dev.mysql.com/doc/refman/9.7/en/encrypted-connection-protocols-ciphers.html"
+images = ["mysql:9.7"]
+check = "pq-by-default"

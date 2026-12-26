@@ -52,8 +52,9 @@ images, which hold only 4 different libcrypto files: 11 images share one file. T
   the program. PHP, MongoDB and Mosquitto have loaded GnuTLS too, so PQLatte does not decide
   which library made the handshake.
 
-`postgres` is not in the table: PQLatte does not speak its way of starting TLS. For more
-products and versions, and since when they support ML-KEM, see
+`postgres` is not in the table, because PQLatte 0.2.0 did not speak its way of starting TLS. It
+is on the page [Documentation against images](documentation-claims.md), with MySQL and
+MariaDB. For more products and versions, and since when they support ML-KEM, see
 [pqstatus](https://pypi.org/project/pqstatus/). It does not say that it tests changed
 ciphertexts or malformed keys, which is what this page adds. Whether an image negotiates
 X25519MLKEM768 has been measured for far more images than here, by

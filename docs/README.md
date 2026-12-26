@@ -23,6 +23,8 @@ New here? Read [Scanning](methodology/scanning.md), then
 
 - [Reproduced bugs](research/reproduced-bugs.md): published bugs that PQLatte finds
 - [ML-KEM in server images](research/server-images.md): nginx, HAProxy, Redis and others, tested
+- [Documentation against images](research/documentation-claims.md): what servers promise about
+  post-quantum TLS, and what their images do
 - [Score in the securagen lab](research/securagen-lab.md): PQLatte in a test by others, and
   the bugs that found
 - [Comparison with other tools](research/comparison.md): where PQLatte is ahead and behind
