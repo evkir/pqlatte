@@ -151,6 +151,12 @@ _AND_NEWER = re.compile(
     r"|is (?:the minimum|required|enforced|mandatory)))",
     re.IGNORECASE,
 )
+# "Only TLS 1.2 and TLS 1.3 are enabled."
+_ONLY_THESE = re.compile(
+    rf"\bonly {_V}(?:(?:,| and| or|, and) {_V})+ (?:is|are) "
+    r"(?:enabled|accepted|allowed|supported|permitted)\b",
+    re.IGNORECASE,
+)
 _OLD = re.compile(r"\b(tls|ssl)[- ]?v?((?:1\.[01]|[23](?:\.0)?)(?!\.?\d))", re.IGNORECASE)
 # "Everything before TLS 1.2 is disabled": the version named is still accepted.
 _BEFORE = re.compile(
@@ -234,6 +240,8 @@ def _oldest_left(text: str) -> Version | None:
 
 def _minimum(text: str) -> Version | None:
     """The oldest version that is still accepted, if the sentence says so."""
+    if m := _ONLY_THESE.search(text):
+        return _VERSIONS.get(min(re.findall(r"\d\.\d", m[0]), default=""))
     if (m := _AND_NEWER.search(text)) and not _NEGATED.search(text):
         if m[1] is None and _PQ.search(text):
             return None  # "hybrid groups require TLS 1.3" is not about the server

@@ -46,6 +46,7 @@ def checks(text: str) -> list[tuple[str, str]]:
         ("All traffic uses TLS 1.2 or higher.", ("min-version", "tls1.2")),
         ("TLSv1.2+ is required.", ("min-version", "tls1.2")),
         ("The minimum supported version is TLS 1.2.", ("min-version", "tls1.2")),
+        ("By default, only TLSv1.2 and TLSv1.3 are enabled.", ("min-version", "tls1.2")),
         ("We accept TLS 1.3 only.", ("min-version", "tls1.3")),
         ("TLS 1.0 and 1.1 are disabled on all endpoints.", ("min-version", "tls1.2")),
         ("We have disabled TLS 1.0.", ("min-version", "tls1.1")),
