@@ -219,6 +219,29 @@ services:
       LISTEN: "127.0.0.1:14462"
       TLS_GROUPS: "SecP384r1MLKEM1024:X25519MLKEM768/X25519"
 
+  # The same pair for musl, on Alpine: the pack has to load a library that was built for
+  # another C library than its own.
+  tls-library-musl:
+    <<: *openssl-shared
+    image: pqlatte-lab/openssl-musl:3.5.10
+    build:
+      context: ./tls-openssl-shared
+      dockerfile: musl.Dockerfile
+      args:
+        OPENSSL_VERSION: "3.5.10"
+        OPENSSL_SHA256: 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+    environment:
+      LISTEN: "127.0.0.1:14463"
+      TLS_GROUPS: "SecP384r1MLKEM1024:X25519MLKEM768/X25519"
+
+  tls-library-musl-broken:
+    <<: *openssl-shared
+    image: pqlatte-lab/openssl-musl:3.5.10
+    environment:
+      LISTEN: "127.0.0.1:14464"
+      TLS_GROUPS: "SecP384r1MLKEM1024:X25519MLKEM768/X25519"
+      LD_LIBRARY_PATH: /opt/broken
+
   # --- Key-share checks (tls-key-share-checks pack): wolfSSL's example server.
   # All three negotiate ML-KEM; they differ in what they check first.
 
