@@ -13,7 +13,7 @@ from pqlatte.scope import Activity
 from pqlatte.tls import GROUPS as ALL_GROUPS
 from pqlatte.tls import Offer
 from pqlatte.tls_suites import TLS13_SUITES, Suite, Version, parse_suites
-from pqlatte.vuln import Vulnerability
+from pqlatte.vuln import Severity, Vulnerability
 
 LISTED = parse_suites((Path(__file__).parent / "fixtures/openssl_ciphers.txt").read_text())
 GOOD, *_ = LISTED
@@ -35,6 +35,7 @@ class Server:
     group_end: str | None = "handshake_failure"
     name: str = "fake"
     addresses: tuple[str, ...] = ()
+    starttls: str | None = None
     hellos: list[int] = field(default_factory=list)
 
     def suites(self, version: Version) -> tuple[Suite, ...]:
@@ -61,9 +62,11 @@ class Server:
         return Handshake(True, "prime256v1" if group == "secp256r1" else group, False, None, "")
 
 
-def run(server: Server, *profiles: str) -> tuple[dict[str, Evidence], dict[str, Vulnerability]]:
+def run(
+    server: Server, *profiles: str, target: str = "h"
+) -> tuple[dict[str, Evidence], dict[str, Vulnerability]]:
     ctx = RunContext(
-        target="h", peer_profiles=profiles or tuple(Version), limiter=RateLimiter(60_000)
+        target=target, peer_profiles=profiles or tuple(Version), limiter=RateLimiter(60_000)
     )
     results = list(TlsInventoryPack(lambda: server).run(ctx))
     assert ctx.limiter is not None
@@ -95,6 +98,23 @@ def test_every_suite_is_found_in_the_servers_order() -> None:
     assert server.hellos == [5, 4, 3, 2, 1]
     assert set(vulns) == {"tls-no-encryption", "tls-anonymous", "tls-weak-cipher"}
     assert "RSA key transport has no forward secrecy" in checks["tls1.2"].summary
+
+
+@pytest.mark.parametrize(
+    ("target", "severity"),
+    [
+        ("h", Severity.HIGH),
+        ("imap://h", Severity.HIGH),
+        ("smtp://h:587", Severity.HIGH),  # mail programs check the certificate
+        ("smtp://h", Severity.LOW),  # other mail servers do not
+    ],
+)
+def test_anonymous_suites_matter_less_between_mail_servers(target: str, severity: Severity) -> None:
+    server = Server({Version.TLS1_2: [s.name for s in LISTED]})
+    _, vulns = run(server, "tls1.2", target=target)
+    assert vulns["tls-anonymous"].severity is severity
+    assert vulns["tls-no-encryption"].severity is Severity.HIGH
+    assert server.starttls == (target.partition("://")[0] if "://" in target else None)
 
 
 def test_a_deprecated_version_is_a_vulnerability_with_any_suite() -> None:

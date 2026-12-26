@@ -1,17 +1,25 @@
 """Command-line entry point."""
 
+import hashlib
 import json
 import os
+import sys
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from pqlatte import __version__, bench, packs, targets
+from pqlatte import __version__, bench, packs, recheck, signing, targets
 from pqlatte.cbom import to_cbom
 from pqlatte.claim_checks import RULES, ClaimsReport, ClaimVerdict, check_claims
 from pqlatte.claims import ClaimsError, load_claims
+from pqlatte.discovery import MAX_HOSTS, Discovery, Kind, discover, read_names
+from pqlatte.documents import FORMATS, DocumentError
+from pqlatte.documents import read as read_document
+from pqlatte.drafts import draft as draft_claims
+from pqlatte.drafts import to_toml as drafts_to_toml
+from pqlatte.engines import EngineUnavailable
 from pqlatte.html_report import claims_to_html, to_html
 from pqlatte.report import Report, to_sarif
 from pqlatte.scan import plan_scan, run_scan
@@ -24,6 +32,9 @@ EXIT_PACK_ERROR = 2
 EXIT_BELOW_THRESHOLD = 3
 EXIT_VULNERABLE = 4
 EXIT_UNASSESSED = 5
+EXIT_BAD_SIGNATURE = 3  # of `pqlatte verify`
+
+ENV_PASSPHRASE = "PQLATTE_KEY_PASSPHRASE"  # noqa: S105 - its name, not its value
 
 NO_SCOPE = (
     "network targets need --scope FILE (or $PQLATTE_SCOPE): a TOML list of what you are "
@@ -237,7 +248,12 @@ def _load_scope(path: Path | None, names: list[str]) -> LoadedScope | None:
 
 
 Targets = Annotated[
-    list[str], typer.Argument(metavar="TARGETS", help="host, host:port or [v6]:port")
+    list[str],
+    typer.Argument(metavar="TARGETS", help="host, host:port, [v6]:port or smtp://host:port"),
+]
+OptionalTargets = Annotated[
+    list[str] | None,
+    typer.Argument(metavar="[TARGETS]", help="As in scope check. Not needed with --found."),
 ]
 PackOption = Annotated[
     list[str] | None,
@@ -281,9 +297,31 @@ def scope_check(names: Targets, scope: ScopeOption = None, pack: PackOption = No
         raise typer.Exit(code=2)
 
 
+def _found(path: Path) -> dict[str, packs.Surface]:
+    """The services in the output of `pqlatte discover` that a scan can test."""
+    try:
+        found = Discovery.model_validate_json(path.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(
+            f"not from pqlatte discover: {exc}", param_hint="--found"
+        ) from None
+    surfaces = {Kind.TLS: packs.Surface.TLS, Kind.SSH: packs.Surface.SSH}
+    return {s.target: surfaces[s.kind] for s in found.services if s.kind in surfaces}
+
+
+def _only(
+    names: list[str], found: dict[str, packs.Surface], selected: dict[str, type[packs.AttackPack]]
+) -> dict[str, set[str]]:
+    """Every selected pack for a target the user typed, those that fit for one that was found."""
+    return {
+        t: {n for n, c in selected.items() if t in names or found[t] in c.info.surfaces}
+        for t in (*names, *found)
+    }
+
+
 @app.command()
 def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
-    names: Targets,
+    names: OptionalTargets = None,
     scope: ScopeOption = None,
     pack: PackOption = None,
     peer: Annotated[
@@ -297,6 +335,10 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
         Verdict | None,
         typer.Option(help="Exit 3 if any target's floor is below this or incomplete."),
     ] = None,
+    found: Annotated[
+        Path | None,
+        typer.Option("--found", help="Also scan what `pqlatte discover -f json` wrote here."),
+    ] = None,
 ) -> None:
     """Run attack packs against targets and report evidence-backed verdicts.
 
@@ -307,10 +349,18 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     if fail_under is Verdict.INCONCLUSIVE:
         raise typer.BadParameter("inconclusive is not a threshold", param_hint="--fail-under")
     selected = _select(pack)
-    _check_targets(names, selected)
-    loaded = _load_scope(scope, names)
+    typed = names or []
+    services = _found(found) if found else {}
+    everything = list(dict.fromkeys([*typed, *services]))
+    if not everything:
+        raise typer.BadParameter("nothing to scan", param_hint="--found" if found else "TARGETS")
+    _check_targets(everything, selected)
+    loaded = _load_scope(scope, everything)
+    only = _only(typed, services, selected) if found else None
     try:
-        report = run_scan(names, selected, peer, timeout, scope=loaded, explicit=bool(pack))
+        report = run_scan(
+            everything, selected, peer, timeout, scope=loaded, explicit=bool(pack), only=only
+        )
     except ScopeError as exc:
         raise typer.BadParameter(str(exc), param_hint="--scope") from None
     except OSError as exc:  # packs keep their own errors, so this is the audit log
@@ -326,6 +376,78 @@ def scan(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     if fail_under is not None and any(r.below(fail_under) for r in report.runs):
         raise typer.Exit(code=EXIT_BELOW_THRESHOLD)
     if report.unassessed(explicit=bool(pack)):
+        raise typer.Exit(code=EXIT_UNASSESSED)
+
+
+class DiscoverFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+
+
+def _discovery_text(found: Discovery) -> str:
+    rows = [_row(s.target, s.kind.value, s.detail, s.source) for s in found.services]
+    rows += [_row(name, "not covered by the scope") for name in found.not_covered]
+    rows += [_row(name, "does not resolve") for name in found.unresolved]
+    rows += [_row("INCOMPLETE", why) for why in found.incomplete]
+    return "".join(f"{row}\n" for row in rows)
+
+
+@app.command("discover")
+def discover_(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
+    scope: ScopeOption = None,
+    names: Annotated[
+        Path | None,
+        typer.Option(help="File with one name per line, - for stdin, as from subfinder."),
+    ] = None,
+    ct: Annotated[
+        bool,
+        typer.Option("--ct", help="Ask crt.sh for names. It learns which domains you look at."),
+    ] = False,
+    guess: Annotated[bool, typer.Option(help="Try names such as mail and vpn in DNS.")] = True,
+    max_hosts: Annotated[int, typer.Option(min=1)] = MAX_HOSTS,
+    timeout: Annotated[float, typer.Option(min=0.1, help="Per connection, s.")] = 5.0,
+    fmt: Annotated[DiscoverFormat, typer.Option("--format", "-f")] = DiscoverFormat.TEXT,
+    output: OutputOption = None,
+) -> None:
+    """Find what answers with TLS, STARTTLS or SSH among the hosts and ports of the scope.
+
+    Subdomains are looked for only where the scope says subdomains = true. Pass the JSON
+    output to `pqlatte scan --found`.
+
+    Exit codes: 0 done, 2 bad arguments or refused, 5 nothing to scan was found, or
+    something was left out.
+    """
+    if scope is None:
+        raise typer.BadParameter(NO_SCOPE, param_hint="--scope")
+    try:
+        loaded = load_scope(scope)
+    except ScopeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--scope") from None
+    listed: list[str] = []
+    if names is not None:
+        raw = sys.stdin.buffer.read() if str(names) == "-" else _read(names, "--names")
+        listed = read_names(raw.decode("utf-8", errors="replace"))
+    try:
+        result = discover(
+            loaded, listed, guess=guess, ct=ct, max_hosts=max_hosts, timeout_s=timeout
+        )
+    except ScopeError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--scope") from None
+    except EngineUnavailable as exc:
+        raise typer.BadParameter(str(exc)) from None
+    except OSError as exc:
+        raise typer.BadParameter(
+            f"cannot write the audit log: {exc}", param_hint="--scope"
+        ) from None
+    text = _discovery_text(result)
+    if output is None:
+        typer.echo(text if fmt is DiscoverFormat.TEXT else result.to_json(), nl=False)
+    else:
+        _save(output, text if fmt is DiscoverFormat.TEXT else result.to_json())
+        if fmt is not DiscoverFormat.TEXT:
+            typer.echo(text, nl=False, err=True)
+    useful = any(s.kind in {Kind.TLS, Kind.SSH} for s in result.services)
+    if result.incomplete or not useful:
         raise typer.Exit(code=EXIT_UNASSESSED)
 
 
@@ -391,6 +513,61 @@ def _write_claims(report: ClaimsReport, fmt: ClaimsFormat, output: Path | None) 
         typer.echo(_claims_text(report), nl=False, err=True)
 
 
+@claims_app.command("draft")
+def claims_draft(
+    files: Annotated[
+        list[Path], typer.Argument(metavar="FILES", help=f"Documents: {', '.join(FORMATS)}.")
+    ],
+    target: Annotated[
+        str | None, typer.Option(help="Server that the claims are about. Without it: no checks.")
+    ] = None,
+    name: Annotated[str | None, typer.Option(help="Name of the claims file.")] = None,
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="File to create; it must not exist.")
+    ] = None,
+) -> None:
+    """Draft a claims file from a vendor's documents in English, offline.
+
+    Fixed rules pick the sentences and suggest checks. They miss claims and misread some, so
+    `claims check` refuses the draft until you have reviewed it. Nothing is connected.
+
+    Exit codes: 0 drafted, 2 a document cannot be read, 5 pages without text or no claim.
+    """
+    if target is not None:
+        try:
+            if targets.is_harness(target):
+                raise ValueError("a claim is about a server")
+            targets.parse_target(target, 1)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc), param_hint="--target") from None
+    documents = []
+    for path in files:
+        data = _read(path, "FILES")
+        try:
+            documents.append((read_document(data, path.name), hashlib.sha256(data).hexdigest()))
+        except DocumentError as exc:
+            raise typer.BadParameter(f"{path}: {exc}", param_hint="FILES") from None
+    drafts = draft_claims(documents)
+    title = name or f"Drafted from {', '.join(f.name for f in files)}"
+    text = drafts_to_toml(drafts, title, target)
+    if output is None:
+        typer.echo(text, nl=False)
+    else:
+        _create(output, text.encode(), 0o600)
+    checks = sum(1 for item in drafts.claims if item.reading.check)
+    typer.echo(
+        f"{drafts.sentences} sentences read: {len(drafts.claims)} claims, {checks} of them with"
+        f" a suggested check, and {len(drafts.unmatched)} sentences that no rule fits",
+        err=True,
+    )
+    unread = [f"{d.name}, {place}" for d, _ in documents for place in d.unread]
+    if unread:
+        shown = ", ".join(unread[:10]) + (f" and {len(unread) - 10} more" * (len(unread) > 10))
+        typer.echo(f"no text, not read: {shown}", err=True)
+    if unread or not drafts.claims:
+        raise typer.Exit(code=EXIT_UNASSESSED)
+
+
 @claims_app.command("check")
 def claims_check(
     source: Annotated[
@@ -447,6 +624,138 @@ def claims_report(
     except (OSError, ValueError) as exc:
         raise typer.BadParameter(f"not a claims report: {exc}", param_hint="FILE") from None
     _write_claims(report, fmt, output)
+
+
+def _read(path: Path, hint: str) -> bytes:
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise typer.BadParameter(f"cannot read {path}: {exc.strerror}", param_hint=hint) from None
+
+
+def _create(path: Path, data: bytes, mode: int) -> None:
+    """Write a file that must not exist yet: a lost key or signature does not come back."""
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+    except OSError as exc:
+        raise typer.BadParameter(f"cannot create {path}: {exc.strerror}") from None
+    with os.fdopen(fd, "wb") as file:
+        file.write(data)
+
+
+@app.command()
+def keygen(
+    path: Annotated[
+        Path, typer.Argument(metavar="FILE", help="Private key; FILE.pub gets the public one.")
+    ],
+) -> None:
+    """Make a key for signing reports: Ed25519 and ML-DSA-65 in one file.
+
+    Asks for a passphrase, or takes it from $PQLATTE_KEY_PASSPHRASE. An empty one leaves
+    the key unencrypted. Existing files are never replaced.
+    """
+    public = path.with_name(path.name + ".pub")
+    for file in (path, public):
+        if file.exists():
+            raise typer.BadParameter(f"{file} exists already", param_hint="FILE")
+    passphrase = os.environ.get(ENV_PASSPHRASE)
+    if passphrase is None:
+        passphrase = typer.prompt(
+            "Passphrase (empty for none)",
+            default="",
+            show_default=False,
+            hide_input=True,
+            confirmation_prompt=True,
+        )
+    try:
+        keys = signing.PrivateKeys.generate()
+    except signing.SigningError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    _create(path, keys.to_pem(passphrase.encode()), 0o600)
+    _create(public, keys.public.to_pem(), 0o644)
+    typer.echo(_row(public, keys.public.fingerprint))
+
+
+@app.command("sign")
+def sign_(
+    source: Annotated[Path, typer.Argument(metavar="FILE", help="A report in any format.")],
+    key: Annotated[Path, typer.Option("--key", "-k", help="Private key from keygen.")],
+    signer: Annotated[
+        str | None, typer.Option(help="Your name, for the reader. It proves nothing.")
+    ] = None,
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="Default: FILE.sig.")
+    ] = None,
+) -> None:
+    """Sign a report. The report stays as it is, the signature goes into FILE.sig.
+
+    A second person signs the same report into a file of their own, with -o. Takes the
+    passphrase from $PQLATTE_KEY_PASSPHRASE or asks for it. Existing files are never
+    replaced.
+    """
+    pem = _read(key, "--key")
+    passphrase = None
+    if signing.is_encrypted(pem):
+        passphrase = os.environ.get(ENV_PASSPHRASE)
+        if passphrase is None:
+            passphrase = typer.prompt("Passphrase", hide_input=True)
+    try:
+        keys = signing.PrivateKeys.from_pem(pem, passphrase.encode() if passphrase else None)
+    except signing.SigningError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--key") from None
+    text = signing.sign(_read(source, "FILE"), source.name, keys, signer)
+    target = output or source.with_name(source.name + signing.SUFFIX)
+    _create(target, text.encode(), 0o600)
+    typer.echo(_row(target, keys.public.fingerprint))
+
+
+@app.command()
+def verify(
+    source: Annotated[Path, typer.Argument(metavar="FILE", help="The report.")],
+    key: Annotated[
+        Path, typer.Option("--key", "-k", help="The signer's public key, got from the signer.")
+    ],
+    signature: Annotated[
+        Path | None, typer.Option("--signature", "-s", help="Default: FILE.sig.")
+    ] = None,
+) -> None:
+    """Check who signed a report, that nobody changed it, and that its verdicts follow
+    from its evidence.
+
+    Exit codes: 0 all of it is right, 2 a file cannot be read, 3 the signature is wrong or
+    a verdict does not follow, 5 a verdict does not follow, but another version of PQLatte
+    made it. HTML and other formats have no evidence to judge again: 0 says that the
+    signature is right.
+    """
+    path = signature or source.with_name(source.name + signing.SUFFIX)
+    data, made = _read(source, "FILE"), _read(path, "--signature")
+    try:
+        keys = signing.PublicKeys.from_pem(_read(key, "--key"))
+    except signing.SigningError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--key") from None
+    try:
+        signed = signing.verify(data, made, keys)
+    except signing.SigningError as exc:
+        typer.echo(_row(source, "BAD SIGNATURE", exc))
+        raise typer.Exit(code=EXIT_BAD_SIGNATURE) from None
+    who = f"by {signed.signer}, " if signed.signer else ""
+    when = signed.signed_at.strftime("%Y-%m-%d %H:%M UTC")
+    typer.echo(_row(source, "signed", f"{who}{when} by the signer's clock", keys.fingerprint))
+
+    report = recheck.load(data)
+    if report is None:
+        typer.echo(_row(source, "not judged again", "only JSON reports have the evidence"))
+        return
+    wrong = recheck.problems(report)
+    if not wrong:
+        typer.echo(_row(source, "consistent", "the verdicts follow from the evidence"))
+        return
+    for problem in wrong:
+        typer.echo(_row(source, "INCONSISTENT", problem))
+    if report.tool_version != __version__:
+        typer.echo(_row(source, f"made by {report.tool_version}, judged again by {__version__}"))
+        raise typer.Exit(code=EXIT_UNASSESSED)
+    raise typer.Exit(code=EXIT_BAD_SIGNATURE)
 
 
 class BenchFormat(StrEnum):

@@ -32,10 +32,18 @@ correctness and not a FIPS 140 validation.
 **No side channels.** Timing, power, faults and the quality of random numbers are not
 tested.
 
-**No discovery.** PQLatte tests the `host:port` pairs you name. It does not look for
-services, read source code or search files for cryptography.
+**Discovery stays inside the scope.** `pqlatte discover` looks at the hosts and ports that the
+scope file lists, see [Finding targets](scanning.md#finding-targets). A server that nobody
+put into the scope is not found. PQLatte does not read source code or search files for
+cryptography.
 
-**No STARTTLS, QUIC, IKE or WireGuard.** TLS on a TCP port and SSH only.
+**No QUIC, IKE or WireGuard.** TLS on a TCP port and SSH only. STARTTLS works for
+[seven protocols](scanning.md#servers-that-start-without-tls), not for LMTP, XMPP, NNTP,
+Sieve or RDP. `tls-key-share-checks` cannot do STARTTLS at all.
+
+**STARTTLS has been tested on software we ran ourselves**: PostgreSQL, MySQL, MariaDB,
+Postfix, Dovecot, OpenLDAP and vsftpd, one or two versions of each. The lab repeats
+PostgreSQL and Dovecot on every change.
 
 **One address.** A name is tested at the address the engine connects to. Other servers
 behind the same name may differ.

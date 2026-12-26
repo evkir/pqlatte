@@ -34,7 +34,7 @@ A network target is tested only if a scope file authorizes it. No flag turns thi
 - **`allow`** is `["discovery"]` unless you say otherwise. Discovery packs send only what
   a normal client sends. Active packs send malformed input. Both connect to the target;
   PQLatte has no purely passive pack. A third-party pack that does not say what it does
-  counts as active.
+  counts as active, and so does any pack on a [`mysql://` target](#servers-that-start-without-tls).
 - **`exclude`** wins over every target. An excluded name covers its subdomains and the
   addresses it resolves to; an excluded address covers the names that resolve to it. If a
   name that this needs does not resolve, the target is refused: exclude the address
@@ -68,6 +68,48 @@ What the scope does not do:
   tamper-proof.
 - `harness:` targets are local programs and need no scope.
 
+## Finding targets
+
+`pqlatte discover` lists what answers with TLS, STARTTLS or SSH among the hosts and ports
+of the scope:
+
+```bash
+pqlatte discover -s scope.toml -f json -o found.json
+pqlatte scan --found found.json -s scope.toml -f json -o scan.json
+```
+
+`scan --found` runs the TLS packs on the TLS servers and the SSH packs on the SSH servers.
+
+**The scope decides about every name and address first.** A name that it does not cover is
+listed as `not covered by the scope`; it is neither looked up in DNS nor connected to.
+Subdomains are looked for only where the scope says `subdomains = true`.
+
+Names come from here:
+
+| Source | |
+|---|---|
+| `scope` | hosts in the scope file, and every address of a network |
+| `list` | `--names FILE`, or `--names -` for stdin: `subfinder -d example.com -silent \| pqlatte discover -s scope.toml --names -` |
+| `guess` | 20 likely names such as `mail`, `vpn` and `api`, if DNS knows them. Skipped if DNS knows every name. `--no-guess` turns it off |
+| `certificate of ...` | names in the certificates of servers that were found |
+| `certificate log` | [crt.sh](https://crt.sh/), only with `--ct`: it learns which domains you look at |
+
+Collecting names connects to no target; the DNS servers see the questions. After that,
+PQLatte connects to each port that the scope lists, one after the other and within its rate
+limit. With `ports = "any"` these are the 22 usual ones for TLS, SSH and STARTTLS, not all 65535.
+
+- It reads the greeting, and if there is none it tries a TLS handshake. It sends no other
+  probes and does not tell which program a server is.
+- A server that waits in plain text is recognised by its port only: 389 for LDAP, 5432 for
+  PostgreSQL. On another port it is `unknown`.
+- `plain` means that the server speaks a known protocol and offers no TLS.
+- UDP, and so QUIC, is not looked at.
+- It is slow on purpose. For a large network find open ports with a port scanner and put
+  them into the scope.
+
+Exit codes: 0 done, 2 bad arguments or refused, 5 nothing to scan was found, or something is
+missing, for example because `--max-hosts` (256) was reached.
+
 ## Running
 
 ```bash
@@ -79,6 +121,44 @@ pqlatte scan example.com -p tls-pq-negotiation --peer chrome-158 --peer java-25.
 Without `-p`, every installed pack that accepts the target runs, except opt-in packs.
 TLS and SSH packs both accept any network target, so pick packs when a scan mixes TLS
 and SSH ports. The harness of a library you test runs with your privileges.
+
+## Servers that start without TLS
+
+Mail servers, databases and directories often begin in plain text and switch to TLS when
+the client asks (STARTTLS). Name the protocol in the target:
+
+<!-- run: lab, exit 0 -->
+```console
+$ pqlatte scan postgres://127.0.0.1:14472 -p tls-pq-negotiation --peer chrome-158 --peer classical-first -s lab/scope.toml
+postgres://127.0.0.1:14472	tls-pq-negotiation	supported..negotiated	chrome-158=negotiated,classical-first=supported
+postgres://127.0.0.1:14472	classical	ECC	key exchange: X25519
+```
+
+| Target | Port if you name none |
+|---|---|
+| `smtp://` | 25 |
+| `imap://` | 143 |
+| `pop3://` | 110 |
+| `ftp://` | 21 |
+| `ldap://` | 389 |
+| `postgres://` | 5432 |
+| `mysql://`, also MariaDB | 3306 |
+
+This works with `tls-pq-negotiation`, `tls-inventory`, `tls-x509`, `tls-server-library`
+and the TLS checks of [`claims`](claims.md). PQLatte asks for TLS, makes the handshake and
+hangs up; it never logs in. Ports that speak TLS from the start, such as 465, 993 and 636,
+need no protocol: `mail.example.com:993`.
+
+- **A server that does not offer TLS is an error**, `StartTlsUnavailable`, and not
+  `absent`: there was no key exchange to judge.
+- **What a client does without TLS is not tested.** Anyone on the path can remove the offer
+  of TLS, and a client that then goes on in plain text loses more than ML-KEM. See
+  [RFC 3207](https://www.rfc-editor.org/rfc/rfc3207#section-6).
+- **`mysql://` needs `allow = ["active"]`.** MariaDB counts every handshake without a login
+  as an error and shuts out an address after 100 of them (`max_connect_errors`), and with
+  it every application that connects from there. It happened to us with MariaDB 12 in the
+  third scan. Scan from a machine that no application uses; `FLUSH HOSTS` on the server lets
+  the address in again. MySQL documents the same limit, but MySQL 9.7 did not block us.
 
 ## Reading the text output
 
@@ -124,6 +204,8 @@ pqlatte scan example.com -s scope.toml -f json -o scan.json
 pqlatte report scan.json -o report.html
 pqlatte report scan.json -f sarif -o pqlatte.sarif
 ```
+
+To hand a report to somebody else, [sign](signing.md) it.
 
 ## Exit codes
 

@@ -31,6 +31,7 @@ class FakeEngine:
     answers: dict[tuple[str, ...], KexResult]
     name: str = "fake-ssh"
     addresses: tuple[str, ...] = ()
+    starttls: str | None = None
     calls: list[tuple[str, int, tuple[str, ...], float]] = field(default_factory=list)
 
     def key_exchange(

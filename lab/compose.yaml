@@ -74,6 +74,19 @@ x-openssh-961: &openssh-961
   image: pqlatte-lab/openssh:9.6p1
   pull_policy: never
 
+x-postgres: &postgres
+  <<: *hardening
+  image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+  user: postgres
+  entrypoint: ["/lab/postgres.sh"]
+  tmpfs: ["/tmp:mode=1777", "/var/lib/postgresql:mode=1777", "/var/run/postgresql:mode=1777"]
+  volumes: ["./starttls-postgres/entrypoint.sh:/lab/postgres.sh:ro"]
+  healthcheck:
+    test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-q"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
 services:
   # Accepts only the hybrid group.
   tls-pq-only:
@@ -342,6 +355,41 @@ services:
       context: ./kem-pqc-kyber
       args:
         FEATURES: ""
+
+  # --- Servers that start in plain text and switch to TLS when asked (STARTTLS). Real
+  # programs from their own images: s_server cannot do this.
+
+  # As it comes: the default ssl_groups of PostgreSQL 18 has no post-quantum group.
+  starttls-postgres-default:
+    <<: *postgres
+    command: ["-c", "ssl=on"]
+    ports: ["127.0.0.1:14471:5432"]
+
+  # With the hybrid group switched on. PostgreSQL has no preference tiers, as in tls-pq-flat.
+  starttls-postgres-hybrid:
+    <<: *postgres
+    command: ["-c", "ssl=on", "-c", "ssl_groups=X25519MLKEM768:X25519"]
+    ports: ["127.0.0.1:14472:5432"]
+
+  # Answers the request for TLS with "N": nothing to judge, and not "absent".
+  starttls-postgres-off:
+    <<: *postgres
+    ports: ["127.0.0.1:14473:5432"]
+
+  # IMAP and POP3, the two protocols that ask in text.
+  starttls-dovecot:
+    <<: *hardening
+    image: dovecot/dovecot:2.4.2@sha256:3fe299453447826694a42f7bb04b8ea12bc36bbc353fac154df05a0e7d6eaf48
+    # Its login programs carry this as a file capability and do not start without it.
+    cap_add: [SYS_CHROOT]
+    tmpfs: ["/run/dovecot:uid=1000,gid=1000", "/tmp:mode=1777"]
+    volumes: ["./starttls-dovecot/lab.conf:/etc/dovecot/conf.d/90-lab.conf:ro"]
+    healthcheck:
+      test: ["CMD", "openssl", "s_client", "-connect", "localhost:31143", "-starttls", "imap", "-brief"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    ports: ["127.0.0.1:14474:31143", "127.0.0.1:14475:31110"]
 
   # --- Signature implementations, for the mldsa-wycheproof pack. The release
   # candidate has two published verification bugs: CVE-2026-24850 (repeated

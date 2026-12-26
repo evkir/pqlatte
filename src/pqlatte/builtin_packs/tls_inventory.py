@@ -23,6 +23,11 @@ from pqlatte.vuln import Severity, Vulnerability
 
 DEFAULT_PORT = 443
 REFUSALS = tls.REFUSALS
+# RFC 7435: mail servers encrypt without checking each other's certificate, so one that
+# also takes suites without any is no easier to impersonate. Mail programs do check, and
+# they use port 587.
+SUBMISSION_PORT = 587
+RFC_7435 = "https://www.rfc-editor.org/rfc/rfc7435"
 # The peer profile that asks for groups, next to one profile per version.
 GROUPS = "tls1.3-groups"
 PROFILES = (*Version, GROUPS)
@@ -213,6 +218,7 @@ class TlsInventoryPack(AttackPack):
     default_profiles: ClassVar[tuple[str, ...]] = PROFILES
     activity: ClassVar[Activity] = Activity.DISCOVERY
     default_port: ClassVar[int | None] = DEFAULT_PORT
+    starttls: ClassVar[bool] = True
 
     def __init__(self, engine_factory: Callable[[], InventoryEngine] = OpenSSLEngine) -> None:
         self._engine_factory = engine_factory
@@ -220,8 +226,8 @@ class TlsInventoryPack(AttackPack):
     def run(self, ctx: RunContext) -> Iterator[Result]:
         unknown = sorted(set(ctx.peer_profiles) - set(PROFILES))
         if unknown:
-            known = ", ".join(PROFILES)
-            raise ValueError(f"unknown peer profiles: {', '.join(unknown)} (use {known})")
+            use = ", ".join(PROFILES)
+            raise ValueError(f"unknown peer profiles: {', '.join(unknown)} (use {use})")
         host, port = targets.parse_target(ctx.target, DEFAULT_PORT)
         engine = ctx.engine(self._engine_factory)
         checks = []
@@ -239,7 +245,11 @@ class TlsInventoryPack(AttackPack):
             accepted, last = _enumerate(ctx, engine, (host, port), version, offered)
             checks.append(version_evidence(engine.name, version, offered, accepted, last))
         yield from checks
-        for problem, (slug, title, severity, references) in _VULNERABILITIES.items():
+        known = dict(_VULNERABILITIES)
+        if targets.starttls(ctx.target) == "smtp" and port != SUBMISSION_PORT:
+            slug, title, _, references = known[Weakness.ANONYMOUS]
+            known[Weakness.ANONYMOUS] = (slug, title, Severity.LOW, (*references, RFC_7435))
+        for problem, (slug, title, severity, references) in known.items():
             proof = tuple(ev for ev in checks if problem in _problems(ev))
             if proof:
                 yield Vulnerability(

@@ -6,6 +6,8 @@ from an address to a file has no guess in it:
 1. connect, and look for the other end of that very connection in the socket
    tables under /proc. A process that merely listens on the port could be
    bypassed by a NAT rule; the owner of the other end cannot.
+   Everything below happens while that connection is open: PostgreSQL, vsftpd and
+   others start a process for each one and end it with the connection.
 2. take the libraries from that process's memory map, not from a package
    manager or a search path: after an update a server still runs the old file.
 3. open the file as the server sees it (/proc/PID/root) and compare its inode
@@ -24,7 +26,8 @@ import re
 import socket
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
@@ -33,7 +36,6 @@ POLL_S = 0.05
 # Enough for a server with TCP_DEFER_ACCEPT (Apache) to take the connection:
 # the start of a TLS record, as every client sends it.
 FIRST_BYTES = b"\x16\x03\x01"
-_CHUNK = 1 << 20
 
 _MAPPED = re.compile(r"^(?P<range>\S+) \S+ \S+ \S+ (?P<inode>\d+) +(?P<path>/.*)$", re.M)
 _DELETED = " (deleted)"
@@ -63,6 +65,8 @@ class Server:
     libcrypto: Library
     libssl: Library
     cpu_mask: str | None = None  # its $OPENSSL_ia32cap, which picks code paths
+    # libcrypto as read while the process was certainly there; None if that failed.
+    image: bytes | None = field(default=None, repr=False, compare=False)
 
     @property
     def file(self) -> Path:
@@ -146,16 +150,20 @@ def _connect(where: tuple[str, ...], port: int, timeout_s: float) -> socket.sock
     raise LibraryUnknown(f"no connection: {problem}")
 
 
-def owner(where: tuple[str, ...], port: int, timeout_s: float) -> set[int]:
-    """The processes at the other end of one new connection to the address."""
+@contextmanager
+def owner(
+    where: tuple[str, ...], port: int, timeout_s: float, first_bytes: bytes = FIRST_BYTES
+) -> Iterator[set[int]]:
+    """The processes at the other end of one new connection, which stays open meanwhile."""
     deadline = time.monotonic() + timeout_s
     with _connect(where, port, timeout_s) as conn:
         name = conn.getsockname()
-        conn.sendall(FIRST_BYTES)
+        conn.sendall(first_bytes)
         while True:
             pids, hidden = _owners((_address(name[0]), name[1]))
             if pids:
-                return pids
+                yield pids
+                return
             if time.monotonic() >= deadline:
                 break
             time.sleep(POLL_S)
@@ -216,14 +224,23 @@ def _server(pid: int) -> Server:
     return Server(pid, name, libcrypto, libssl, _cpu_mask(environ))
 
 
-def find(where: tuple[str, ...], port: int, timeout_s: float) -> Server:
-    """The server at an address. ``where``: its name or addresses, tried in order."""
+def find(
+    where: tuple[str, ...], port: int, timeout_s: float, starttls: str | None = None
+) -> Server:
+    """The server at an address. ``where``: its name or addresses, tried in order.
+
+    With ``starttls`` nothing is sent: Postfix hangs up on a client that talks first.
+    """
     if not (PROC / "self" / "maps").exists():
         raise LibraryUnknown("needs Linux: there is no /proc here")
-    servers = [_server(pid) for pid in sorted(owner(where, port, timeout_s))]
-    if len({(s.libcrypto, s.libssl, s.cpu_mask) for s in servers}) != 1:
-        raise LibraryUnknown("the connection is shared by processes with different libraries")
-    return servers[0]
+    with owner(where, port, timeout_s, b"" if starttls else FIRST_BYTES) as pids:
+        servers = [_server(pid) for pid in sorted(pids)]
+        if len({(s.libcrypto, s.libssl, s.cpu_mask) for s in servers}) != 1:
+            raise LibraryUnknown("the connection is shared by processes with different libraries")
+        try:
+            return replace(servers[0], image=_read(servers[0]))
+        except (LibraryUnknown, OSError):  # copy() tries again and gives the reason
+            return servers[0]
 
 
 def _open(server: Server) -> BinaryIO:
@@ -243,21 +260,23 @@ def _open(server: Server) -> BinaryIO:
         raise
 
 
+def _read(server: Server) -> bytes:
+    with _open(server) as src:
+        # Not the device: overlayfs and btrfs show one in stat and another in maps.
+        if os.fstat(src.fileno()).st_ino != server.libcrypto.inode:
+            raise LibraryUnknown(f"{server.libcrypto.path} is not the file {server.name} runs")
+        return src.read()
+
+
 def copy(server: Server, to: Path) -> str:
     """Copy the mapped libcrypto to ``to`` and return its SHA-256.
 
     What is tested and what is hashed are then the same bytes, whatever happens
     to the original.
     """
-    digest = hashlib.sha256()
     try:
-        with _open(server) as src, to.open("wb") as dst:
-            # Not the device: overlayfs and btrfs show one in stat and another in maps.
-            if os.fstat(src.fileno()).st_ino != server.libcrypto.inode:
-                raise LibraryUnknown(f"{server.libcrypto.path} is not the file {server.name} runs")
-            while chunk := src.read(_CHUNK):
-                digest.update(chunk)
-                dst.write(chunk)
+        image = _read(server) if server.image is None else server.image
+        to.write_bytes(image)
     except OSError as exc:
         raise LibraryUnknown(f"cannot read {server.libcrypto.path}: {exc.strerror}") from None
-    return digest.hexdigest()
+    return hashlib.sha256(image).hexdigest()

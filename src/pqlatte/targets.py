@@ -1,6 +1,8 @@
 """Target strings.
 
-Network targets: ``host``, ``host:port``, ``[v6]:port`` or a bare IPv6.
+Network targets: ``host``, ``host:port``, ``[v6]:port`` or a bare IPv6. A protocol in
+front, as in ``smtp://host:25``, says that the connection begins without TLS and
+that TLS is asked for in that protocol (STARTTLS).
 Harness targets: a local program that speaks a harness protocol for a library
 under test. ``harness:<command>`` tests a KEM (pqlatte.engines.kem_harness),
 ``sig-harness:<command>`` a signature scheme (pqlatte.engines.sig_harness).
@@ -13,6 +15,21 @@ import shlex
 
 KEM_PREFIX = "harness:"
 SIGNATURE_PREFIX = "sig-harness:"
+# Protocols that switch to TLS on request, and their usual port.
+STARTTLS_PORTS = {
+    "ftp": 21,
+    "imap": 143,
+    "ldap": 389,
+    "mysql": 3306,
+    "pop3": 110,
+    "postgres": 5432,
+    "smtp": 25,
+}
+
+# MariaDB 12 shut out our address after about 100 connections that ended without a login
+# (max_connect_errors). MySQL documents the same, MySQL 9.7 did not do it in our test. It
+# hits whatever else connects from there, so a scan has to be allowed as active.
+DISTURBED = frozenset({"mysql"})
 
 
 def is_harness(target: str) -> bool:
@@ -34,7 +51,23 @@ def harness_argv(target: str) -> list[str]:
     return argv
 
 
+def starttls(target: str) -> str | None:
+    """The protocol in which this target has to be asked for TLS, if any."""
+    protocol, sep, _ = target.partition("://")
+    return protocol if sep else None
+
+
 def parse_target(target: str, default_port: int) -> tuple[str, int]:
+    """Host and port. A STARTTLS protocol has a default port of its own."""
+    protocol = starttls(target)
+    if protocol is not None:
+        if protocol not in STARTTLS_PORTS:
+            known = ", ".join(STARTTLS_PORTS)
+            raise ValueError(f"unknown protocol in target: {target!r} (known: {known})")
+        rest = target.partition("://")[2]
+        if set("/@?#") & set(rest):
+            raise ValueError(f"bad target: {target!r} (only a host and a port may follow ://)")
+        return parse_target(rest, STARTTLS_PORTS[protocol])
     if target.startswith("["):
         host, sep, rest = target[1:].partition("]")
         if not sep or (rest and not rest.startswith(":")):

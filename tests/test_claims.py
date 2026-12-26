@@ -74,6 +74,8 @@ def test_groups_are_found_by_any_spelling(given: str, want: str) -> None:
         ({"check": "accepts", "algorithms": ["MLKEM786"]}, "unknown TLS group"),
         ({"check": "accepts", "protocol": "ssh", "algorithms": ["mlkm"]}, "unknown SSH key"),
         ({"check": "pq-certificate", "protocol": "ssh"}, "not available for ssh"),
+        ({"target": "smtp://h", "protocol": "ssh"}, "'smtp://h' is not an SSH server"),
+        ({"target": "gopher://h"}, "unknown protocol"),
         ({"clients": ["netscape"]}, "unknown clients: netscape"),
         ({"clients": ["chrome-158"], "protocol": "ssh"}, "unknown clients: chrome-158"),
         ({"id": "A b"}, "lowercase slug"),
@@ -105,3 +107,14 @@ def test_a_bad_file_says_what_is_wrong(tmp_path: Path, text: str, message: str) 
 def test_a_missing_file_is_named(tmp_path: Path) -> None:
     with pytest.raises(ClaimsError, match=r"cannot read claims file .*nothing\.toml"):
         load_claims(tmp_path / "nothing.toml")
+
+
+def test_a_draft_is_refused_until_it_is_reviewed(tmp_path: Path) -> None:
+    path = tmp_path / "claims.toml"
+    body = 'version = 1\nname = "n"\n[[document]]\nname = "a.pdf"\nsha256 = "00"\n'
+    claim = '[[claim]]\nid = "a"\nsays = "x"\n'
+    path.write_text("draft = true\n" + body + claim)
+    with pytest.raises(ClaimsError, match="is a draft: compare each check with its quote"):
+        load_claims(path)
+    path.write_text(body + claim)
+    assert load_claims(path).file.document[0].name == "a.pdf"

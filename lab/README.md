@@ -105,6 +105,19 @@ leaves out: `tls-legacy` has to accept them and the client has to offer them. Th
 other targets do not accept them. OpenSSH 10.6 is linked with OpenSSL for RSA and
 ECDSA keys; 9.6 is not, because its configure script refuses OpenSSL 3.5.
 
+## STARTTLS targets
+
+Real servers from their official images, pinned by digest: `s_server` cannot do STARTTLS.
+Each keeps its default TLS versions and suites. PostgreSQL makes its certificate at start,
+Dovecot uses the one in its image.
+
+| Service | Target | TLS 1.3 groups | Expected |
+|---|---|---|---|
+| `starttls-postgres-default` | `postgres://127.0.0.1:14471` | PostgreSQL 18 default: X25519, P-256 | **absent..absent** |
+| `starttls-postgres-hybrid` | `postgres://127.0.0.1:14472` | `ssl_groups=X25519MLKEM768:X25519` | **supported..negotiated** |
+| `starttls-postgres-off` | `postgres://127.0.0.1:14473` | TLS is off | an error, not absent |
+| `starttls-dovecot` | `imap://127.0.0.1:14474`, `pop3://127.0.0.1:14475` | default of OpenSSL 3.5 | negotiated..negotiated |
+
 ## Library targets (tls-server-library pack)
 
 `s_server` with OpenSSL 3.5.10 as a shared library. Both negotiate ML-KEM-768 or

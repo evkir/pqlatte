@@ -123,6 +123,8 @@ class Claim(BaseModel):
                 raise ValueError(f"check {check.value} needs {field}")
         if self.protocol == "ssh" and self.check not in _SSH:
             raise ValueError(f"check {self.check.value} is not available for ssh")
+        if self.protocol == "ssh" and targets.starttls(self.target):
+            raise ValueError(f"{self.target!r} is not an SSH server")
         unknown = [c for c in self.clients if c not in CLIENTS[self.protocol]]
         if unknown:
             known = ", ".join(CLIENTS[self.protocol])
@@ -137,10 +139,21 @@ class Claim(BaseModel):
         return tuple(_algorithm(a, self.protocol) for a in self.algorithms)
 
 
+class SourceDocument(BaseModel):
+    """A document that `pqlatte claims draft` read."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    sha256: str
+
+
 class ClaimFile(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     version: Literal[1]
+    draft: bool = False  # nobody has compared the checks with the quotes yet
+    document: tuple[SourceDocument, ...] = ()
     name: str = Field(min_length=1)
     claim: tuple[Claim, ...] = Field(min_length=1)
 
@@ -173,4 +186,8 @@ def load_claims(path: Path) -> LoadedClaims:
         raise ClaimsError(f"bad claims file {path}: {explain(exc, 'claims')}") from None
     except ValueError as exc:  # TOML syntax or encoding
         raise ClaimsError(f"bad claims file {path}: {exc}") from None
+    if file.draft:
+        raise ClaimsError(
+            f"{path} is a draft: compare each check with its quote, then remove 'draft = true'"
+        )
     return LoadedClaims(file=file, sha256=hashlib.sha256(raw).hexdigest())

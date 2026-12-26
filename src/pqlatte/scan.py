@@ -48,7 +48,7 @@ def _refusal(
         return str(exc)
     if not port:
         return f"pack {cls.info.name} has no default port, name one"
-    return scope.refusal(host, port, cls.activity, resolver)
+    return scope.refusal(host, port, cls.activity_on(target), resolver)
 
 
 def plan_scan(  # noqa: PLR0913 - the scan's options
@@ -137,7 +137,7 @@ def _run_logged(  # noqa: PLR0913, PLR0917 - run_pack plus the log
         "run_started",
         **ids,
         pack_version=cls.info.version,
-        activity=cls.activity.value,
+        activity=cls.activity_on(target).value,
         **pinned,
     )
     before = limiter.count

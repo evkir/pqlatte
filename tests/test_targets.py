@@ -12,6 +12,9 @@ from pqlatte.targets import parse_target
         ("[::1]:2222", ("::1", 2222)),
         ("[::1]", ("::1", 22)),
         ("2001:db8::1", ("2001:db8::1", 22)),
+        ("smtp://mail.test", ("mail.test", 25)),
+        ("smtp://mail.test:587", ("mail.test", 587)),
+        ("postgres://[::1]", ("::1", 5432)),
     ],
 )
 def test_parse_target(target: str, parsed: tuple[str, int]) -> None:
@@ -22,6 +25,30 @@ def test_parse_target(target: str, parsed: tuple[str, int]) -> None:
 def test_option_like_or_spaced_hosts_are_rejected(target: str) -> None:
     with pytest.raises(ValueError, match="bad target"):
         parse_target(target, 22)
+
+
+@pytest.mark.parametrize(
+    ("target", "message"),
+    [
+        ("https://h", r"unknown protocol .*known: ftp, imap, ldap, mysql, pop3, postgres, smtp"),
+        ("SMTP://h", "unknown protocol"),
+        ("://h", "unknown protocol"),
+        ("smtp://", "bad target"),
+        ("smtp://-x", "bad target"),
+        ("smtp://h:0", "bad port"),
+        ("smtp://imap://h", "only a host and a port"),
+        ("postgres://user@h/db", "only a host and a port"),
+        ("postgres://h/db", "only a host and a port"),
+    ],
+)
+def test_bad_starttls_targets(target: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        parse_target(target, 443)
+
+
+def test_starttls_protocol() -> None:
+    assert targets.starttls("imap://h:143") == "imap"
+    assert targets.starttls("h:143") is None
 
 
 def test_harness_targets() -> None:

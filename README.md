@@ -71,8 +71,16 @@ export PQLATTE_SCOPE=scope.toml
 pqlatte scope check example.com 10.0.0.5:8443    # connects to no target
 pqlatte scan example.com -p tls-pq-negotiation --fail-under negotiated
 pqlatte scan example.com -f json -o scan.json
+pqlatte discover -f json -o found.json           # what the scope covers and speaks TLS or SSH
+pqlatte scan --found found.json
+pqlatte scan smtp://mail.example.com             # STARTTLS: also imap, pop3, ftp, ldap, postgres, mysql
 pqlatte report scan.json -o report.html          # or -f sarif, cbom, text
+pqlatte sign scan.json --key my.key              # my.key: from pqlatte keygen my.key
+pqlatte verify scan.json --key my.key.pub
 ```
+
+A signature is Ed25519 and ML-DSA-65 together. `verify` also derives the verdicts again from
+the evidence, see [Signed reports](https://github.com/evkir/pqlatte/blob/main/docs/methodology/signing.md).
 
 A server that supports ML-KEM and does not always use it looks like this:
 
@@ -83,12 +91,13 @@ $ pqlatte scan 127.0.0.1:14433 -p tls-pq-negotiation --peer chrome-158 --peer cl
 127.0.0.1:14433	classical	ECC	key exchange: X25519
 ```
 
-What a vendor says can be tested claim by claim. You write the claims into a file and
-name a check for each; the answer is `confirmed`, `refuted`, `inconclusive` or
+What a vendor says can be tested claim by claim. You write the claims into a file, or let
+`pqlatte claims draft` pick them from the vendor's documents, and name a check for each; the answer is `confirmed`, `refuted`, `inconclusive` or
 `not-testable`, with the handshakes behind it. See [Vendor claims](https://github.com/evkir/pqlatte/blob/main/docs/methodology/claims.md):
 
 ```bash
-pqlatte claims check claims.toml -s scope.toml -f html -o claims.html
+pqlatte claims draft answers.pdf --target gateway.example.com:443 -o claims.toml
+pqlatte claims check claims.toml -s scope.toml -f html -o claims.html  # after your review
 ```
 
 A library is tested through a [harness](https://github.com/evkir/pqlatte/blob/main/docs/architecture/writing-a-harness.md), a small

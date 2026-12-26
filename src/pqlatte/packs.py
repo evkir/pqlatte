@@ -77,9 +77,12 @@ class RunContext(BaseModel):
     addresses: tuple[str, ...] = ()
 
     def engine[E: NetworkEngine](self, factory: Callable[[], E]) -> E:
-        """Start an engine that connects only to addresses the scope check has seen."""
+        """Start an engine that connects only to addresses the scope check has seen,
+        and in the way the target asks for.
+        """
         engine = factory()
         engine.addresses = self.addresses
+        engine.starttls = targets.starttls(self.target)
         return engine
 
     def before_connection(self) -> None:
@@ -101,11 +104,24 @@ class AttackPack(ABC):
     # Port used when a network target names none; None makes the port mandatory.
     default_port: ClassVar[int | None] = None
 
+    # Whether targets such as smtp://host work. Only for packs whose engine heeds
+    # NetworkEngine.starttls: any other would talk TLS to a server that waits for text.
+    starttls: ClassVar[bool] = False
+
     @classmethod
     def accepts(cls, target: str) -> bool:
         """Library packs take their surface's harness targets, the others network targets."""
         prefixes = tuple(p for s, p in LIBRARY_SURFACES.items() if s in cls.info.surfaces)
-        return target.startswith(prefixes) if prefixes else not targets.is_harness(target)
+        if prefixes:
+            return target.startswith(prefixes)
+        if targets.is_harness(target):
+            return False
+        return cls.starttls or targets.starttls(target) is None
+
+    @classmethod
+    def activity_on(cls, target: str) -> Activity:
+        """What the pack does to this target: some servers take offence at any scan."""
+        return Activity.ACTIVE if targets.starttls(target) in targets.DISTURBED else cls.activity
 
     @abstractmethod
     def run(self, ctx: RunContext) -> Iterable[Result]:

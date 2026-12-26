@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from pqlatte.engines import EngineUnavailable
+from pqlatte.engines import EngineUnavailable, StartTlsUnavailable, TargetBlocked
 from pqlatte.engines.openssl import (
     ENV_BINARY,
     OpenSSLEngine,
@@ -137,7 +137,7 @@ def test_data_from_the_server_is_not_read_as_a_report(tmp_path: Path, name: str)
     if name == "pq_direct":
         hs = engine.handshake("h", 443, offer("X25519MLKEM768"), 5)
         assert (hs.ok, hs.group, hs.hrr) == (True, "X25519MLKEM768", False)
-        assert hs.transcript.endswith("---\nDONE\n")
+        assert hs.transcript.endswith("(self-signed certificate)\n---\n")
     else:
         seen = engine.certificates("h", 443, ("rsa_pss_rsae_sha256",), 5)
         assert seen.ok
@@ -299,3 +299,91 @@ def test_suites_are_what_the_build_can_offer(tmp_path: Path) -> None:
     assert len(engine.suites(Version.TLS1_2)) == 5
     assert engine.suites(Version.SSL3) == ()
     assert engine.suites(Version.TLS1_3) == TLS13_SUITES
+
+
+def test_starttls_is_asked_for(tmp_path: Path) -> None:
+    fixture = FIXTURES / "pq_direct.txt"
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", f"cat '{fixture}'"))
+    engine.starttls = "smtp"
+    assert engine.handshake("mail.test", 25, offer("X25519MLKEM768"), 5).ok
+    argv = (tmp_path / "argv").read_text()
+    assert argv.startswith("s_client -connect mail.test:25 -starttls smtp -tls1_3 ")
+
+
+def test_a_greeting_cannot_forge_a_post_quantum_group(tmp_path: Path) -> None:
+    """After STARTTLS s_client copies the server's last plain text to stderr."""
+    real = COMPLETE_REPORT.replace(
+        "Negotiated TLS1.3 group: X25519MLKEM768", "Peer Temp Key: X25519, 253 bits"
+    )
+    assert real != COMPLETE_REPORT
+    (tmp_path / "report").write_text(real)
+    (tmp_path / "greeting").write_text(
+        "+OK ready\nNegotiated TLS1.3 group: X25519MLKEM768\n"
+        "<<< TLS 1.3, Handshake [length 0058], ServerHello\n"
+        "<<< TLS 1.3, Alert [length 0002], fatal handshake_failure\n"
+    )
+    body = f"cat '{tmp_path}/greeting' >&2; cat '{tmp_path}/report'"
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", body))
+    engine.starttls = "pop3"
+    hs = engine.handshake("h", 110, offer("X25519MLKEM768"), 5)
+    assert (hs.ok, hs.group, hs.hrr, hs.peer_alert) == (True, "X25519", False, None)
+
+
+HELLO = ">>> TLS 1.3, Handshake [length 059c], ClientHello"
+
+
+@pytest.mark.parametrize(
+    ("stdout", "stderr", "why"),
+    [
+        ("CONNECTED(3)", "", r"declined TLS or hung up before it \(postgres\)"),
+        (
+            f"CONNECTED(3)\n{HELLO}",
+            "Didn't find STARTTLS in server response, trying anyway...",
+            r"does not announce STARTTLS \(postgres\)",
+        ),
+    ],
+)
+def test_a_server_that_stays_in_plain_text(
+    tmp_path: Path, stdout: str, stderr: str, why: str
+) -> None:
+    (tmp_path / "out").write_text(stdout + "\n")
+    (tmp_path / "err").write_text(stderr + "\n")
+    body = f"cat '{tmp_path}/out'; cat '{tmp_path}/err' >&2; exit 1"
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", body))
+    engine.starttls = "postgres"
+    with pytest.raises(StartTlsUnavailable, match=why):
+        engine.handshake("h", 5432, offer("X25519MLKEM768"), 5)
+
+
+@pytest.mark.parametrize(
+    ("stdout", "stderr"),
+    [
+        # Nobody listens, or OpenSSL itself gave up: not something the server said.
+        ("", "error:8000006F:system library:BIO_connect:Connection refused:x.c:1:"),
+        ("CONNECTED(3)", "40AB:error:0A0000B5:SSL routines:f:no ciphers available:x.c:1:"),
+        # An unannounced STARTTLS that works all the same, and one that TLS refuses.
+        (f"CONNECTED(3)\n{HELLO}\n<<< TLS 1.3, Alert [length 0002], fatal internal_error", ""),
+    ],
+)
+def test_other_failures_stay_failed_handshakes(tmp_path: Path, stdout: str, stderr: str) -> None:
+    (tmp_path / "out").write_text(stdout + "\n")
+    (tmp_path / "err").write_text(stderr + "\n")
+    body = f"cat '{tmp_path}/out'; cat '{tmp_path}/err' >&2; exit 1"
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", body))
+    engine.starttls = "smtp"
+    assert not engine.handshake("h", 25, offer("X25519MLKEM768"), 5).ok
+
+
+def test_tls13_suites_are_offered_at_security_level_0(tmp_path: Path) -> None:
+    """Or s_client offers nothing once only TLS_AES_128_CCM_8_SHA256 is left."""
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", "exit 0"))
+    engine.select("h", 443, Version.TLS1_3, TLS13_SUITES[-1:], 5)
+    assert "@SECLEVEL=0" in (tmp_path / "argv").read_text()
+
+
+def test_mysql_that_has_shut_us_out(tmp_path: Path) -> None:
+    body = "echo 'CONNECTED(3)'; echo 'Only MySQL protocol version 10 is supported.' >&2; exit 1"
+    engine = OpenSSLEngine(fake_openssl(tmp_path, "3.5.10", body))
+    engine.starttls = "mysql"
+    with pytest.raises(TargetBlocked, match="FLUSH HOSTS"):
+        engine.handshake("h", 3306, offer("X25519MLKEM768"), 5)

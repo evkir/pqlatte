@@ -36,6 +36,7 @@ class MyPack(AttackPack):
 | `activity` | `ACTIVE` | `DISCOVERY` if it sends only what a normal client sends |
 | `default_port` | `None` | without one, the user has to name a port |
 | `opt_in` | `False` | if true, it runs only when named with `-p` |
+| `starttls` | `False` | if true, it also gets targets such as `smtp://host`; its engine must heed `NetworkEngine.starttls` |
 
 The surface decides which targets the pack gets: `KEM` takes `harness:<command>`,
 `SIGNATURE` takes `sig-harness:<command>`, `TLS` and `SSH` take network targets.
@@ -48,7 +49,7 @@ The surface decides which targets the pack gets: `KEM` takes `harness:<command>`
   limit of the scope and counts the connection for the audit log. PQLatte cannot do
   this for you.
 - **Start network engines with `ctx.engine(factory)`.** It ties them to the addresses
-  the scope check has seen. An engine of your own needs `name` and `addresses`
+  the scope check has seen. An engine of your own needs `name`, `addresses` and `starttls`
   (`NetworkEngine` in `src/pqlatte/engines/__init__.py`).
 - **Raise an exception if the pack cannot do its job**, for example for an unknown
   profile. It becomes the run's error, exit code 2.

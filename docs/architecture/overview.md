@@ -28,10 +28,13 @@ targets ─► scope ─► packs ─► engines ─► evidence ─► findings
 | Part | Files | Task |
 |---|---|---|
 | Scope, limits, audit | `src/pqlatte/scope.py`, `src/pqlatte/limits.py`, `src/pqlatte/audit.py` | who may be tested, how fast, and a record of it |
+| Discovery | `src/pqlatte/discovery.py` | which TLS and SSH servers the scope covers |
 | Pack API | `src/pqlatte/packs.py` | what a pack is and how it is found |
 | Built-in packs | `src/pqlatte/builtin_packs/` | the tests; see [Packs](../methodology/packs.md) |
 | Engines | `src/pqlatte/engines/` | external programs that do the protocol work: OpenSSL, OpenSSH, tlsfuzzer, harnesses |
+| Documents | `src/pqlatte/documents.py`, `src/pqlatte/drafts.py` | the text of a vendor's documents with its place, and the rules that draft claims from it |
 | Claims | `src/pqlatte/claims.py`, `src/pqlatte/claim_checks.py` | the claims file, and the rules that judge it from what the packs saw |
+| Signatures | `src/pqlatte/signing.py`, `src/pqlatte/recheck.py` | sign a report, and derive its verdicts again when it is verified |
 | Evidence model | `src/pqlatte/evidence.py`, `src/pqlatte/verdict.py`, `src/pqlatte/vuln.py` | what may be claimed; see [Evidence and verdicts](evidence-and-verdicts.md) |
 | Protocol logic | `src/pqlatte/tls.py`, `src/pqlatte/ssh.py`, `src/pqlatte/pki.py`, `src/pqlatte/keyshare.py` | reads results; no input or output of its own |
 | Library checks | `src/pqlatte/rejection.py`, `src/pqlatte/wycheproof.py`, `src/pqlatte/mldsa.py`, `src/pqlatte/slhdsa.py` | the checks behind the library packs |
@@ -59,6 +62,9 @@ only to the addresses that were checked on `ctx.engine()`.
 `run_scan`. A rule only reads their evidence, so a claim can never be confirmed by something
 a scan would not show.
 
+**A signature is not taken for proof.** Whoever can sign can also change a verdict first, so
+`pqlatte verify` checks both the signature and that the verdicts follow from the evidence.
+
 **No score.** A number from 0 to 100 would hide which client got what, and nobody could
 check it against the evidence.
 
@@ -72,6 +78,6 @@ from it in these points:
 | packages `core/`, `modules/`, `reporting/` | flat modules, tests as packs in `src/pqlatte/builtin_packs/` | third parties can add a pack the way the built-in ones are added |
 | three levels: absent, supported, verified | four levels and `inconclusive` | "selected in a handshake" and "the implementation is sound" are different claims |
 | TLS through Python's `ssl` and oqs-provider | `openssl` 3.5 or newer as a program | OpenSSL has ML-KEM built in since 3.5; `s_client` can set the key shares |
-| discovery of services and dependencies | not built: you name each `host:port` | |
+| discovery of services and dependencies | services inside the scope: `src/pqlatte/discovery.py`. Dependencies: not built | |
 | configuration in TOML | only the scope file and the claims file | the rest are command line options |
 | error handling and serialization tests of libraries | only what the vectors cover | |

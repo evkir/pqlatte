@@ -4,7 +4,9 @@ import hashlib
 import ipaddress
 import os
 import socket
+import subprocess
 import sys
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -88,7 +90,7 @@ def proc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeProc:
 
 
 def owned_by(monkeypatch: pytest.MonkeyPatch, *pids: int) -> None:
-    monkeypatch.setattr(server_process, "owner", lambda *_: set(pids))
+    monkeypatch.setattr(server_process, "owner", lambda *_: nullcontext(set(pids)))
 
 
 def test_find(proc: FakeProc, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -171,9 +173,15 @@ def test_owner_is_the_other_end_of_the_connection() -> None:
         look = server_process._owners
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(server_process, "_owners", accept_then_look)
-            assert server_process.owner(("127.0.0.1",), port, 5) == {os.getpid()}
+            with server_process.owner(("127.0.0.1",), port, 5) as pids:
+                assert pids == {os.getpid()}
         assert accepted[0].recv(3) == server_process.FIRST_BYTES
         accepted[0].close()
+
+
+def enter(owner: AbstractContextManager[object]) -> None:
+    with owner:
+        pytest.fail("somebody answered")
 
 
 @LINUX
@@ -183,13 +191,13 @@ def test_nobody_answers(monkeypatch: pytest.MonkeyPatch) -> None:
         # Never accepted, so the connection has no owner.
         monkeypatch.setattr(server_process, "_owners", lambda _: (set(), False))
         with pytest.raises(LibraryUnknown, match="run PQLatte on the server"):
-            server_process.owner(("127.0.0.1",), port, 0.1)
+            enter(server_process.owner(("127.0.0.1",), port, 0.1))
         monkeypatch.setattr(server_process, "_owners", lambda _: (set(), True))
         monkeypatch.setattr(os, "geteuid", lambda: 1000)
         with pytest.raises(LibraryUnknown, match="run it with sudo"):
-            server_process.owner(("127.0.0.1",), port, 0.1)
+            enter(server_process.owner(("127.0.0.1",), port, 0.1))
     with pytest.raises(LibraryUnknown, match="no connection"):
-        server_process.owner(("127.0.0.1",), port, 1)
+        enter(server_process.owner(("127.0.0.1",), port, 1))
 
 
 def test_processes_that_cannot_be_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -216,3 +224,41 @@ def test_processes_that_cannot_be_read(tmp_path: Path, monkeypatch: pytest.Monke
 
     monkeypatch.setattr(os, "readlink", readlink)
     assert server_process._owners(peer) == ({2}, True)
+
+
+# Forks for the one connection it takes, sends nothing first, and hangs up if the client
+# speaks before it: what PostgreSQL and Postfix do between them.
+FORKING_SERVER = """
+import os, socket, ssl
+server = socket.create_server(("127.0.0.1", 0))
+print(server.getsockname()[1], flush=True)
+conn = server.accept()[0]
+if os.fork() == 0:
+    server.close()
+    conn.recv(1)
+    os._exit(0)
+conn.close()
+os.wait()
+"""
+
+
+def _shared_openssl() -> bool:
+    import ssl  # noqa: F401, PLC0415 - so that this process has loaded its OpenSSL
+
+    names = {Path(f.path).name for f in server_process.mapped(Path("/proc/self/maps").read_text())}
+    return any(n.startswith("libssl.so.3") for n in names)
+
+
+@LINUX
+def test_a_process_that_lives_as_long_as_its_connection(tmp_path: Path) -> None:
+    if not _shared_openssl():
+        pytest.skip("this Python carries OpenSSL inside itself")
+    argv = [sys.executable, "-c", FORKING_SERVER]
+    with subprocess.Popen(argv, stdout=subprocess.PIPE, text=True) as server:
+        assert server.stdout is not None
+        port = int(server.stdout.readline())
+        found = server_process.find(("127.0.0.1",), port, 5, "postgres")
+        assert server.wait(5) == 0  # and with it the process that was found
+    assert found.pid != server.pid
+    sha256 = server_process.copy(found, tmp_path / "copy.so")
+    assert sha256 == hashlib.sha256(Path(found.libcrypto.path).read_bytes()).hexdigest()

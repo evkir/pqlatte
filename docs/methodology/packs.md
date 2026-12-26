@@ -163,11 +163,16 @@ a server with many suites takes minutes.
 | Vulnerability | Severity |
 |---|---|
 | suite without encryption | high |
-| suite without server authentication | high |
+| suite without server authentication | high; low on `smtp://`, except port 587 |
 | RC4 or a 64-bit block cipher | medium |
 | SSL 3.0, TLS 1.0 or TLS 1.1 accepted | low |
 
 RSA key transport is a remark.
+
+Mail servers encrypt to each other without checking certificates
+([RFC 7435](https://www.rfc-editor.org/rfc/rfc7435)), so a suite without authentication
+takes little from them, and Postfix accepts such suites by default. Mail programs do check
+certificates, and port 587 is theirs.
 
 **Not checked.** What the client cannot offer. If your OpenSSL lacks SSL 3.0, RC4 or
 3DES, the pack says "not checked" for them. Never checked: SSL 2.0, export, PSK and

@@ -2,6 +2,36 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
+## Unreleased
+
+Servers that begin in plain text can be tested, targets can be found, reports can be signed,
+and claims can be drafted from documents.
+
+- STARTTLS: name the protocol in the target, as in `smtp://mail.example.com` or
+  `postgres://db.example.com:5432`. Also `imap`, `pop3`, `ftp`, `ldap` and `mysql`. Works
+  with all TLS packs except `tls-key-share-checks`, and in claims. See
+  [Scanning](https://github.com/evkir/pqlatte/blob/main/docs/methodology/scanning.md#servers-that-start-without-tls).
+- `mysql://` needs a scope that allows `active`: MariaDB shuts out an address after 100
+  handshakes without a login.
+- `tls-server-library` finds the library of servers that start a process per connection,
+  such as PostgreSQL and Dovecot.
+- `tls-inventory` lists all TLS 1.3 suites with an OpenSSL that knows AES-CCM-8 suites. The
+  list was cut short before.
+- Text that a server sends before TLS cannot pass for output of OpenSSL.
+- `pqlatte discover` finds the TLS, STARTTLS and SSH servers that the scope covers, and
+  `pqlatte scan --found` tests them. See
+  [Finding targets](https://github.com/evkir/pqlatte/blob/main/docs/methodology/scanning.md#finding-targets).
+- `pqlatte keygen`, `sign` and `verify`: reports signed with Ed25519 and ML-DSA-65 together.
+  `verify` also derives the verdicts again from the evidence, so a changed verdict is found
+  even if the signer changed it. See
+  [Signed reports](https://github.com/evkir/pqlatte/blob/main/docs/methodology/signing.md).
+- `pqlatte claims draft` picks claims from a vendor's documents (PDF, Word, PowerPoint, Excel,
+  OpenDocument text, CSV, HTML, Markdown, text) and suggests checks, by fixed rules and offline.
+  `claims check` refuses the draft until you have reviewed it. See
+  [Vendor claims](https://github.com/evkir/pqlatte/blob/main/docs/methodology/claims.md#drafting-the-file-from-documents).
+- For pack authors: `AttackPack.starttls`, `AttackPack.activity_on`, and engines need a
+  `starttls` attribute.
+
 ## 0.4.0 - 2026-12-24
 
 A vendor's statements about a server can be tested one by one.

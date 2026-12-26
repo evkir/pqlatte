@@ -185,6 +185,7 @@ def parse_known_host(line: str) -> HostKey:
 class OpenSSHEngine:
     def __init__(self, binary: str | None = None) -> None:
         self.addresses: tuple[str, ...] = ()
+        self.starttls: str | None = None  # not supported here; the packs refuse such targets
         path = binary or os.environ.get(ENV_BINARY) or shutil.which("ssh")
         if not path or not os.access(path, os.X_OK):
             raise EngineUnavailable(f"ssh not found (set {ENV_BINARY})")
