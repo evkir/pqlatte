@@ -2,7 +2,8 @@
 
 The file is code from the server, so it runs in a process of its own, and never
 as root: under sudo it gets the rights of the user who called sudo, otherwise
-those of ``nobody``.
+those of ``nobody``. A file from a container with musl (Alpine) gets help to load on a
+glibc machine, see ``musl``.
 """
 
 import os
@@ -11,13 +12,21 @@ import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import NamedTuple
 
 from pqlatte import server_process
+from pqlatte.engines import musl
 from pqlatte.engines.harness import HarnessError
 from pqlatte.engines.kem_harness import KemHarness
 from pqlatte.server_process import LibraryUnknown, Server
 
 NOBODY = 65534
+
+
+class Opened(NamedTuple):
+    harness: KemHarness
+    sha256: str  # of the copy
+    foreign_libc: str | None  # the C library it was built for, if it runs here on another
 
 
 def _unprivileged() -> int | None:
@@ -28,11 +37,13 @@ def _unprivileged() -> int | None:
     return int(caller) if caller.isdigit() and int(caller) else NOBODY
 
 
-def _environment(server: Server) -> dict[str, str]:
+def _environment(server: Server, libraries: Path | None) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("OPENSSL_", "LD_"))}
     env["OPENSSL_CONF"] = os.devnull  # built-in providers only, no engine or module
     if server.cpu_mask is not None:
         env["OPENSSL_ia32cap"] = server.cpu_mask
+    if libraries is not None:
+        env["LD_LIBRARY_PATH"] = str(libraries)
     return env
 
 
@@ -45,24 +56,33 @@ def _check_loaded(pid: int, file: Path) -> None:
 
 
 @contextmanager
-def open_library(server: Server, timeout_s: float) -> Iterator[tuple[KemHarness, str]]:
-    """A harness on a copy of the server's libcrypto, and the copy's SHA-256."""
+def open_library(server: Server, timeout_s: float) -> Iterator[Opened]:
+    """A harness on a copy of the server's libcrypto."""
     user = _unprivileged()
     with tempfile.TemporaryDirectory(prefix="pqlatte-") as name:
         file = Path(name).resolve() / "libcrypto.so.3"
         sha256 = server_process.copy(server, file)
+        # In a folder of its own: the harness searches it for libraries by name, and must
+        # not find the copy there when it wants the system's libcrypto.
+        folder = file.parent / "libc"
+        folder.mkdir(mode=0o700)
+        substitute = musl.prepare(file.read_bytes(), folder)
+        ours = [folder, file, file.parent]
+        if substitute is not None:
+            ours.insert(0, substitute)
         file.chmod(0o400)
         if user is not None:
-            for path in (file, file.parent):
+            for path in ours:
                 os.chown(path, user, -1)
         argv = [sys.executable, "-m", "pqlatte.adapters.openssl", "kem", str(file)]
-        with KemHarness(argv, timeout_s, env=_environment(server), user=user) as harness:
+        env = _environment(server, folder if substitute else None)
+        with KemHarness(argv, timeout_s, env=env, user=user) as harness:
             try:
                 harness.hello()
             except HarnessError as exc:
                 raise LibraryUnknown(
                     f"{server.libcrypto.path} does not start outside the server ({exc}):"
-                    " a container with another C library, such as Alpine, or missing files"
+                    " built for another machine or C library, or files are missing"
                 ) from None
             _check_loaded(harness.pid, file)
-            yield harness, sha256
+            yield Opened(harness, sha256, "musl" if substitute else None)

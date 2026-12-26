@@ -11,7 +11,7 @@ from pqlatte import cli, fo, server_process, wycheproof
 from pqlatte.builtin_packs import tls_server_library
 from pqlatte.builtin_packs.tls_server_library import TlsServerLibraryPack, check_library, digests
 from pqlatte.cbom import to_cbom
-from pqlatte.engines import server_library
+from pqlatte.engines import musl, server_library
 from pqlatte.engines.harness import HarnessError
 from pqlatte.engines.kem_harness import HarnessRefused, Hello
 from pqlatte.engines.openssl import Handshake, Selection
@@ -119,7 +119,7 @@ def test_each_client_depends_on_its_own_parameter_set() -> None:
     [
         ([LibraryUnknown("run it with sudo")], None, "run it with sudo"),
         ([SERVER], HarnessError("no answer"), "no answer"),
-        ([SERVER], LibraryUnknown("Alpine"), "Alpine"),
+        ([SERVER], LibraryUnknown("does not start"), "does not start"),
         ([SERVER, LibraryUnknown("gone")], None, "gone"),
         ([SERVER, UPDATED], None, "changed its library"),
     ],
@@ -225,7 +225,32 @@ def test_check_library(library: Server, monkeypatch: pytest.MonkeyPatch) -> None
     assert how["user"] is None
     assert how["env"]["OPENSSL_CONF"] == os.devnull
     assert how["env"]["OPENSSL_ia32cap"] == "~0x20"
-    assert not {"OPENSSL_MODULES", "LD_PRELOAD"} & how["env"].keys()
+    assert not {"OPENSSL_MODULES", "LD_PRELOAD", "LD_LIBRARY_PATH"} & how["env"].keys()
+
+
+def test_a_library_from_alpine_runs_here_and_the_report_says_so(
+    library: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[list[str]] = []
+
+    def prepare(image: bytes, folder: Path) -> Path:
+        assert image == b"library"
+        file = folder / "libc.musl-x86_64.so.1"
+        file.write_bytes(b"")
+        return file
+
+    def hello(_: object) -> Hello:
+        where = Path(FakeHarness.made[1]["env"]["LD_LIBRARY_PATH"])
+        seen.append([f.name for f in where.iterdir()])
+        return Hello(scheme=Scheme.MLKEM, impl="openssl-3.9.9")
+
+    monkeypatch.setattr(musl, "prepare", prepare)
+    monkeypatch.setattr(FakeHarness, "hello", hello)
+    (about,) = check_library(library, [], 5)
+    # Not the copy of libcrypto: the harness could take it for the system's.
+    assert seen[0] == ["libc.musl-x86_64.so.1"]
+    assert about.data["built_for"] == "musl"
+    assert "(built for musl, tested on this machine's C library), openssl-3.9.9" in about.summary
 
 
 MALFORMED = [
@@ -245,7 +270,7 @@ def test_root_never_runs_the_servers_code(
     with server_library.open_library(library, 5):
         pass
     assert FakeHarness.made[1]["user"] == user
-    assert owners == [user, user]
+    assert owners == [user] * 3  # the copy, its folder, and the one for a C library
 
 
 def test_the_wrong_library_in_the_harness_is_an_error(
@@ -273,7 +298,7 @@ def test_a_library_that_does_not_start(library: Server, monkeypatch: pytest.Monk
 
     monkeypatch.setattr(FakeHarness, "hello", hello)
     with (
-        pytest.raises(LibraryUnknown, match="such as Alpine"),
+        pytest.raises(LibraryUnknown, match="another machine or C library"),
         server_library.open_library(library, 5),
     ):
         pass

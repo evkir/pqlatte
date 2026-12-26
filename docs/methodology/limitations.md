@@ -19,7 +19,8 @@ the server itself. No other built-in pack reports
 [`verified`](../architecture/evidence-and-verdicts.md).
 
 **`verified` is about ML-KEM and one file.** It says that the libcrypto the server has
-loaded passed these tests, in another process on the same machine. It does not cover the
+loaded passed these tests, in another process on the same machine. If the server runs on
+Alpine, that process uses the machine's glibc in place of musl. It does not cover the
 server's own code, its certificate, its random numbers or side channels, and it trusts the
 operating system: whoever controls the server can fool it.
 

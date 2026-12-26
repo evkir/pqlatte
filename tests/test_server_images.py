@@ -58,6 +58,9 @@ def test_library(tool: Any) -> None:
     }
     good = "**correct**: OpenSSL 3.5.10, `abababababab`"
     assert tool.library({"checks": [found, passed]}) == good
+    note = " (built for musl, tested on this machine's C library), openssl"
+    alpine = found | {"summary": str(found["summary"]).replace(", openssl", note)}
+    assert tool.library({"checks": [alpine, passed]}) == good
     assert tool.library({"checks": [found, passed, failed]}) == "**wrong**: ML-KEM-768: 2 failed"
     assert tool.library({"checks": [why]}) == "not checked, x y"
     assert tool.library({"checks": [found, passed, why]}) == "not checked, x y"
