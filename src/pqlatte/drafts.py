@@ -144,6 +144,16 @@ _AND_NEWER = re.compile(
     re.IGNORECASE,
 )
 _OLD = re.compile(r"\b(tls|ssl)[- ]?v?((?:1\.[01]|[23](?:\.0)?)(?!\.?\d))", re.IGNORECASE)
+# "Everything before TLS 1.2 is disabled": the version named is still accepted.
+_BEFORE = re.compile(
+    rf"\b(?:before|below|prior to|(?:older|earlier|lower) than) {_V}", re.IGNORECASE
+)
+_VERSIONS = {
+    "1.0": Version.TLS1_0,
+    "1.1": Version.TLS1_1,
+    "1.2": Version.TLS1_2,
+    "1.3": Version.TLS1_3,
+}
 _OLD_MORE = re.compile(r"(?:,|and|or|/) *(?:v?)(1\.[01])(?![\d.])")
 _OFF = (
     r"(?:disabled|removed|retired|dropped|refused|rejected|blocked|unsupported|prohibited"
@@ -199,21 +209,30 @@ def _planned(text: str, today: date) -> bool:
     return later or _PLANNED.search(text) is not None
 
 
+def _oldest_left(text: str) -> Version | None:
+    """The oldest version that a sentence about removed versions leaves."""
+    if m := _BEFORE.search(text):
+        return _VERSIONS.get(m[1])
+    old = [
+        (name.lower(), number[0] if name.lower() == "ssl" else number)
+        for name, number in _OLD.findall(text)
+    ]
+    if ("tls", "1.1") in old or (old and "1.1" in _OLD_MORE.findall(text)):
+        return Version.TLS1_2
+    if ("tls", "1.0") in old:
+        return Version.TLS1_1
+    return Version.TLS1_0 if ("ssl", "3") in old else None  # no check looks at SSL 2.0
+
+
 def _minimum(text: str) -> Version | None:
     """The oldest version that is still accepted, if the sentence says so."""
     if (m := _AND_NEWER.search(text)) and not _NEGATED.search(text):
         if m[1] is None and _PQ.search(text):
             return None  # "hybrid groups require TLS 1.3" is not about the server
-        number = next(g for g in m.groups() if g)
-        return {"1.1": Version.TLS1_1, "1.2": Version.TLS1_2, "1.3": Version.TLS1_3}.get(number)
+        return _VERSIONS.get(next(g for g in m.groups() if g))
     if not _GONE.search(text) or re.search(r"\bby default\b", text, re.IGNORECASE):
         return None
-    old = [(name.lower(), number) for name, number in _OLD.findall(text)]
-    if not old:
-        return None
-    if ("tls", "1.1") in old or "1.1" in _OLD_MORE.findall(text):
-        return Version.TLS1_2
-    return Version.TLS1_1 if ("tls", "1.0") in old else Version.TLS1_0
+    return _oldest_left(text)
 
 
 def _named(text: str, ssh: bool) -> tuple[tuple[str, ...], str]:
