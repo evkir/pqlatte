@@ -85,6 +85,13 @@ _ADVICE = re.compile(
     r"|\b(?:recommend\w*|ensure|best practice|customers? (?:should|must)|transitioning)\b",
     re.IGNORECASE,
 )
+# What one option or an example does says nothing about a server that does not use it.
+_ABOUT_AN_OPTION = re.compile(
+    r"\b(?:this|these|the following) (?:[\w.-]+ ){0,3}"
+    r"(?:options?|settings?|directives?|parameters?|examples?|keywords?)\b"
+    r"|\bexamples? below\b",
+    re.IGNORECASE,
+)
 _CERTIFICATE = re.compile(
     r"\bcertificates?\b[^.;:]* (?:is|are|uses?|using|with|carry|have|has) [^.;:]*"
     r"(?:ml|slh|fn)-?dsa"
@@ -112,8 +119,16 @@ _DEFAULT = _any(
     r"(?:is|are|been|has|have) (?:now |already |fully )?(?:enabled|active|activated|deployed)",
     r"(?:is|are) (?:now |already |fully )?(?:protected|secured|encrypted)",
     r"on (?:all|every)",
+    r"(?:in|part of) the default",
     r"(?:live|in production)",
     rf"(?:uses?|negotiates?) (?:\w+ ){{0,2}}(?:hybrid|{_ADJECTIVE}|pqc?|{_GROUP}|{_KEM})",
+)
+# Whoever asks for it gets it. These words say nothing about options or refusals.
+_WHOEVER_ASKS = re.compile(
+    r"\bwhenever (?:the |a |an )?(?:[\w.-]+ ){1,2}(?:supports?|offers?) (?:it|them|one)\b"
+    r"|\b(?:clients?|peers?|browsers?) (?:that|which) (?:supports?|offers?) (?:it|them|one)\b"
+    r"|^without (?:any |an? )?(?:[\w.-]+ ){1,3}?(?:options?|settings?|configuration|changes?),",
+    re.IGNORECASE,
 )
 # A scan from outside says nothing about it.
 _INTERNAL = _any("internal(?:ly)?", r"service-to-service", r"between (?:our )?data ?cent(?:er|re)s")
@@ -125,22 +140,39 @@ _ONLY = _any(
     r"no classical key[- ]\w+",
     r"classical(?:-only)? (?:[\w-]+ ){1,5}(?:disabled|rejected|refused|removed|blocked)",
 )
+_VERB = r"(?:support|accept|allow|us|enabl|offer|negotiat|permit)\w*"
 _V = r"(?:tls|ssl)[- ]?(?:v(?:ersion)?[- ]?)?(\d(?:\.\d)?)"
 _AND_NEWER = re.compile(
     rf"(?:{_V}(?:\+| (?:or|and|&) (?:higher|later|above|newer|greater|up)\b)"
     r"|(?:minimum|at least|requires?|required|enforces?|no (?:lower|older|less) than"
     r"|only (?:accept|allow|support|use|negotiate|permit)s?)"
     rf"(?: (?:of|is|version|the|use|supported|accepted|allowed|tls)){{0,5}} {_V}"
-    rf"|{_V} (?:only|is (?:the minimum|required|enforced|mandatory)))",
+    rf"|{_V} (?:only(?! {_VERB}| (?:has|have|works?|defines?)\b)"
+    r"|is (?:the minimum|required|enforced|mandatory)))",
+    re.IGNORECASE,
+)
+# "Only TLS 1.2 and TLS 1.3 are enabled."
+_ONLY_THESE = re.compile(
+    rf"\bonly {_V}(?:(?:,| and| or|, and) {_V})+ (?:is|are) "
+    r"(?:enabled|accepted|allowed|supported|permitted)\b",
     re.IGNORECASE,
 )
 _OLD = re.compile(r"\b(tls|ssl)[- ]?v?((?:1\.[01]|[23](?:\.0)?)(?!\.?\d))", re.IGNORECASE)
+# "Everything before TLS 1.2 is disabled": the version named is still accepted.
+_BEFORE = re.compile(
+    rf"\b(?:before|below|prior to|(?:older|earlier|lower) than) {_V}", re.IGNORECASE
+)
+_VERSIONS = {
+    "1.0": Version.TLS1_0,
+    "1.1": Version.TLS1_1,
+    "1.2": Version.TLS1_2,
+    "1.3": Version.TLS1_3,
+}
 _OLD_MORE = re.compile(r"(?:,|and|or|/) *(?:v?)(1\.[01])(?![\d.])")
 _OFF = (
     r"(?:disabled|removed|retired|dropped|refused|rejected|blocked|unsupported|prohibited"
     r"|disallowed|turned off|switched off)"
 )
-_VERB = r"(?:support|accept|allow|us|enabl|offer|negotiat|permit)\w*"
 _NO = r"(?:not|never|no longer|cannot be|\w+n['’]t)(?: be)?"  # noqa: RUF001
 # Before the old version, as in "we disabled TLS 1.0", or after it.
 _GONE = re.compile(
@@ -191,21 +223,32 @@ def _planned(text: str, today: date) -> bool:
     return later or _PLANNED.search(text) is not None
 
 
+def _oldest_left(text: str) -> Version | None:
+    """The oldest version that a sentence about removed versions leaves."""
+    if m := _BEFORE.search(text):
+        return _VERSIONS.get(m[1])
+    old = [
+        (name.lower(), number[0] if name.lower() == "ssl" else number)
+        for name, number in _OLD.findall(text)
+    ]
+    if ("tls", "1.1") in old or (old and "1.1" in _OLD_MORE.findall(text)):
+        return Version.TLS1_2
+    if ("tls", "1.0") in old:
+        return Version.TLS1_1
+    return Version.TLS1_0 if ("ssl", "3") in old else None  # no check looks at SSL 2.0
+
+
 def _minimum(text: str) -> Version | None:
     """The oldest version that is still accepted, if the sentence says so."""
+    if m := _ONLY_THESE.search(text):
+        return _VERSIONS.get(min(re.findall(r"\d\.\d", m[0]), default=""))
     if (m := _AND_NEWER.search(text)) and not _NEGATED.search(text):
         if m[1] is None and _PQ.search(text):
             return None  # "hybrid groups require TLS 1.3" is not about the server
-        number = next(g for g in m.groups() if g)
-        return {"1.1": Version.TLS1_1, "1.2": Version.TLS1_2, "1.3": Version.TLS1_3}.get(number)
+        return _VERSIONS.get(next(g for g in m.groups() if g))
     if not _GONE.search(text) or re.search(r"\bby default\b", text, re.IGNORECASE):
         return None
-    old = [(name.lower(), number) for name, number in _OLD.findall(text)]
-    if not old:
-        return None
-    if ("tls", "1.1") in old or "1.1" in _OLD_MORE.findall(text):
-        return Version.TLS1_2
-    return Version.TLS1_1 if ("tls", "1.0") in old else Version.TLS1_0
+    return _oldest_left(text)
 
 
 def _named(text: str, ssh: bool) -> tuple[tuple[str, ...], str]:
@@ -230,6 +273,7 @@ def _named(text: str, ssh: bool) -> tuple[tuple[str, ...], str]:
 def _key_exchange(text: str) -> Reading | None:
     ssh = re.search(r"\b(?:open)?ssh\b", text, re.IGNORECASE) is not None
     protocol = "ssh" if ssh else "tls"
+    text = _WHOEVER_ASKS.sub(" ", text)
     if _ONLY.search(text):
         return Reading("says that nothing classical is accepted", Check.PQ_ONLY, protocol)
     if _NEGATED.search(text):
@@ -250,7 +294,8 @@ def interpret(text: str, today: date | None = None) -> list[Reading]:
     if text.endswith("?"):  # a questionnaire: the vendor claims nothing by the question
         return []
     now = today or date.today()
-    if len(text) > _MAX_READ or _ADVICE.search(text) or _CIPHER.search(text):
+    skipped = (_ADVICE, _ABOUT_AN_OPTION, _CIPHER)
+    if len(text) > _MAX_READ or any(rule.search(text) for rule in skipped):
         return [Reading(NO_RULE)] if _PQ.search(text) else []
     planned = _planned(text, now)
     readings: list[Reading] = []

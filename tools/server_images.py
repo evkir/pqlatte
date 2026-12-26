@@ -24,7 +24,9 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -50,6 +52,11 @@ Listen 443
 Include /t/apache.conf
 """,
     "php.sh": "#!/bin/sh\na2enmod ssl\nexec apache2-foreground\n",
+    # PostgreSQL refuses a key that others can read.
+    "postgres.sh": """#!/bin/sh
+install -o postgres -m 600 /t/k.pem /tmp/k.pem
+exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/t/c.pem -c ssl_key_file=/tmp/k.pem
+""",
     "haproxy.cfg": """defaults
  mode http
  timeout client 9s
@@ -122,10 +129,12 @@ ssl_options.verify = verify_none
 
 @dataclass(frozen=True)
 class Setup:
-    """How to get TLS on port 443 out of an image. {t} is the directory with FILES."""
+    """How to get TLS out of an image. {t} is the directory with FILES."""
 
     command: str = ""
     options: str = "--user 0"
+    port: int = 443
+    starttls: str = ""  # the target's scheme, for servers that begin in plain text
 
 
 NGINX = Setup(options="-v {t}/nginx.conf:/etc/nginx/conf.d/t.conf:ro")
@@ -155,6 +164,15 @@ SETUPS = {
     "caddy": Setup("caddy run --config /t/Caddyfile --adapter caddyfile"),
     "traefik": Setup("--providers.file.filename=/t/traefik.yml --entrypoints.w.address=:443"),
     "envoyproxy/envoy": Setup("-c /t/envoy.yaml", "--user 0 -e ENVOY_UID=0"),
+    # These two make a certificate of their own.
+    "mysql": Setup(options="-e MYSQL_RANDOM_ROOT_PASSWORD=1", port=3306, starttls="mysql"),
+    "mariadb": Setup(options="-e MARIADB_RANDOM_ROOT_PASSWORD=1", port=3306, starttls="mysql"),
+    "postgres": Setup(
+        options="-e POSTGRES_PASSWORD=unused -e POSTGRES_HOST_AUTH_METHOD=reject "
+        "--entrypoint /t/postgres.sh",
+        port=5432,
+        starttls="postgres",
+    ),
 }
 IMAGES = [
     "nginx:latest",
@@ -224,19 +242,37 @@ def prepare(folder: Path) -> None:
     folder.chmod(0o755)  # some images start as a user of their own
 
 
-def wait_for_tls(address: str) -> None:
-    context = ssl.create_default_context()
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
+def _wait(attempt: Callable[[], object], what: str) -> None:
     deadline = time.monotonic() + START_S
     while True:
         try:
-            with socket.create_connection((address, 443), 2) as raw, context.wrap_socket(raw):
-                return
+            attempt()
+            return
         except OSError as exc:
             if time.monotonic() > deadline:
-                raise RuntimeError(f"no TLS after {START_S:.0f} s: {exc}") from None
+                raise RuntimeError(f"no {what} after {START_S:.0f} s: {exc}") from None
             time.sleep(0.3)
+
+
+def wait_for_port(address: str, port: int) -> None:
+    """For databases: while they set themselves up they listen on no port."""
+
+    def attempt() -> None:
+        socket.create_connection((address, port), 2).close()
+
+    _wait(attempt, "open port")
+
+
+def wait_for_tls(address: str, port: int) -> None:
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+
+    def attempt() -> None:
+        with socket.create_connection((address, port), 2) as raw, context.wrap_socket(raw):
+            pass
+
+    _wait(attempt, "TLS")
 
 
 def scan(address: str, folder: Path) -> dict[str, Any]:
@@ -277,26 +313,32 @@ def library(run: dict[str, Any]) -> str:
     return f"**correct**: {version}, `{found['artifact_sha256'][:12]}`"
 
 
-def examine(image: str, folder: Path) -> tuple[str, str]:
-    """The table row of an image and its full digest."""
-    container = None
+@contextmanager
+def started(image: str, folder: Path) -> Iterator[tuple[str, str]]:
+    """The address of a container that speaks TLS, and the digest of its image."""
+    setup = SETUPS[name(image)]
+    docker("pull", "-q", image)
+    digest = docker("image", "inspect", "-f", "{{index .RepoDigests 0}}", image)
+    options = shlex.split(setup.options.format(t=folder))
+    mount = ["-v", f"{folder}:/t:ro"]
+    container = docker("run", "-d", *mount, *options, image, *shlex.split(setup.command))
     try:
-        setup = SETUPS[name(image)]
-        docker("pull", "-q", image)
-        digest = docker("image", "inspect", "-f", "{{index .RepoDigests 0}}", image)
-        options = shlex.split(setup.options.format(t=folder))
-        mount = ["-v", f"{folder}:/t:ro"]
-        container = docker("run", "-d", *mount, *options, image, *shlex.split(setup.command))
         where = "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}"
         address = docker("inspect", "-f", where, container)
-        wait_for_tls(address)
-        run = scan(address, folder)
+        (wait_for_port if setup.starttls else wait_for_tls)(address, setup.port)
+        yield address, digest
+    finally:
+        docker("rm", "-f", "-v", container)
+
+
+def examine(image: str, folder: Path) -> tuple[str, str]:
+    """The table row of an image and its full digest."""
+    try:
+        with started(image, folder) as (address, digest):
+            run = scan(address, folder)
         return f"| `{image}` | {clients(run)} | {library(run)} |", digest
     except (RuntimeError, KeyError) as exc:
         return f"| `{image}` | not tested | {type(exc).__name__}: {exc} |", image
-    finally:
-        if container is not None:
-            docker("rm", "-f", "-v", container)
 
 
 def main(images: list[str]) -> None:

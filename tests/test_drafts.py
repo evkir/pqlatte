@@ -27,6 +27,13 @@ def checks(text: str) -> list[tuple[str, str]]:
         (f"Hybrid TLS ({HYBRID}) live on APIs and web.", ("pq-by-default", "tls")),
         ("All connections use quantum-safe TLS.", ("pq-by-default", "tls")),
         ("The front door offers hybrid key exchange by default.", ("pq-by-default", "tls")),
+        (f"{HYBRID} is included in the default ECDH curves.", ("pq-by-default", "tls")),
+        (f"We negotiate {HYBRID} whenever the peer supports it.", ("pq-by-default", "tls")),
+        (
+            "Without any TLS option, the proxy negotiates a post-quantum hybrid key exchange"
+            " with every TLS 1.3 client that offers one.",
+            ("pq-by-default", "tls"),
+        ),
         ("SSH connections use mlkem768x25519-sha256 by default.", ("pq-by-default", "ssh")),
         ("The gateway only accepts hybrid post-quantum key exchange.", ("pq-only", "tls")),
         ("TLS uses ML-KEM without any classical fallback.", ("pq-only", "tls")),
@@ -39,11 +46,15 @@ def checks(text: str) -> list[tuple[str, str]]:
         ("All traffic uses TLS 1.2 or higher.", ("min-version", "tls1.2")),
         ("TLSv1.2+ is required.", ("min-version", "tls1.2")),
         ("The minimum supported version is TLS 1.2.", ("min-version", "tls1.2")),
+        ("By default, only TLSv1.2 and TLSv1.3 are enabled.", ("min-version", "tls1.2")),
         ("We accept TLS 1.3 only.", ("min-version", "tls1.3")),
         ("TLS 1.0 and 1.1 are disabled on all endpoints.", ("min-version", "tls1.2")),
         ("We have disabled TLS 1.0.", ("min-version", "tls1.1")),
         ("We do not support SSLv3.", ("min-version", "tls1.0")),
         ("TLS 1.0 is no longer accepted.", ("min-version", "tls1.1")),
+        ("We do not support SSLv2 and SSLv3.", ("min-version", "tls1.0")),
+        ("Versions before TLS 1.0, namely SSL 2 and 3, are disabled.", ("min-version", "tls1.0")),
+        ("All versions older than TLSv1.2 are disabled.", ("min-version", "tls1.2")),
         ("Our certificates are signed with ML-DSA-65.", ("pq-certificate", "tls")),
         ("The gateway presents an ML-DSA-65 certificate.", ("pq-certificate", "tls")),
     ],
@@ -65,6 +76,7 @@ def test_a_sentence_can_say_two_things() -> None:
         ("Hybrid key exchange is on our roadmap.", "future"),
         ("Post-quantum key exchange is not enabled by default.", "negated"),
         ("We don’t support post-quantum key exchange yet.", "negated"),  # noqa: RUF001
+        ("Without a new licence, there is no hybrid key exchange.", "negated"),
         ("Our TLS servers support post-quantum key exchange.", "no group is named"),
         ("Post-quantum key exchange is enabled between our data centers.", "internal"),
         ("Certificates with ML-DSA are available in beta.", "as an option"),
@@ -74,6 +86,8 @@ def test_a_sentence_can_say_two_things() -> None:
         ("Present an ML-DSA certificate in the client.", NO_RULE),
         ("Cloudflare presents an ML-DSA client certificate.", NO_RULE),
         (f"Hybrid key exchange is on by default. {'x ' * 200}", NO_RULE),
+        ("The following default TLS option only accepts post-quantum clients.", NO_RULE),
+        ("As it only allows post-quantum key exchange, this TLS option logs nothing.", NO_RULE),
     ],
 )
 def test_post_quantum_but_nothing_to_test(text: str, note: str) -> None:
@@ -92,9 +106,13 @@ def test_post_quantum_but_nothing_to_test(text: str, note: str) -> None:
         "TLS_AES_128_GCM_SHA256 (TLS 1.3 only)",
         "Our server no longer enables SSLv3 by default.",
         "TLS 1.3 is the newest version of the protocol.",
+        "SSLv2 is no longer supported.",
         "SSLv2 doesn't block disabled ciphers.",
         "Is hybrid post-quantum key exchange on by default?",
         "Our staff is trained every year.",
+        "This option enforces use of TLSv1.2 only on connections of this listener.",
+        "The example below only accepts TLSv1.3.",
+        "TLSv1.3 only supports 5 cipher suites:",
     ],
 )
 def test_no_statement_for_us(text: str) -> None:
