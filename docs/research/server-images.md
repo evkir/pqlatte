@@ -3,12 +3,13 @@
 **Measured on 2026-12-24** with PQLatte after 0.2.0, on x86-64. 27 popular images from
 Docker Hub, each started with an ECDSA certificate and no other TLS setting. Two questions
 for each: which clients get ML-KEM, and is it computed correctly by the OpenSSL that the
-server has loaded?
+server has loaded? The four Alpine images were measured again on 2026-12-26, from the same
+digests, with PQLatte after 0.5.0: before, their library could not be tested.
 
 **Result.** No wrong ML-KEM was found. In 25 of the 27 images every simulated real client
-gets it by default. In `redis:7.4` and `mongo:8` nobody does. The library was tested in 14
-images, which hold only 4 different libcrypto files: 11 images share one file. The other
-13 were not tested, for the reasons in the table.
+gets it by default. In `redis:7.4` and `mongo:8` nobody does. The library was tested in 18
+images, which hold only 7 different libcrypto files: 11 images share one file. The other
+9 were not tested, for the reasons in the table.
 
 | Image | Clients that get ML-KEM | ML-KEM of the loaded OpenSSL |
 |---|---|---|
@@ -16,19 +17,19 @@ images, which hold only 4 different libcrypto files: 11 images share one file. T
 | `nginx:1.30` | all | **correct**: OpenSSL 3.5.10, `95b6c56e628d` |
 | `nginx:1.29` | all | **correct**: OpenSSL 3.5.5, `817bad46d133` |
 | `nginx:1.28` | all | **correct**: OpenSSL 3.5.5, `cdc5fc45400d` |
-| `nginx:alpine` | all | not checked, /usr/lib/libcrypto.so.3 does not start outside the server |
+| `nginx:alpine` | all | **correct**: OpenSSL 3.5.10, `aafc347fdec4` |
 | `httpd:2.4` | all | **correct**: OpenSSL 3.5.10, `95b6c56e628d` |
-| `httpd:2.4-alpine` | all | not checked, /usr/lib/libcrypto.so.3 does not start outside the server |
+| `httpd:2.4-alpine` | all | **correct**: OpenSSL 3.5.10, `562391bace1d` |
 | `haproxy:latest` | all | **correct**: OpenSSL 3.5.10, `95b6c56e628d` |
 | `haproxy:3.2` | all | **correct**: OpenSSL 3.5.10, `95b6c56e628d` |
 | `haproxy:3.0` | all | **correct**: OpenSSL 3.5.10, `95b6c56e628d` |
-| `haproxy:lts-alpine` | all | not checked, /usr/lib/libcrypto.so.3 does not start outside the server |
+| `haproxy:lts-alpine` | all | **correct**: OpenSSL 3.5.10, `562391bace1d` |
 | `openresty/openresty:bookworm-fat` | all | **correct**: OpenSSL 3.5.10, `aa301e378141` |
 | `php:8.4-apache` | all | not checked, apache2 has loaded another TLS library too |
 | `python:3.13-slim` | all | **correct**: OpenSSL 3.5.10, `95b6c56e628d` |
 | `node:24-slim` | all | not checked, MainThread has not loaded libcrypto.so |
 | `redis:8` | all | **correct**: OpenSSL 3.5.10, `95b6c56e628d` |
-| `redis:8-alpine` | all | not checked, /usr/lib/libcrypto.so.3 does not start outside the server |
+| `redis:8-alpine` | all | **correct**: OpenSSL 3.5.10, `342e90b5d70f` |
 | `redis:7.4` | none | not checked, no client negotiated ML-KEM |
 | `valkey/valkey:9` | all | **correct**: OpenSSL 3.5.10, `95b6c56e628d` |
 | `valkey/valkey:8` | all | **correct**: OpenSSL 3.5.10, `95b6c56e628d` |
@@ -47,10 +48,12 @@ images, which hold only 4 different libcrypto files: 11 images share one file. T
   ML-KEM-768 only, because no handshake here used another size: all chose X25519MLKEM768,
   but for one made-up offer at Traefik (SecP256r1MLKEM768). Behind the version is the start
   of the file's SHA-256.
-- **Not checked** says nothing about the quality of the library. Alpine's libcrypto needs
-  another C library than the test program. Go, Node.js and Envoy carry their TLS code inside
-  the program. PHP, MongoDB and Mosquitto have loaded GnuTLS too, so PQLatte does not decide
-  which library made the handshake.
+- **Not checked** says nothing about the quality of the library. Go, Node.js and Envoy
+  carry their TLS code inside the program. PHP, MongoDB and Mosquitto have loaded GnuTLS
+  too, so PQLatte does not decide which library made the handshake.
+- **Alpine**: the libcrypto tested is the unchanged file of the image, but it ran on the
+  machine's glibc and not on Alpine's musl, as described
+  [here](../methodology/packs.md#tls-server-library).
 
 `postgres` is not in the table, because PQLatte 0.2.0 did not speak its way of starting TLS. It
 is on the page [Documentation against images](documentation-claims.md), with MySQL and
