@@ -119,8 +119,16 @@ _DEFAULT = _any(
     r"(?:is|are|been|has|have) (?:now |already |fully )?(?:enabled|active|activated|deployed)",
     r"(?:is|are) (?:now |already |fully )?(?:protected|secured|encrypted)",
     r"on (?:all|every)",
+    r"(?:in|part of) the default",
     r"(?:live|in production)",
     rf"(?:uses?|negotiates?) (?:\w+ ){{0,2}}(?:hybrid|{_ADJECTIVE}|pqc?|{_GROUP}|{_KEM})",
+)
+# Whoever asks for it gets it. These words say nothing about options or refusals.
+_WHOEVER_ASKS = re.compile(
+    r"\bwhenever (?:the |a |an )?(?:[\w.-]+ ){1,2}(?:supports?|offers?) (?:it|them|one)\b"
+    r"|\b(?:clients?|peers?|browsers?) (?:that|which) (?:supports?|offers?) (?:it|them|one)\b"
+    r"|^without (?:any |an? )?(?:[\w.-]+ ){1,3}?(?:options?|settings?|configuration|changes?),",
+    re.IGNORECASE,
 )
 # A scan from outside says nothing about it.
 _INTERNAL = _any("internal(?:ly)?", r"service-to-service", r"between (?:our )?data ?cent(?:er|re)s")
@@ -257,6 +265,7 @@ def _named(text: str, ssh: bool) -> tuple[tuple[str, ...], str]:
 def _key_exchange(text: str) -> Reading | None:
     ssh = re.search(r"\b(?:open)?ssh\b", text, re.IGNORECASE) is not None
     protocol = "ssh" if ssh else "tls"
+    text = _WHOEVER_ASKS.sub(" ", text)
     if _ONLY.search(text):
         return Reading("says that nothing classical is accepted", Check.PQ_ONLY, protocol)
     if _NEGATED.search(text):

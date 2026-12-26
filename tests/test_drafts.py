@@ -27,6 +27,13 @@ def checks(text: str) -> list[tuple[str, str]]:
         (f"Hybrid TLS ({HYBRID}) live on APIs and web.", ("pq-by-default", "tls")),
         ("All connections use quantum-safe TLS.", ("pq-by-default", "tls")),
         ("The front door offers hybrid key exchange by default.", ("pq-by-default", "tls")),
+        (f"{HYBRID} is included in the default ECDH curves.", ("pq-by-default", "tls")),
+        (f"We negotiate {HYBRID} whenever the peer supports it.", ("pq-by-default", "tls")),
+        (
+            "Without any TLS option, the proxy negotiates a post-quantum hybrid key exchange"
+            " with every TLS 1.3 client that offers one.",
+            ("pq-by-default", "tls"),
+        ),
         ("SSH connections use mlkem768x25519-sha256 by default.", ("pq-by-default", "ssh")),
         ("The gateway only accepts hybrid post-quantum key exchange.", ("pq-only", "tls")),
         ("TLS uses ML-KEM without any classical fallback.", ("pq-only", "tls")),
@@ -68,6 +75,7 @@ def test_a_sentence_can_say_two_things() -> None:
         ("Hybrid key exchange is on our roadmap.", "future"),
         ("Post-quantum key exchange is not enabled by default.", "negated"),
         ("We don’t support post-quantum key exchange yet.", "negated"),  # noqa: RUF001
+        ("Without a new licence, there is no hybrid key exchange.", "negated"),
         ("Our TLS servers support post-quantum key exchange.", "no group is named"),
         ("Post-quantum key exchange is enabled between our data centers.", "internal"),
         ("Certificates with ML-DSA are available in beta.", "as an option"),
