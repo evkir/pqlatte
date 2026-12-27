@@ -19,7 +19,9 @@ you does the check.
 
 ## TLS clients
 
-All on `X25519MLKEM768`, the group every one of them offers.
+All on `X25519MLKEM768`, except the wolfSSL rows. Go, Node.js and OpenSSL were told to offer
+only this group. Java was run both ways, with the same result; Chromium and rustls ran with
+their own defaults.
 
 | Client | Version | ML-KEM from | Result |
 |---|---|---|---|
@@ -38,17 +40,20 @@ comparison; on ML-KEM-768 that build rejects everything too.
 
 Chromium is worth a note of its own: it never trusted the certificate the pack generates and
 said so with an alert, but it sent that alert **encrypted under the key we chose**, which is
-all the check needs. No trusted certificate is required to ask this question.
+all the check needs. No trusted certificate is required to ask this question. It is also the
+one client that was not run through the pack: a script gave each page load a listener of its
+own and called the pack's TLS engine with the same control and the same eight positions.
 
 ## SSH clients
 
-All on `mlkem768x25519-sha256` unless the row says otherwise.
+All on `mlkem768x25519-sha256`, except the wolfSSH rows. OpenSSH and Dropbear share the origin
+of their ML-KEM code, so their two rows are not two independent implementations.
 
 | Client | Version | ML-KEM from | Result |
 |---|---|---|---|
-| OpenSSH | 10.6p2 | the libcrux-derived code OpenSSH ships | all 8 rejected |
+| OpenSSH | 10.6p2 | libcrux, in the copy OpenSSH ships | all 8 rejected |
 | Go `x/crypto/ssh` | 0.46.0 | Go standard library | all 8 rejected |
-| Dropbear | 2026.95 | its own ML-KEM | all 8 rejected |
+| Dropbear | 2026.95 | libcrux, in the copy Dropbear ships | all 8 rejected |
 | wolfSSH on wolfSSL 5.9.1 AVX2 | 1.6.0 | wolfCrypt, AVX2 | **2 accepted**, at bytes 1544 and 1567 |
 | wolfSSH on wolfSSL 5.9.1 C | 1.6.0 | wolfCrypt | all 8 rejected |
 | wolfSSH on wolfSSL 5.9.6 | 1.6.0 | wolfCrypt, AVX2 | all 8 rejected |
@@ -60,14 +65,15 @@ in TLS: the same wolfCrypt comparison is behind all three.
 ## What this run does not cover
 
 - **Firefox (NSS), Safari, PuTTY, libssh, GnuTLS and the mobile SDKs are not here.** The
-  sandbox this ran in reaches only a fixed list of hosts, and their packages and source
-  archives are not on it. Their absence is a gap in this measurement, not a finding.
+  sandbox this ran in reaches only a fixed list of hosts. Ready builds of them were not
+  available there, and we did not build them from source. Their absence is a gap in this
+  measurement, not a finding.
 - **Only the accepted case is visible.** A client that answers a changed ciphertext with a
   key of its own, rather than the honest one, aborts exactly like a correct client. Telling
   those apart needs the library and
   [`mlkem-implicit-rejection`](../methodology/packs.md#mlkem-implicit-rejection).
-- **One group or key exchange per client**, the one each offers by default. A client could
-  behave differently on another ML-KEM level.
+- **One ML-KEM level per client**, apart from wolfSSL and wolfSSH 5.9.1 with AVX2. A client
+  could behave differently on another level, as those two do.
 - Eight probes, not every byte. They are spread over `c2` from its first coefficient to its
   last, which is what reaches the tail wolfSSL AVX2 leaves out of its comparison.
 
@@ -75,18 +81,20 @@ in TLS: the same wolfCrypt comparison is behind all three.
 
 The three wolfSSL and three wolfSSH builds are in the [lab](../../lab/README.md) with their
 expected answers, so `make up && make verify` reruns those six. The other clients were run by
-hand from their official images, each connecting nine times to the pack:
+hand: Node.js and Java from their Docker images, Go and rustls as small programs built for
+this, Dropbear built from its source, Chromium as Playwright ships it. OpenSSL and OpenSSH
+come from the lab. Each connects nine times to the pack:
 
-```
+```bash
 pqlatte scan client:127.0.0.1:4433 --scope scope.toml \
-  -p tls-client-rejection --peer-profile X25519MLKEM768
+  -p tls-client-rejection --peer X25519MLKEM768
 ```
 
 and for SSH:
 
-```
+```bash
 pqlatte scan client:127.0.0.1:2222 --scope scope.toml \
-  -p ssh-client-rejection --peer-profile mlkem768x25519-sha256
+  -p ssh-client-rejection --peer mlkem768x25519-sha256
 ```
 
 Both packs are opt-in and active: they hand the client a ciphertext changed on purpose, and

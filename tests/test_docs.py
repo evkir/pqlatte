@@ -143,6 +143,12 @@ def test_commands_are_accepted_by_the_command_line(block: Block, args: list[str]
         assert set(peers) <= profiles
 
 
+def test_commands_stand_in_blocks_that_are_checked() -> None:
+    # A block without a language is not parsed above, so a wrong option would go unseen.
+    unchecked = [str(b) for b in BLOCKS if not b.lang and re.search(r"^pqlatte ", b.body, re.M)]
+    assert not unchecked
+
+
 def test_console_blocks_say_how_they_were_checked() -> None:
     unmarked = [str(b) for b in CONSOLE if not re.match(r"run: |not run: .", b.note)]
     assert not unmarked
