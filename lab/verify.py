@@ -32,6 +32,7 @@ from typing import Any
 
 from pqlatte import ssh, tls
 from pqlatte.builtin_packs import (
+    ssh_client_rejection,
     ssh_inventory,
     tls_client_rejection,
     tls_inventory,
@@ -61,6 +62,7 @@ DIGESTS: dict[str, Callable[[tuple[Evidence, ...]], dict[str, str]]] = {
     "tls-inventory": tls_inventory.digests,
     "ssh-inventory": ssh_inventory.digests,
     "tls-server-library": tls_server_library.digests,
+    "ssh-client-rejection": ssh_client_rejection.digests,
     "tls-client-rejection": tls_client_rejection.digests,
 }
 

@@ -864,15 +864,81 @@
         }
       }
     },
+    "ssh-client-rejection": {
+      "mode": "client",
+      "pack": "ssh-client-rejection",
+      "requires": "cpu avx2=1",
+      "connections": 9,
+      "client": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "host",
+        "{image}",
+        "-h",
+        "127.0.0.1",
+        "-p",
+        "{port}"
+      ],
+      "targets": {
+        "ssh-client-wolfssh-5.9.1-avx2": {
+          "image": "pqlatte-lab/wolfssh:1.6.0-wolfssl-5.9.1-avx2",
+          "profiles": [
+            "mlkem1024nistp384-sha384"
+          ],
+          "expect": {
+            "mlkem1024nistp384-sha384": "failed control=finished checked=8 accepted=2[1544..1567]"
+          },
+          "vulnerabilities": [
+            "mlkem-client-rejection"
+          ]
+        },
+        "ssh-client-wolfssh-5.9.1-c": {
+          "image": "pqlatte-lab/wolfssh:1.6.0-wolfssl-5.9.1-c",
+          "profiles": [
+            "mlkem1024nistp384-sha384"
+          ],
+          "expect": {
+            "mlkem1024nistp384-sha384": "passed control=finished checked=8 accepted=0"
+          },
+          "vulnerabilities": []
+        },
+        "ssh-client-wolfssh-5.9.6": {
+          "image": "pqlatte-lab/wolfssh:1.6.0-wolfssl-5.9.6",
+          "profiles": [
+            "mlkem1024nistp384-sha384"
+          ],
+          "expect": {
+            "mlkem1024nistp384-sha384": "passed control=finished checked=8 accepted=0"
+          },
+          "vulnerabilities": []
+        }
+      }
+    },
     "tls-client-rejection": {
       "mode": "client",
       "pack": "tls-client-rejection",
       "requires": "cpu avx2=1",
       "connections": 9,
       "client": [
-        "docker", "run", "--rm", "--network", "host", "--entrypoint", "./client",
-        "{image}", "-h", "127.0.0.1", "-p", "{port}", "-v", "4", "-d",
-        "--pqc", "SecP384r1MLKEM1024"
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "host",
+        "--entrypoint",
+        "./client",
+        "{image}",
+        "-h",
+        "127.0.0.1",
+        "-p",
+        "{port}",
+        "-v",
+        "4",
+        "-d",
+        "--pqc",
+        "SecP384r1MLKEM1024"
       ],
       "targets": {
         "tls-client-wolfssl-5.9.1-avx2": {

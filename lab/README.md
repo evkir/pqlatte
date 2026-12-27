@@ -236,6 +236,23 @@ The split at 1536 is the bug itself: that build compares 1536 of 1568 bytes,
 so only probes past it survive the comparison. The suite needs an AVX2 host,
 like the KEM one, and the images are built under the `clients` profile.
 
+### SSH client suite (ssh-client-rejection pack)
+
+The same shape over SSH: the pack listens, the image connects nine times,
+and the probes are the same `c2` bits of an ML-KEM-1024 ciphertext. The
+images carry wolfSSH 1.6.0's example client, which picks
+`mlkem1024nistp384-sha384` because that is all the pack offers.
+
+| Image | Built against | Expected |
+|---|---|---|
+| `wolfssh:1.6.0-wolfssl-5.9.1-avx2` | wolfSSL 5.9.1, AVX2 | **accepts the probes at bytes 1544 and 1567**, rejects the six below 1536; vulnerable (CVE-2026-10097) |
+| `wolfssh:1.6.0-wolfssl-5.9.1-c` | wolfSSL 5.9.1, C | rejects all eight |
+| `wolfssh:1.6.0-wolfssl-5.9.6` | wolfSSL 5.9.6, AVX2 | rejects all eight |
+
+wolfSSH decapsulates with whatever wolfSSL it was built against, so the
+boundary is at 1536 here too. This suite needs an AVX2 host and the
+`clients` profile as well.
+
 ### Wycheproof suite (mlkem-wycheproof pack)
 
 The same images run the vendored Wycheproof ML-KEM vectors (200/201/202 per
