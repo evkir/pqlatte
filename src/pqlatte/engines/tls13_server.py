@@ -243,6 +243,10 @@ def parse_client_hello(record: bytes) -> Hello:
     )
 
 
+# A DER certificate and the key that signs with it.
+Certificate = tuple[bytes, "ec.EllipticCurvePrivateKey"]
+
+
 @dataclass(frozen=True)
 class Exchange:
     """The server's side of one hybrid key exchange."""
@@ -316,7 +320,7 @@ class _Sealer:
         return self._aead.decrypt(self._nonce(), body, header)
 
 
-def _self_signed() -> tuple[bytes, ec.EllipticCurvePrivateKey]:
+def self_signed() -> Certificate:
     """A throwaway certificate. The client never has to accept it."""
     key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "pqlatte probe")])
@@ -444,7 +448,7 @@ def handshake(
     sock: socket.socket,
     group: str,
     probe: tuple[int, int] | None,
-    certificate: tuple[bytes, ec.EllipticCurvePrivateKey] | None = None,
+    certificate: Certificate | None = None,
 ) -> Outcome:
     """Answer one client, with ``probe`` applied to the ML-KEM ciphertext."""
     kind, _, body = _read_record(sock)
@@ -457,7 +461,7 @@ def handshake(
 
     share = hello.share_for(group)
     assert share is not None  # noqa: S101 - _unusable already rejected a missing share
-    cert, key = certificate if certificate is not None else _self_signed()
+    cert, key = certificate if certificate is not None else self_signed()
     exchange = respond(group, share, probe)
     records, opener, _ = _server_flight(hello, group, exchange, cert, key)
     sock.sendall(records)

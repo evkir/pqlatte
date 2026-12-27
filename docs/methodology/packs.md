@@ -133,6 +133,33 @@ sudo env PQLATTE_OPENSSL="$PQLATTE_OPENSSL" "$(command -v pqlatte)" \
 The library is code from the server, so it never runs as root: under sudo it gets the
 rights of the user who called sudo.
 
+## tls-client-rejection
+
+**Question.** Does a TLS client reject an ML-KEM ciphertext that cannot re-encrypt to itself?
+
+**Method.** This pack listens instead of connecting, because in TLS 1.3 the client is the
+peer that decapsulates. The target is `client:<address>:<port>` and the client under test
+connects to it, once for a control handshake and once per probe. A probe flips the lowest bit
+of one coefficient of `c2`, the compressed tail of the ciphertext: the step is `q/2**dv`, well
+inside the `q/4` the message decoder tolerates, so the decrypted message does not change and a
+client that skips the re-encryption check still reaches the honest key. A correct client
+derives `J(z‖c)` for the changed ciphertext instead and cannot read the server flight.
+
+No certificate has to be trusted. The answer is whether the client's next record decrypts
+under the handshake key the server derived, which it does even when the client is only
+complaining about the throwaway certificate.
+
+**Vulnerabilities.** A client that reads the flight after a probe: high. That is the shape of
+CVE-2026-10097, where wolfSSL 5.7.0 to 5.9.1 built with AVX2 compares 1536 of the 1568
+ML-KEM-1024 ciphertext bytes, so probes run to the last coefficient of `c2`.
+
+**Not checked.** Only clients whose first ClientHello carries an ML-KEM key share for the
+group being tested, and only the accepted case: a client that answers a changed ciphertext
+with a key of its own aborts exactly like a correct one, which only
+[mlkem-implicit-rejection](#mlkem-implicit-rejection) separates. Nothing is retried, so a
+client that stops connecting leaves the check unclear rather than passed. The scope file has
+to allow the address the pack binds; it cannot name the client in advance.
+
 ## tls-x509
 
 **Question.** Which certificates does the server send, and is any of them weak?
@@ -241,8 +268,10 @@ would miss a library that skips rejection and returns another wrong value.
 **Vulnerabilities.** Another key: high. Always an error instead of a key: low. That breaks
 FIPS 203 and tells the caller that the ciphertext was changed, but gives away no key.
 
-**Not checked.** One bit per byte with one key pair, not every possible change. This cannot be tested over the network: TLS and SSH clients decapsulate with
-one-time keys.
+**Not checked.** One bit per byte with one key pair, not every possible change. Over the
+network only part of this is visible, and only against a client: see
+[tls-client-rejection](#tls-client-rejection). A library harness is still what separates a
+wrong rejection key from the honest one.
 
 ## mlkem-wycheproof
 
