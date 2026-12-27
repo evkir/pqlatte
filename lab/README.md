@@ -219,6 +219,23 @@ re-encryption of the compared part. The same release is safe on the C path:
 version alone does not decide exposure, the build and the CPU do. The KEM
 ground truth requires an AVX2 host.
 
+### Client suite (tls-client-rejection pack)
+
+Here the pack listens and the image connects to it, nine times: one control
+handshake and eight probes, each with one bit of the ML-KEM-1024 ciphertext
+changed in `c2`. The images carry wolfSSL's example client, run with
+`--pqc SecP384r1MLKEM1024`.
+
+| Image | Client | Expected |
+|---|---|---|
+| `wolfssl-tls:5.9.1-avx2` | wolfSSL 5.9.1, AVX2 | **accepts the probes at bytes 1544 and 1567**, rejects the six below 1536; vulnerable (CVE-2026-10097) |
+| `wolfssl-tls:5.9.1-c` | wolfSSL 5.9.1, C | rejects all eight |
+| `wolfssl-tls:5.9.6` | wolfSSL 5.9.6 | rejects all eight |
+
+The split at 1536 is the bug itself: that build compares 1536 of 1568 bytes,
+so only probes past it survive the comparison. The suite needs an AVX2 host,
+like the KEM one, and the images are built under the `clients` profile.
+
 ### Wycheproof suite (mlkem-wycheproof pack)
 
 The same images run the vendored Wycheproof ML-KEM vectors (200/201/202 per

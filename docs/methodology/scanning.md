@@ -10,6 +10,7 @@ test suite, some of them against the [lab](../../lab/README.md).
 | `tls-pq-negotiation`, `tls-x509`, `tls-inventory`, `tls-server-library` | OpenSSL 3.5 or newer | `$PQLATTE_OPENSSL`, else `openssl` on `PATH` |
 | `ssh-pq-kex`, `ssh-inventory` | OpenSSH 9.9 or newer | `$PQLATTE_SSH`, else `ssh` on `PATH` |
 | `tls-key-share-checks` | tlsfuzzer | the command in `$PQLATTE_TLSFUZZER` |
+| `tls-client-rejection` | nothing: it is the server, and the client under test connects to it | |
 | library packs | a [harness](../architecture/writing-a-harness.md) | the target itself |
 
 An older version is refused. `make engine` copies the lab's OpenSSL 3.5.10 and OpenSSH

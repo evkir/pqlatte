@@ -18,7 +18,7 @@ is what ``mlkem-implicit-rejection`` is for.
 """
 
 import socket
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import closing
 from typing import ClassVar
 
@@ -39,7 +39,16 @@ PROBES = 8
 BACKLOG = 8
 ENGINE = "pqlatte-tls13-server"
 
-__all__ = ["TlsClientRejectionPack"]
+__all__ = ["TlsClientRejectionPack", "digests"]
+
+
+def digests(checks: Iterable[Evidence]) -> dict[str, str]:
+    """Group -> one stable line per scan, for ground truth."""
+    out: dict[str, str] = {}
+    for evidence in checks:
+        scan = ClientScan.model_validate(evidence.data)
+        out[scan.group] = client_fo.digest(scan)
+    return out
 
 
 class TlsClientRejectionPack(AttackPack):

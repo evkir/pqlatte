@@ -358,6 +358,34 @@ services:
         WOLFSSL_COMMIT: ac01707f552c611fbd135cc723b2682b3e7f80f2
         WOLFSSL_CONFIGURE: --enable-intelasm
 
+  # --- TLS clients under test: tls-client-rejection listens and they connect.
+
+  # CVE-2026-10097 over the wire: wolfSSL 5.9.1 with AVX2 compares 1536 of the
+  # 1568 ML-KEM-1024 ciphertext bytes, so a client built this way takes a
+  # ciphertext changed in the tail and finishes the handshake.
+  tls-client-wolfssl-5.9.1-avx2:
+    <<: *hardening
+    profiles: [clients]
+    image: pqlatte-lab/wolfssl-tls:5.9.1-avx2
+    build:
+      context: ./tls-wolfssl
+      args:
+        WOLFSSL_REF: v5.9.1-stable
+        WOLFSSL_COMMIT: 1d363f3adceba9d1478230ede476a37b0dcdef24
+        WOLFSSL_CONFIGURE: --enable-intelasm
+
+  # Same release, generic C compare: not affected. The code path decides.
+  tls-client-wolfssl-5.9.1-c:
+    <<: *hardening
+    profiles: [clients]
+    image: pqlatte-lab/wolfssl-tls:5.9.1-c
+    build:
+      context: ./tls-wolfssl
+      args:
+        WOLFSSL_REF: v5.9.1-stable
+        WOLFSSL_COMMIT: 1d363f3adceba9d1478230ede476a37b0dcdef24
+        WOLFSSL_CONFIGURE: ""
+
   # RUSTSEC-2026-0290: pqc_kyber 0.7.1 (Kyber round 3, Kyber-768 only), AVX2
   # backend with a no-op cmov, so no mutated ciphertext is ever rejected.
   # Harness images: run by the mlkem-implicit-rejection pack via `docker run -i`.
