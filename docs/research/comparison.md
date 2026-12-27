@@ -36,19 +36,19 @@ that of sslscan 2.2.4 and SSLyze 7.0.0 on the questions they were scored on.
 ## Clients
 
 A client decides as much as a server: which groups it offers, whether it falls back to
-classical, and whether it checks what it is sent. One other tool tests clients.
+classical, and whether it checks what it is sent. We found one other tool that tests clients.
 
 | | How the client is reached | What is sent that is not honest | Falls back, retries, middleboxes |
 |---|---|---|---|
 | **PQLatte** | `client:<address>:<port>`, TLS 1.3 or SSH 2.0 server of our own | an ML-KEM ciphertext of the right length whose `c2` has one bit flipped: it still decrypts, so only the re-encryption check of FIPS 203 can catch it | no |
-| [pqassay](https://github.com/roei10101/pqproof)¹ 0.4.0 | your client is built from a Dockerfile and connects to its reference servers | a ciphertext one byte short and an all-zero X25519 key, which RFC 8446 has the client reject by its length | yes: classical fallback, no classical retry after a failed handshake, two middlebox personas, QUIC and gRPC |
+| [pqassay](https://github.com/roei10101/pqproof) 0.4.0 | your client is built from a Dockerfile and connects to its reference servers | a ciphertext one byte short, and an all-zero X25519 key | yes: classical fallback, no classical retry after a failed handshake, two middlebox personas, QUIC and gRPC |
 
-The two ask different questions. A short ciphertext is refused while it is being parsed;
-ours parses, decrypts and passes the decoder, so a client only fails it by re-encrypting and
-comparing. pqassay's own documentation says that an honest handshake never carries "a
-modified ciphertext that needs implicit rejection" and offers it as a known-answer test
-against the code instead, which needs the library. Over the wire, we did not find this
-question anywhere else.
+The two ask different questions. A short ciphertext is refused for its length, an all-zero
+X25519 key by the classical half of the exchange. Ours parses, decrypts and passes the
+decoder, so a client only catches it by re-encrypting and comparing. pqassay's own
+documentation says that an honest handshake never carries "a modified ciphertext that needs
+implicit rejection" and offers it as a known-answer test against the code instead, which
+needs the library. Over the wire, we did not find this question anywhere else.
 
 ## Libraries
 
