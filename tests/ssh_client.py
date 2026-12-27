@@ -12,9 +12,13 @@ import struct
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import hmac as crypto_hmac
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, x25519
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+from cryptography.hazmat.primitives.ciphers import Cipher
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.ciphers.algorithms import AES
+from cryptography.hazmat.primitives.ciphers.modes import CTR
 from kyber_py.ml_kem import ML_KEM_768, ML_KEM_1024
 
 from pqlatte import client_fo
@@ -37,7 +41,7 @@ def _take(blob: bytes, at: int) -> tuple[bytes, int]:
 def kexinit(
     kex: str,
     host_keys: str = "ssh-ed25519,ecdsa-sha2-nistp256",
-    cipher: str = server.CIPHER,
+    cipher: str = server.CIPHERS[0],
 ) -> bytes:
     lists = [kex, host_keys, cipher, cipher, "hmac-sha2-256", "hmac-sha2-256"]
     body = bytes([server.MSG_KEXINIT]) + b"\x00" * 16
@@ -56,9 +60,17 @@ def honest_secret(kem: object, dk: bytes, ciphertext: bytes) -> bytes:
 class Client:
     """One run of the key exchange, as a correct or a broken client."""
 
-    def __init__(self, kex: str, *, broken: bool = False, host_keys: str | None = None) -> None:
+    def __init__(
+        self,
+        kex: str,
+        *,
+        broken: bool = False,
+        host_keys: str | None = None,
+        cipher: str = server.CIPHERS[0],
+    ) -> None:
         self.kex = kex
         self.broken = broken
+        self.cipher = cipher
         self.host_keys = host_keys if host_keys is not None else "ssh-ed25519"
         self.kem = SETS[client_fo.level_of(kex)]
         self.failure: str | None = None
@@ -118,7 +130,7 @@ class Client:
         """Speak to the server; record why we stopped in ``self.failure``."""
         sock.sendall(b"SSH-2.0-pqlatte-test\r\n")
         server_ident = server.read_ident(sock)
-        mine = kexinit(self.kex, self.host_keys)
+        mine = kexinit(self.kex, self.host_keys, self.cipher)
         sock.sendall(server.pack(mine))
         theirs = server.read_packet(sock)
 
@@ -161,13 +173,33 @@ class Client:
             return
 
         sock.sendall(server.pack(bytes([server.MSG_NEWKEYS])))
+        sock.sendall(self._first_packet(secret, exchange))
+
+    def _first_packet(self, secret: bytes, exchange: bytes) -> bytes:
+        """SSH_MSG_SERVICE_REQUEST under the keys both sides should now share."""
         key = server.derive(self.kex, secret, exchange, b"C", 32)
-        iv = server.derive(self.kex, secret, exchange, b"A", 12)
         payload = bytes([5]) + _string(b"ssh-userauth")
+        if self.cipher == "aes256-ctr":
+            iv = server.derive(self.kex, secret, exchange, b"A", 16)
+            mac_key = server.derive(self.kex, secret, exchange, b"E", 32)
+            # In CTR mode the length is encrypted too, so it is padded with the rest.
+            padding = 16 - ((len(payload) + 5) % 16)
+            if padding < 4:
+                padding += 16
+            plain = (
+                struct.pack(">I", len(payload) + padding + 1)
+                + bytes([padding])
+                + payload
+                + b"\x00" * padding
+            )
+            mac = crypto_hmac.HMAC(mac_key, hashes.SHA256())
+            # Three packets went before this one: KEXINIT, the key exchange init, NEWKEYS.
+            mac.update(struct.pack(">I", 3) + plain)
+            return Cipher(AES(key), CTR(iv)).encryptor().update(plain) + mac.finalize()
+        iv = server.derive(self.kex, secret, exchange, b"A", 12)
         padding = 16 - ((len(payload) + 1) % 16)
         if padding < 4:
             padding += 16
         plain = bytes([padding]) + payload + b"\x00" * padding
         length = struct.pack(">I", len(plain))
-        sealed = AESGCM(key).encrypt(iv, plain, length)
-        sock.sendall(length + sealed)
+        return length + AESGCM(key).encrypt(iv, plain, length)

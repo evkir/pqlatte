@@ -31,12 +31,18 @@ import hashlib
 import os
 import socket
 import struct
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 
 from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import hmac as crypto_hmac
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, mlkem, x25519
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+from cryptography.hazmat.primitives.ciphers import Cipher
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.ciphers.algorithms import AES
+from cryptography.hazmat.primitives.ciphers.modes import CTR
 
 from pqlatte import client_fo, fo
 from pqlatte.client_fo import Reaction
@@ -56,11 +62,15 @@ MSG_KEX_HYBRID_REPLY = 31
 # Host key algorithms we can sign with, best first. Two are needed: wolfSSH
 # builds commonly carry ECDSA but not Ed25519.
 HOST_KEY_ALGORITHMS = ("ssh-ed25519", "ecdsa-sha2-nistp256")
-CIPHER = "aes256-gcm@openssh.com"
-MAC = "hmac-sha2-256"  # unused with GCM, but the name-list must not be empty.
+# Two ciphers are needed: Dropbear ships without GCM, and GCM is all some
+# embedded builds of others have.
+CIPHERS = ("aes256-gcm@openssh.com", "aes256-ctr")
+MAC = "hmac-sha2-256"  # unused with GCM, which authenticates by itself.
 
-_KEY_BYTES = 32  # aes256-gcm@openssh.com
-_IV_BYTES = 12
+_KEY_BYTES = 32  # both ciphers are AES-256
+_GCM_IV_BYTES = 12
+_CTR_IV_BYTES = 16
+_MAC_BYTES = 32  # hmac-sha2-256
 _TAG_BYTES = 16
 _BLOCK_BYTES = 16
 _MAX_PACKET = 256 * 1024
@@ -182,13 +192,19 @@ def host_key_algorithm(offered: tuple[str, ...]) -> str | None:
     return next((x for x in offered if x in HOST_KEY_ALGORITHMS), None)
 
 
+def cipher_algorithm(offered: tuple[str, ...]) -> str | None:
+    """The client's first cipher that we can read, by the same rule."""
+    return next((x for x in offered if x in CIPHERS), None)
+
+
 def kexinit_payload(kex: str) -> bytes:
     """Our KEXINIT, offering exactly what this server can do."""
+    ciphers = ",".join(CIPHERS)
     lists = [
         kex,
         ",".join(HOST_KEY_ALGORITHMS),
-        CIPHER,
-        CIPHER,
+        ciphers,
+        ciphers,
         MAC,
         MAC,
         "none",
@@ -211,6 +227,7 @@ class ClientKex:
     host_key: tuple[str, ...]
     cipher_s2c: tuple[str, ...]
     cipher_c2s: tuple[str, ...]
+    mac_c2s: tuple[str, ...]
     guess_follows: bool
 
 
@@ -237,6 +254,7 @@ def parse_kexinit(payload: bytes) -> ClientKex:
         host_key=names[1],
         cipher_c2s=names[2],
         cipher_s2c=names[3],
+        mac_c2s=names[4],
         guess_follows=payload[at] != 0,
     )
 
@@ -325,21 +343,75 @@ def derive(kex: str, secret: bytes, exchange: bytes, letter: bytes, need: int) -
     return out[:need]
 
 
-class _Opener:
+def _unpad(plain: bytes) -> bytes:
+    """Drop the padding length and the padding, leaving the payload."""
+    padding = plain[0]
+    if not 4 <= padding < len(plain):
+        raise ProtocolError("the packet's padding length is out of range")
+    return plain[1 : len(plain) - padding]
+
+
+def _announced(size: int) -> int:
+    if not _BLOCK_BYTES <= size <= _MAX_PACKET:
+        raise ProtocolError(f"the client announced a {size}-byte encrypted packet")
+    return size
+
+
+class _GcmOpener:
     """Reads aes256-gcm@openssh.com packets, where the length is the AAD."""
 
-    def __init__(self, key: bytes, iv: bytes) -> None:
+    def __init__(self, key: bytes, iv: bytes, mac_key: bytes, sequence: int) -> None:
+        del mac_key, sequence  # GCM authenticates by itself
         self._aead = AESGCM(key)
         self._fixed, self._counter = iv[:4], int.from_bytes(iv[4:], "big")
 
     def open(self, length: bytes, body: bytes) -> bytes:
         nonce = self._fixed + self._counter.to_bytes(8, "big")
         self._counter = (self._counter + 1) % (1 << 64)
-        plain = self._aead.decrypt(nonce, body, length)
-        padding = plain[0]
-        if not 4 <= padding < len(plain):
-            raise ProtocolError("the packet's padding length is out of range")
-        return plain[1 : len(plain) - padding]
+        return _unpad(self._aead.decrypt(nonce, body, length))
+
+    def read(self, sock: socket.socket) -> bytes:
+        length = _recv_exact(sock, 4)
+        size = _announced(struct.unpack(">I", length)[0])
+        return self.open(length, _recv_exact(sock, size + _TAG_BYTES))
+
+
+class _CtrOpener:
+    """Reads aes256-ctr packets, where the length is encrypted and MACed."""
+
+    def __init__(self, key: bytes, iv: bytes, mac_key: bytes, sequence: int) -> None:
+        self._stream = Cipher(AES(key), CTR(iv)).decryptor()
+        self._mac_key = mac_key
+        self._sequence = sequence
+
+    def read(self, sock: socket.socket) -> bytes:
+        head = self._stream.update(_recv_exact(sock, _BLOCK_BYTES))
+        size = _announced(struct.unpack(">I", head[:4])[0])
+        plain = head + self._stream.update(_recv_exact(sock, size + 4 - _BLOCK_BYTES))
+        mac = crypto_hmac.HMAC(self._mac_key, hashes.SHA256())
+        mac.update(struct.pack(">I", self._sequence) + plain)
+        mac.verify(_recv_exact(sock, _MAC_BYTES))
+        self._sequence = (self._sequence + 1) % (1 << 32)
+        return _unpad(plain[4:])
+
+
+_OPENERS: dict[str, type[_GcmOpener] | type[_CtrOpener]] = {
+    "aes256-gcm@openssh.com": _GcmOpener,
+    "aes256-ctr": _CtrOpener,
+}
+_IV_BYTES = {"aes256-gcm@openssh.com": _GCM_IV_BYTES, "aes256-ctr": _CTR_IV_BYTES}
+
+Opener = _GcmOpener | _CtrOpener
+
+
+def opener(kex: str, cipher: str, secret: bytes, exchange: bytes, sequence: int) -> Opener:
+    """The reader for what the client sends, keyed as RFC 4253 section 7.2 says."""
+    return _OPENERS[cipher](
+        derive(kex, secret, exchange, b"C", _KEY_BYTES),
+        derive(kex, secret, exchange, b"A", _IV_BYTES[cipher]),
+        derive(kex, secret, exchange, b"E", _MAC_BYTES),
+        sequence,
+    )
 
 
 def _recv_exact(sock: socket.socket, count: int) -> bytes:
@@ -391,14 +463,6 @@ def read_packet(sock: socket.socket) -> bytes:
     return body[1 : length - padding]
 
 
-def _read_sealed(sock: socket.socket, opener: _Opener) -> bytes:
-    length = _recv_exact(sock, 4)
-    (size,) = struct.unpack(">I", length)
-    if not _BLOCK_BYTES <= size <= _MAX_PACKET:
-        raise ProtocolError(f"the client announced a {size}-byte encrypted packet")
-    return opener.open(length, _recv_exact(sock, size + _TAG_BYTES))
-
-
 @dataclass(frozen=True)
 class Outcome:
     reaction: Reaction
@@ -414,8 +478,10 @@ def _unusable(offer: ClientKex, kex: str) -> Outcome | None:
             Reaction.UNCLEAR,
             f"the client accepts none of {', '.join(HOST_KEY_ALGORITHMS)}",
         )
-    if CIPHER not in offer.cipher_c2s:
-        return Outcome(Reaction.UNCLEAR, f"the client does not accept {CIPHER}")
+    if cipher_algorithm(offer.cipher_c2s) is None:
+        return Outcome(Reaction.UNCLEAR, f"the client accepts none of {', '.join(CIPHERS)}")
+    if MAC not in offer.mac_c2s and cipher_algorithm(offer.cipher_c2s) != "aes256-gcm@openssh.com":
+        return Outcome(Reaction.UNCLEAR, f"the client does not accept {MAC}")
     return None
 
 
@@ -424,6 +490,13 @@ def _describe(payload: bytes) -> str:
     if kind == MSG_DISCONNECT:
         return "the client decrypted under our key and then disconnected"
     return f"the client sent packet type {kind} encrypted under our key"
+
+
+def _counted(sock: socket.socket, seen: list[int]) -> bytes:
+    """One plaintext packet, counted towards the client's sequence number."""
+    payload = read_packet(sock)
+    seen[0] += 1
+    return payload
 
 
 def _stopped(exc: Exception) -> Outcome:
@@ -436,13 +509,18 @@ def _stopped(exc: Exception) -> Outcome:
     return Outcome(Reaction.ABORTED, f"the client dropped the connection: {exc}")
 
 
-def _until_newkeys(sock: socket.socket) -> Outcome | None:
-    """Read plaintext packets up to NEWKEYS; an outcome means it never came."""
+def _until_newkeys(sock: socket.socket, seen: list[int]) -> Outcome | None:
+    """Read plaintext packets up to NEWKEYS; an outcome means it never came.
+
+    ``seen`` ends up holding how many packets the client sent, which is the
+    sequence number its first encrypted packet carries.
+    """
     while True:
         try:
             payload = read_packet(sock)
         except (ProtocolError, OSError) as exc:
             return _stopped(exc)
+        seen[0] += 1
         kind = payload[0] if payload else 0
         if kind in (MSG_IGNORE, MSG_DEBUG, MSG_UNIMPLEMENTED):
             continue
@@ -453,13 +531,13 @@ def _until_newkeys(sock: socket.socket) -> Outcome | None:
         return Outcome(Reaction.UNCLEAR, f"the client sent packet type {kind} before NEWKEYS")
 
 
-def _read_reaction(sock: socket.socket, opener: _Opener) -> Outcome:
+def _read_reaction(sock: socket.socket, keyed: Callable[[int], Opener], seen: list[int]) -> Outcome:
     """What the client made of our reply: only our own keys can open its packet."""
-    stopped = _until_newkeys(sock)
+    stopped = _until_newkeys(sock, seen)
     if stopped is not None:
         return stopped
     try:
-        payload = _read_sealed(sock, opener)
+        payload = keyed(seen[0]).read(sock)
     except (ProtocolError, OSError) as exc:
         return _stopped(exc)
     except Exception:  # noqa: BLE001 - any AEAD failure means a different secret
@@ -479,16 +557,19 @@ def handshake(
     sock.sendall(IDENT + b"\r\n")
     client_ident = read_ident(sock)
 
+    # Every packet the client sends counts towards the sequence number its
+    # first encrypted packet carries, and the MAC covers that number.
+    seen = [0]
     server_kexinit = kexinit_payload(kex)
     sock.sendall(pack(server_kexinit))
-    offer = parse_kexinit(read_packet(sock))
+    offer = parse_kexinit(_counted(sock, seen))
     refused = _unusable(offer, kex)
     if refused is not None:
         return refused
     if offer.guess_follows and offer.kex[0] != kex:
-        read_packet(sock)  # a wrong guess: RFC 4253 says to drop that packet
+        _counted(sock, seen)  # a wrong guess: RFC 4253 says to drop that packet
 
-    payload = read_packet(sock)
+    payload = _counted(sock, seen)
     if not payload or payload[0] != MSG_KEX_HYBRID_INIT:
         kind = payload[0] if payload else 0
         return Outcome(Reaction.UNCLEAR, f"the client sent packet type {kind}, not a KEX init")
@@ -521,8 +602,6 @@ def handshake(
     )
     sock.sendall(pack(reply) + pack(bytes([MSG_NEWKEYS])))
 
-    opener = _Opener(
-        derive(kex, exchange.secret, hashed, b"C", _KEY_BYTES),
-        derive(kex, exchange.secret, hashed, b"A", _IV_BYTES),
-    )
-    return _read_reaction(sock, opener)
+    cipher = cipher_algorithm(offer.cipher_c2s)
+    assert cipher is not None  # noqa: S101 - _unusable already rejected an empty list
+    return _read_reaction(sock, partial(opener, kex, cipher, exchange.secret, hashed), seen)
