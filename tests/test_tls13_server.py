@@ -9,6 +9,7 @@ from pqlatte import client_fo, fo
 from pqlatte.client_fo import Reaction
 from pqlatte.engines import tls13_server as server
 from pqlatte.engines.tls13_server import ProtocolError
+from tests.client_hello import NAMES
 
 PRIVATE: dict[int, type[mlkem.MLKEM768PrivateKey] | type[mlkem.MLKEM1024PrivateKey]] = {
     768: mlkem.MLKEM768PrivateKey,
@@ -78,6 +79,11 @@ def test_known_groups_and_offsets() -> None:
     assert server.ml_kem_offset("SecP384r1MLKEM1024") == 97
     with pytest.raises(ValueError, match="not a hybrid"):
         server.code_point("X25519")
+
+
+def test_code_points_agree_with_the_table_the_tests_read_hellos_with() -> None:
+    for group in server.groups():
+        assert NAMES[server.code_point(group)] == group
 
 
 def test_parse_reads_what_a_client_sent() -> None:

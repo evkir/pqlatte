@@ -38,6 +38,7 @@ class Surface(StrEnum):
     SSH = "ssh"
     KEM = "kem"
     SIGNATURE = "signature"
+    TLS_CLIENT = "tls-client"
     WEB3 = "web3"  # reserved for v0.2
 
 
@@ -47,6 +48,12 @@ LIBRARY_SURFACES = {
     Surface.KEM: targets.KEM_PREFIX,
     Surface.SIGNATURE: targets.SIGNATURE_PREFIX,
 }
+
+# Surfaces whose target is an endpoint we listen on, so the peer under test is
+# whoever connects. The scope still has to allow the address we bind.
+LISTENING_SURFACES = {Surface.TLS_CLIENT: targets.CLIENT_PREFIX}
+
+_PREFIXED = LIBRARY_SURFACES | LISTENING_SURFACES
 
 
 class PackInfo(BaseModel):
@@ -110,11 +117,13 @@ class AttackPack(ABC):
 
     @classmethod
     def accepts(cls, target: str) -> bool:
-        """Library packs take their surface's harness targets, the others network targets."""
-        prefixes = tuple(p for s, p in LIBRARY_SURFACES.items() if s in cls.info.surfaces)
+        """Each surface takes the targets that name it: a harness, an endpoint to
+        listen on, or a server to reach.
+        """
+        prefixes = tuple(p for s, p in _PREFIXED.items() if s in cls.info.surfaces)
         if prefixes:
             return target.startswith(prefixes)
-        if targets.is_harness(target):
+        if targets.is_harness(target) or targets.is_client(target):
             return False
         return cls.starttls or targets.starttls(target) is None
 
