@@ -386,6 +386,44 @@ services:
         WOLFSSL_COMMIT: 1d363f3adceba9d1478230ede476a37b0dcdef24
         WOLFSSL_CONFIGURE: ""
 
+  # --- SSH clients under test: ssh-client-rejection listens and they connect.
+
+  # The same CVE over SSH: wolfSSH 1.6.0 decapsulates with whatever wolfSSL it
+  # was built against, so on 5.9.1 with AVX2 its mlkem1024nistp384-sha384 key
+  # exchange takes a ciphertext changed in the tail.
+  ssh-client-wolfssh-5.9.1-avx2:
+    <<: *hardening
+    profiles: [clients]
+    image: pqlatte-lab/wolfssh:1.6.0-wolfssl-5.9.1-avx2
+    build:
+      context: ./ssh-wolfssh
+      args:
+        WOLFSSL_REF: v5.9.1-stable
+        WOLFSSL_COMMIT: 1d363f3adceba9d1478230ede476a37b0dcdef24
+        WOLFSSL_CONFIGURE: --enable-intelasm
+
+  # Same release, generic C compare: not affected. The code path decides.
+  ssh-client-wolfssh-5.9.1-c:
+    <<: *hardening
+    profiles: [clients]
+    image: pqlatte-lab/wolfssh:1.6.0-wolfssl-5.9.1-c
+    build:
+      context: ./ssh-wolfssh
+      args:
+        WOLFSSL_REF: v5.9.1-stable
+        WOLFSSL_COMMIT: 1d363f3adceba9d1478230ede476a37b0dcdef24
+        WOLFSSL_CONFIGURE: ""
+
+  # The fixed release, AVX2 again: the comparison covers the whole ciphertext.
+  ssh-client-wolfssh-5.9.6:
+    <<: *hardening
+    profiles: [clients]
+    image: pqlatte-lab/wolfssh:1.6.0-wolfssl-5.9.6
+    build:
+      context: ./ssh-wolfssh
+      args:
+        WOLFSSL_CONFIGURE: --enable-intelasm
+
   # RUSTSEC-2026-0290: pqc_kyber 0.7.1 (Kyber round 3, Kyber-768 only), AVX2
   # backend with a no-op cmov, so no mutated ciphertext is ever rejected.
   # Harness images: run by the mlkem-implicit-rejection pack via `docker run -i`.
