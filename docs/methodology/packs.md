@@ -256,6 +256,34 @@ key exchange per kind of host key to learn the size of RSA keys.
 A name the pack does not know, or a host key it did not receive, does not pass. An `ssh`
 built without OpenSSL cannot check RSA and ECDSA host keys.
 
+## ssh-client-rejection
+
+**Question.** Does an SSH client reject an ML-KEM ciphertext that cannot re-encrypt to itself?
+
+**Method.** The hybrid key exchanges of [RFC 10042](https://www.rfc-editor.org/rfc/rfc10042.html)
+have the server encapsulate, so in SSH too the client is the peer that decapsulates. The pack
+listens on `client:<address>:<port>` and answers one control key exchange and one per probe,
+with the same `c2` probes as
+[tls-client-rejection](#tls-client-rejection). The shared secret goes into the exchange hash
+the server signs, so a correct client derives `J(z‖c)`, computes a different hash and refuses
+the signature. A client that skipped the re-encryption check agrees with the server and sends
+its first encrypted packet.
+
+The host key is thrown away and never has to be trusted for a correct client to abort, but an
+untrusted host key makes it abort too, which is why the control exchange comes first: if that
+does not finish, nothing is claimed. The engine speaks `ssh-ed25519` and
+`ecdsa-sha2-nistp256`, `aes256-gcm@openssh.com`, and the three key exchanges of RFC 10042.
+
+**Vulnerabilities.** A client that sends an encrypted packet after a probe: high. Same shape
+as [tls-client-rejection](#tls-client-rejection), and the same CVE-2026-10097 reaches it
+through `mlkem1024nistp384-sha384`, the only one of the three that uses ML-KEM-1024.
+
+**Not checked.** Only the accepted case, as with the TLS pack: a client that answers with a
+key of its own aborts exactly like a correct one, and only
+[mlkem-implicit-rejection](#mlkem-implicit-rejection) separates those. Only clients that
+offer the key exchange under test and accept one of the host key algorithms above. Nothing is
+retried, so a client that stops connecting leaves the check unclear rather than passed.
+
 ## mlkem-implicit-rejection
 
 **Question.** Does a changed ciphertext always give the rejection key?

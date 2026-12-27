@@ -4,6 +4,13 @@ Interfaces may change in any 0.x release; what changed is listed here.
 
 ## Unreleased
 
+- New pack `ssh-client-rejection`: the same question over SSH, where the hybrid key
+  exchanges of RFC 10042 also have the server encapsulate. The shared secret goes into the
+  exchange hash the server signs, so a client that rejects correctly cannot verify that
+  signature. wolfSSH 1.6.0 on wolfSSL 5.9.1 with AVX2 accepts a ciphertext changed at byte
+  1544 or 1567 of `mlkem1024nistp384-sha384`; the same release on the C path and 5.9.6
+  reject all eight probes. See
+  [the pack](https://github.com/evkir/pqlatte/blob/main/docs/methodology/packs.md#ssh-client-rejection).
 - New pack `tls-client-rejection`, and with it a target that listens:
   `client:<address>:<port>`. It asks a TLS client whether it rejects an ML-KEM ciphertext
   that cannot re-encrypt to itself, which is what FIPS 203 requires. wolfSSL 5.9.1 built with

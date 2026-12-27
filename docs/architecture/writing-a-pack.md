@@ -39,8 +39,9 @@ class MyPack(AttackPack):
 | `starttls` | `False` | if true, it also gets targets such as `smtp://host`; its engine must heed `NetworkEngine.starttls` |
 
 The surface decides which targets the pack gets: `KEM` takes `harness:<command>`,
-`SIGNATURE` takes `sig-harness:<command>`, `TLS_CLIENT` takes `client:<address>:<port>`
-and listens for whoever connects, `TLS` and `SSH` take network targets.
+`SIGNATURE` takes `sig-harness:<command>`, `TLS_CLIENT` and `SSH_CLIENT` take
+`client:<address>:<port>` and listen for whoever connects, `TLS` and `SSH` take network
+targets.
 
 ## 2. Write `run`
 

@@ -39,6 +39,7 @@ class Surface(StrEnum):
     KEM = "kem"
     SIGNATURE = "signature"
     TLS_CLIENT = "tls-client"
+    SSH_CLIENT = "ssh-client"
     WEB3 = "web3"  # reserved for v0.2
 
 
@@ -51,7 +52,10 @@ LIBRARY_SURFACES = {
 
 # Surfaces whose target is an endpoint we listen on, so the peer under test is
 # whoever connects. The scope still has to allow the address we bind.
-LISTENING_SURFACES = {Surface.TLS_CLIENT: targets.CLIENT_PREFIX}
+LISTENING_SURFACES = {
+    Surface.TLS_CLIENT: targets.CLIENT_PREFIX,
+    Surface.SSH_CLIENT: targets.CLIENT_PREFIX,
+}
 
 _PREFIXED = LIBRARY_SURFACES | LISTENING_SURFACES
 
