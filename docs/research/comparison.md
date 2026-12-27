@@ -1,8 +1,8 @@
 # Comparison with other tools
 
-**As of 2026-12-26 for pqprobe, KEMtrail, kemprobe, pqscan, kvant, pqc-readiness, pq-doctor,
-qryx, Qertain and quantum-vendor-check. The others were read on 2026-12-23 or 2026-12-24 and
-had no newer release on 2026-12-26.**
+**As of 2026-12-27 for pqassay, 2026-12-26 for pqprobe, KEMtrail, kemprobe, pqscan, kvant,
+pqc-readiness, pq-doctor, qryx, Qertain and quantum-vendor-check. The others were read on
+2026-12-23 or 2026-12-24 and had no newer release on 2026-12-26.**
 Read from each project's own pages, linked below, and for the tools marked with ¹ from
 parts of their published source code as well. We did not run the other tools. "Not mentioned" and "not seen" mean just that: what we read does not say so.
 Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
@@ -32,6 +32,23 @@ depends on the client: [arXiv 2609.07849](https://arxiv.org/abs/2609.07849) and
 [arXiv 2612.05462](https://arxiv.org/pdf/2612.05462), which tests four TLS scanners against
 a lab with known answers. PQLatte's [score in that lab](securagen-lab.md) is no better than
 that of sslscan 2.2.4 and SSLyze 7.0.0 on the questions they were scored on.
+
+## Clients
+
+A client decides as much as a server: which groups it offers, whether it falls back to
+classical, and whether it checks what it is sent. One other tool tests clients.
+
+| | How the client is reached | What is sent that is not honest | Falls back, retries, middleboxes |
+|---|---|---|---|
+| **PQLatte** | `client:<address>:<port>`, TLS 1.3 or SSH 2.0 server of our own | an ML-KEM ciphertext of the right length whose `c2` has one bit flipped: it still decrypts, so only the re-encryption check of FIPS 203 can catch it | no |
+| [pqassay](https://github.com/roei10101/pqproof)¹ 0.4.0 | your client is built from a Dockerfile and connects to its reference servers | a ciphertext one byte short and an all-zero X25519 key, which RFC 8446 has the client reject by its length | yes: classical fallback, no classical retry after a failed handshake, two middlebox personas, QUIC and gRPC |
+
+The two ask different questions. A short ciphertext is refused while it is being parsed;
+ours parses, decrypts and passes the decoder, so a client only fails it by re-encrypting and
+comparing. pqassay's own documentation says that an honest handshake never carries "a
+modified ciphertext that needs implicit rejection" and offers it as a known-answer test
+against the code instead, which needs the library. Over the wire, we did not find this
+question anywhere else.
 
 ## Libraries
 
@@ -114,6 +131,10 @@ verify them with OpenSSL and `jq` alone.
   QU.I.R.K. covers cloud services and containers. kvant probes QUIC and IKEv2 and reads source
   code, keys and container images. pqscan probes IKEv2 and can ask whether a certificate was
   revoked.
+- **Clients**: pqassay tests an application in both roles against OpenSSL 3.0, 3.5 and 4.1,
+  Go, rustls, Java 21 and 27, BoringSSL, OpenSSH 10.2 and 8.9, Dropbear, PuTTY and libssh,
+  and checks fallback, retries after a failed handshake, middleboxes, QUIC and gRPC. Our two
+  client packs ask one question each.
 - **The host**: pqc-readiness reads the TLS settings of server programs, observes what the
   installed clients offer, and sums up a fleet. PQLatte looks at one running TLS server at a time.
 - **Standards**: pqscan maps its findings to controls of the Australian ISM and the Saudi
@@ -134,6 +155,9 @@ In the pages we read, no other tool has these:
 - a verdict **range over the offers of real clients on both TLS and SSH** (seven clients on
   TLS, two OpenSSH generations on SSH), where each result is a handshake of its own and not
   derived from what the server lists,
+- asking a **TLS or SSH client** for the **implicit rejection of FIPS 203** with a ciphertext
+  of the right length that still decrypts, which needs no access to the client's code and no
+  certificate it trusts,
 - a verdict on **one running server** that joins its handshakes with a test of **the very
   library file its process has loaded**,
 - the **exact rejection key** demanded at **every byte** of an ML-KEM ciphertext,
