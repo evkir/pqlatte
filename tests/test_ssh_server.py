@@ -132,10 +132,20 @@ def test_host_keys_are_made_once_and_kept() -> None:
         keys.get("ssh-rsa")
 
 
-def test_the_host_key_algorithm_is_the_first_one_both_sides_have() -> None:
-    assert server.host_key_algorithm(("ecdsa-sha2-nistp256", "ssh-ed25519")) == "ssh-ed25519"
-    assert server.host_key_algorithm(("ecdsa-sha2-nistp256",)) == "ecdsa-sha2-nistp256"
+def test_the_host_key_algorithm_is_the_clients_first_choice_we_have() -> None:
+    # The client's order decides, not ours: Go's x/crypto/ssh checks it.
+    assert server.host_key_algorithm(("ecdsa-sha2-nistp256", "ssh-ed25519")) == (
+        "ecdsa-sha2-nistp256"
+    )
+    assert server.host_key_algorithm(("ssh-ed25519", "ecdsa-sha2-nistp256")) == "ssh-ed25519"
+    assert server.host_key_algorithm(("ssh-rsa", "ecdsa-sha2-nistp256")) == "ecdsa-sha2-nistp256"
     assert server.host_key_algorithm(("ssh-rsa",)) is None
+
+
+def test_the_signature_algorithm_matches_the_one_the_client_chose() -> None:
+    outcome, failure = _run(host_keys="ecdsa-sha2-nistp256,ssh-ed25519")
+    assert outcome.reaction is Reaction.FINISHED
+    assert failure is None
 
 
 def test_a_packet_survives_the_round_trip() -> None:

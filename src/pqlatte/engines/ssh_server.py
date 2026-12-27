@@ -173,8 +173,13 @@ def _signature_blob(algorithm: str, key: HostKey, exchange_hash: bytes) -> bytes
 
 
 def host_key_algorithm(offered: tuple[str, ...]) -> str | None:
-    """The first algorithm we can sign with that this client accepts."""
-    return next((x for x in HOST_KEY_ALGORITHMS if x in offered), None)
+    """The client's first choice that we can sign with.
+
+    RFC 4253 section 7.1 gives the order to the client, and clients check it:
+    Go's x/crypto/ssh refuses a signature whose algorithm is not the one its
+    own list chose, even when it would accept that algorithm elsewhere.
+    """
+    return next((x for x in offered if x in HOST_KEY_ALGORITHMS), None)
 
 
 def kexinit_payload(kex: str) -> bytes:

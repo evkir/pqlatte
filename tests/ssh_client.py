@@ -83,8 +83,16 @@ class Client:
         assert chosen is not None
         return key.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(chosen, peer))
 
+    def _chosen(self) -> str:
+        """The host key algorithm our own list picks, as RFC 4253 section 7.1 says."""
+        return self.host_keys.split(",")[0]
+
     def _verify(self, blob: bytes, signature: bytes, exchange: bytes) -> bool:
         name, at = _take(blob, 0)
+        # Go's x/crypto/ssh refuses a signature under another algorithm; so do we.
+        if name.decode() != self._chosen() or _take(signature, 0)[0] != name:
+            self.failure = "wrong signature algorithm"
+            return False
         if name == b"ssh-ed25519":
             raw, _ = _take(blob, at)
             inner, _ = _take(signature, len(name) + 4)
