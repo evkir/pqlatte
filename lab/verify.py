@@ -150,6 +150,12 @@ def listening(port: int, deadline: float) -> bool:
     return False
 
 
+def client_hint(done: subprocess.CompletedProcess[str]) -> str:
+    """The client's first complaint, so a missing image or a dead container is visible."""
+    lines = [x.strip() for x in (done.stderr or done.stdout or "").splitlines() if x.strip()]
+    return lines[0][:200] if lines else "(said nothing)"
+
+
 def serve_once(pack: type[Any], port: int, profiles: list[str], out: list[PackRun]) -> None:
     out.append(run_pack(pack, f"client:127.0.0.1:{port}", profiles, 60))
 
@@ -162,6 +168,7 @@ def verify_client(suite: dict[str, Any]) -> int:
     pack = load_packs().packs[suite["pack"]]
     failures = 0
     for target, spec in suite["targets"].items():
+        before = failures
         port = free_port()
         runs: list[PackRun] = []
         thread = threading.Thread(target=serve_once, args=(pack, port, spec["profiles"], runs))
@@ -172,9 +179,12 @@ def verify_client(suite: dict[str, Any]) -> int:
             failures += 1
             continue
         argv = [x.format(port=port, image=spec["image"]) for x in suite["client"]]
+        last = None
         for _ in range(suite["connections"]):
             # A probed handshake fails on purpose, so the exit code says nothing.
-            subprocess.run(argv, capture_output=True, timeout=120, check=False)  # noqa: S603
+            last = subprocess.run(  # noqa: S603
+                argv, capture_output=True, text=True, timeout=120, check=False
+            )
         thread.join(120)
         if not runs:
             print(f"BAD {target:<26} the pack did not finish")
@@ -196,6 +206,8 @@ def verify_client(suite: dict[str, Any]) -> int:
         failures += not good
         hint = "" if good else f"  want {spec['vulnerabilities']}"
         print(f"{'ok ' if good else 'BAD'} {target:<26} vulnerabilities={ids}{hint}")
+        if failures > before and last is not None:
+            print(f"    client exit={last.returncode} {client_hint(last)}")
     return failures
 
 
