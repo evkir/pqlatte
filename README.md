@@ -128,6 +128,7 @@ sig-harness:python examples/harness/pyca_harness.py sig	mldsa-wycheproof	passed	
 | `tls-pq-negotiation` | TLS server | Do Chrome, Firefox, Go, OpenSSL and Java get ML-KEM by default, or is it only supported? |
 | `tls-key-share-checks` | TLS server, only with `-p` | Are malformed hybrid key shares refused? |
 | `tls-server-library` | TLS server on this machine, only with `-p` | Does the OpenSSL that this very process has loaded compute ML-KEM correctly? |
+| `tls-client-rejection` | TLS client, only with `-p` | Does the client reject an ML-KEM ciphertext that cannot re-encrypt to itself? |
 | `tls-x509` | TLS server | Which certificates do RSA, ECC and ML-DSA clients get, and is any weak? |
 | `tls-inventory` | TLS server | Which versions, cipher suites and TLS 1.3 groups are accepted? |
 | `ssh-pq-kex` | SSH server | Do newer and older OpenSSH clients both get a post-quantum key exchange? |

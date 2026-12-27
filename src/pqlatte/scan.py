@@ -42,8 +42,9 @@ def _refusal(
         return None  # a local program, no network target to authorize
     if scope is None:
         return "network targets need a scope file"
+    read = targets.client_bind if targets.is_client(target) else targets.parse_target
     try:
-        host, port = targets.parse_target(target, cls.default_port or 0)
+        host, port = read(target, cls.default_port or 0)
     except ValueError as exc:
         return str(exc)
     if not port:
@@ -88,7 +89,7 @@ def plan_scan(  # noqa: PLR0913 - the scan's options
             else:
                 denied.append(Skipped(pack=name, target=target, reason=reason))
         runs += allowed
-        if allowed and not targets.is_harness(target):
+        if allowed and not targets.is_harness(target) and not targets.is_client(target):
             found = lookup.seen(targets.parse_target(target, 0)[0])
             if found:
                 addresses[target] = found

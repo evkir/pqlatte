@@ -64,6 +64,21 @@ class AbsentPack(AttackPack):
             )
 
 
+class ClientPack(AttackPack):
+    """Listening pack: its target is an endpoint, its peer whoever connects."""
+
+    info = PackInfo(
+        name="client",
+        version="0.1.0",
+        summary="listens",
+        surfaces=frozenset({Surface.TLS_CLIENT}),
+    )
+    default_port: ClassVar[int | None] = 4433
+
+    def run(self, ctx: RunContext) -> Iterable[Finding]:
+        return []
+
+
 class KemPack(AttackPack):
     """Implementation pack: one passed check, or a failed one plus a vulnerability."""
 

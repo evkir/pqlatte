@@ -47,7 +47,7 @@ jobs:
           activate-environment: true
       - run: uv pip install -e ".[dev]"
       - name: Build targets
-        run: docker compose -f lab/compose.yaml --profile kem --profile tools build
+        run: docker compose -f lab/compose.yaml --profile kem --profile tools --profile clients build
       - name: Start targets
         run: LAB_UID=$(id -u) LAB_GID=$(id -g) docker compose -f lab/compose.yaml up -d --wait --wait-timeout 120
       - name: Verify against ground truth

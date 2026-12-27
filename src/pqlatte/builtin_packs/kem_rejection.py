@@ -9,8 +9,11 @@ An error instead of a key is reported as a weakness of its own, with low
 severity: it breaks FIPS 203 and tells the caller that the ciphertext was
 changed, but it gives away no key and the pack shows no attack.
 
-This is a library test: TLS and SSH clients decapsulate with ephemeral keys,
-so the same property cannot be observed over the network.
+This is a library test. Over the network a client can be asked the same
+question, and ephemeral keys are no obstacle because detecting the broken
+check needs one handshake rather than a static key and many queries; but the
+wire shows only whether the client reached the honest key, so a wrong
+rejection value stays invisible there. See the pack tls-client-rejection.
 
 Target: ``harness:<command>`` for a program speaking pqlatte-kem-harness/1.
 Peer profiles pick the parameter sets; a set the harness refuses (``err``)

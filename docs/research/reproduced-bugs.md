@@ -9,6 +9,7 @@ version that must pass.
 |---|---|---|---|
 | [CVE-2026-2673](https://osv.dev/vulnerability/CVE-2026-2673) | OpenSSL 3.5.0 to 3.5.5, 3.6.0 and 3.6.1 | `tls-pq-negotiation` | 3.5.5 with a group list built from `DEFAULT` is `supported..negotiated`; 3.5.10 with the same list is `negotiated..negotiated` |
 | [CVE-2026-10097](https://osv.dev/vulnerability/CVE-2026-10097) | wolfSSL 5.7.0 to 5.9.1, AVX2, ML-KEM-1024 | `mlkem-implicit-rejection`, `mlkem-wycheproof` | 23 changed ciphertexts give the original key, all in bytes 1537 to 1567; the C build of the same version passes |
+| The same CVE, from outside | wolfSSL 5.7.0 to 5.9.1, AVX2, as a TLS **client** | `tls-client-rejection` | the client finishes the handshake after a ciphertext changed at byte 1544 or 1567 and aborts for the six probes below 1536; the C build of the same version, 5.9.6 and OpenSSL 3.5.10 abort for all eight |
 | [RUSTSEC-2026-0290](https://rustsec.org/advisories/RUSTSEC-2026-0290.html) | pqc_kyber 0.7.1 with the `avx2` feature | `mlkem-implicit-rejection` | none of the 1088 changed ciphertexts gives the rejection key |
 | [CVE-2026-24850](https://osv.dev/vulnerability/CVE-2026-24850) | RustCrypto ml-dsa 0.0.4 to 0.1.0-rc.3 | `mldsa-wycheproof` | a signature with a repeated hint is accepted |
 | [GHSA-h37v-hp6w-2pp8](https://osv.dev/vulnerability/GHSA-h37v-hp6w-2pp8) | RustCrypto ml-dsa up to 0.1.0-rc.4 | `mldsa-wycheproof` | a valid signature is refused |
@@ -16,6 +17,13 @@ version that must pass.
 
 The affected versions of the first five are those of the linked advisories. The lab runs
 one affected version of each.
+
+CVE-2026-10097 appears twice on purpose. The first row is the library test, which needs the
+library and a harness around it. The second is the same bug seen through a TLS handshake
+against the client that uses it, with no access to its code and no certificate it has to
+trust, which is what reaches a client that ships as a binary. The wire sees less: it shows
+that the changed ciphertext was taken, not which key came out, so pqc_kyber's broken
+rejection (the row below) stays invisible there.
 
 ## See for yourself
 

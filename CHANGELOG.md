@@ -4,6 +4,17 @@ Interfaces may change in any 0.x release; what changed is listed here.
 
 ## Unreleased
 
+- New pack `tls-client-rejection`, and with it a target that listens:
+  `client:<address>:<port>`. It asks a TLS client whether it rejects an ML-KEM ciphertext
+  that cannot re-encrypt to itself, which is what FIPS 203 requires. wolfSSL 5.9.1 built with
+  AVX2 takes such a ciphertext and finishes the handshake; the same release on the C path,
+  5.9.6 and OpenSSL 3.5.10 abort. That is CVE-2026-10097 seen from outside the client, with
+  no access to its library. See
+  [the pack](https://github.com/evkir/pqlatte/blob/main/docs/methodology/packs.md#tls-client-rejection).
+- The claim that implicit rejection cannot be checked over the network was too strong and is
+  corrected in the docs: recovering a key needs a static key and many queries, detecting the
+  missing check needs one handshake. Telling a wrong rejection value from the honest key
+  stays a job for `mlkem-implicit-rejection`.
 - `claims draft` makes fewer wrong suggestions: it no longer reads the description of one
   option as what the server does, and it reads "before TLS 1.0" and "only TLS 1.2 and TLS 1.3
   are enabled" right. It also finds "negotiates a hybrid with every client that offers one".

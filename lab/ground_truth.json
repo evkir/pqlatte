@@ -863,6 +863,51 @@
           }
         }
       }
+    },
+    "tls-client-rejection": {
+      "mode": "client",
+      "pack": "tls-client-rejection",
+      "requires": "cpu avx2=1",
+      "connections": 9,
+      "client": [
+        "docker", "run", "--rm", "--network", "host", "--entrypoint", "./client",
+        "{image}", "-h", "127.0.0.1", "-p", "{port}", "-v", "4", "-d",
+        "--pqc", "SecP384r1MLKEM1024"
+      ],
+      "targets": {
+        "tls-client-wolfssl-5.9.1-avx2": {
+          "image": "pqlatte-lab/wolfssl-tls:5.9.1-avx2",
+          "profiles": [
+            "SecP384r1MLKEM1024"
+          ],
+          "expect": {
+            "SecP384r1MLKEM1024": "failed control=finished checked=8 accepted=2[1544..1567]"
+          },
+          "vulnerabilities": [
+            "mlkem-client-rejection"
+          ]
+        },
+        "tls-client-wolfssl-5.9.1-c": {
+          "image": "pqlatte-lab/wolfssl-tls:5.9.1-c",
+          "profiles": [
+            "SecP384r1MLKEM1024"
+          ],
+          "expect": {
+            "SecP384r1MLKEM1024": "passed control=finished checked=8 accepted=0"
+          },
+          "vulnerabilities": []
+        },
+        "tls-client-wolfssl-5.9.6": {
+          "image": "pqlatte-lab/wolfssl-tls:5.9.6",
+          "profiles": [
+            "SecP384r1MLKEM1024"
+          ],
+          "expect": {
+            "SecP384r1MLKEM1024": "passed control=finished checked=8 accepted=0"
+          },
+          "vulnerabilities": []
+        }
+      }
     }
   }
 }

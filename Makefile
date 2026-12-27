@@ -41,7 +41,7 @@ test: ## pytest with coverage
 check: lint test ## Everything the commit gate runs
 
 build: ## Build all lab images (targets, KEM probes, clients)
-	$(COMPOSE) --profile kem --profile tools build
+	$(COMPOSE) --profile kem --profile tools --profile clients build
 
 up: doctor build ## Build and start the lab, then verify it against ground truth
 	$(COMPOSE) up -d --wait

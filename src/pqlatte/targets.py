@@ -3,6 +3,9 @@
 Network targets: ``host``, ``host:port``, ``[v6]:port`` or a bare IPv6. A protocol in
 front, as in ``smtp://host:25``, says that the connection begins without TLS and
 that TLS is asked for in that protocol (STARTTLS).
+Client targets: ``client:<address>:<port>`` names an endpoint to listen on, for
+a pack that tests whoever connects to it rather than a server it reaches. The
+address is taken literally, never resolved, and the scope file has to allow it.
 Harness targets: a local program that speaks a harness protocol for a library
 under test. ``harness:<command>`` tests a KEM (pqlatte.engines.kem_harness),
 ``sig-harness:<command>`` a signature scheme (pqlatte.engines.sig_harness).
@@ -15,6 +18,7 @@ import shlex
 
 KEM_PREFIX = "harness:"
 SIGNATURE_PREFIX = "sig-harness:"
+CLIENT_PREFIX = "client:"
 # Protocols that switch to TLS on request, and their usual port.
 STARTTLS_PORTS = {
     "ftp": 21,
@@ -30,6 +34,20 @@ STARTTLS_PORTS = {
 # (max_connect_errors). MySQL documents the same, MySQL 9.7 did not do it in our test. It
 # hits whatever else connects from there, so a scan has to be allowed as active.
 DISTURBED = frozenset({"mysql"})
+
+
+def is_client(target: str) -> bool:
+    return target.startswith(CLIENT_PREFIX)
+
+
+def client_bind(target: str, default_port: int) -> tuple[str, int]:
+    """Address and port a listening pack binds, from a ``client:`` target."""
+    if not is_client(target):
+        raise ValueError(f"not a client target: {target}")
+    rest = target[len(CLIENT_PREFIX) :]
+    if not rest:
+        raise ValueError("a client target needs an address to listen on")
+    return parse_target(rest, default_port)
 
 
 def is_harness(target: str) -> bool:
