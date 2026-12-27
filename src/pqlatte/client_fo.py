@@ -48,6 +48,14 @@ GROUPS: dict[str, int] = {
     "MLKEM1024": 1024,
 }
 
+# Hybrid SSH key exchanges of RFC 10042, which carry the ML-KEM ciphertext in
+# the server's reply, and the level each one uses.
+KEX: dict[str, int] = {
+    "mlkem768x25519-sha256": 768,
+    "mlkem768nistp256-sha256": 768,
+    "mlkem1024nistp384-sha384": 1024,
+}
+
 # Coefficients per polynomial (FIPS 203: n = 256).
 COEFFICIENTS = 256
 
@@ -115,7 +123,7 @@ class ClientScan(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    group: str
+    group: str  # a TLS group, or the name of an SSH key exchange
     level: int
     control: Reaction
     results: tuple[Probe, ...] = ()
@@ -151,11 +159,12 @@ class ClientScan(BaseModel):
         return fo.display_name(fo.Scheme.MLKEM, self.level)
 
 
-def level_of(group: str) -> int:
-    try:
-        return GROUPS[group]
-    except KeyError:
-        raise ValueError(f"group {group} carries no ML-KEM ciphertext") from None
+def level_of(mechanism: str) -> int:
+    """The ML-KEM level of a TLS group or an SSH key exchange."""
+    level = GROUPS.get(mechanism) or KEX.get(mechanism)
+    if level is None:
+        raise ValueError(f"group {mechanism} carries no ML-KEM ciphertext")
+    return level
 
 
 def _span(found: tuple[int, ...]) -> str:

@@ -73,8 +73,13 @@ def test_probes_rejects_an_impossible_count(count: int) -> None:
 def test_level_of_known_and_unknown_groups() -> None:
     assert client_fo.level_of("X25519MLKEM768") == 768
     assert client_fo.level_of("SecP384r1MLKEM1024") == 1024
+    # The SSH key exchanges of RFC 10042 carry one too.
+    assert client_fo.level_of("mlkem768x25519-sha256") == 768
+    assert client_fo.level_of("mlkem1024nistp384-sha384") == 1024
     with pytest.raises(ValueError, match="no ML-KEM ciphertext"):
         client_fo.level_of("X25519")
+    with pytest.raises(ValueError, match="carries no ML-KEM ciphertext"):
+        client_fo.level_of("curve25519-sha256")
 
 
 def _scan(control: Reaction, *results: Probe, group: str = "X25519MLKEM768") -> ClientScan:
