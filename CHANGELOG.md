@@ -2,7 +2,12 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
-## Unreleased
+## 0.6.0 - 2026-12-27
+
+Clients can be tested, not only servers: PQLatte now listens and asks a TLS or SSH client
+whether it rejects an ML-KEM ciphertext that cannot re-encrypt to itself. A server's own
+library can be tested inside Alpine containers, and the documentation of popular servers and
+the answers of nine client families were measured and written down.
 
 - `ssh-client-rejection` follows the client's order when it picks the host key algorithm,
   as RFC 4253 section 7.1 says, instead of its own. Go's `x/crypto/ssh` refuses a signature
