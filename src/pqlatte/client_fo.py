@@ -1,0 +1,163 @@
+"""Implicit rejection observed over the wire, against a TLS client.
+
+In TLS 1.3 the server encapsulates to the client's ML-KEM key, so it is the
+client that decapsulates. Hand it a ciphertext of the right length whose
+re-encryption cannot match and a correct client derives ``J(z || c')``
+instead of the shared secret: its handshake keys differ from ours, so the
+handshake must fail. A client that skips the re-encryption check derives the
+honest key and finishes the handshake.
+
+The wire shows only whether the handshake finished, so this sees exactly the
+``accepted`` case of :mod:`pqlatte.rejection`: the check skipped *and* the
+mutated ciphertext still decrypting to the same message. A client that
+derives any other key aborts as well, so a wrong rejection formula is
+invisible here and only a library harness finds it. wolfSSL 5.7.0 to 5.9.1
+with AVX2 returns the original key, so it is visible; pqc_kyber 0.7.1 with
+``avx2`` returns another key, so it is not.
+
+Probes flip the lowest bit of one coefficient of ``c2``, the compressed
+second part of the ciphertext. That moves the coefficient by ``q / 2**dv``,
+well inside the ``q / 4`` the message decoder tolerates, so the decrypted
+message does not change. Measured against a reference FIPS 203 decrypt on
+2026-12-27: the message survived every one of 768 such probes for ML-KEM-768
+and all 768 for ML-KEM-1024, over three key pairs each. ``c1`` is left alone:
+a flip there changed the message too often to be a reliable probe.
+
+Unlike recovering a key, detecting the broken check needs no static key and
+no more than one handshake per probe, so the client's ephemeral key is not an
+obstacle.
+"""
+
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from pqlatte import fo
+
+# Compression widths per level: (du, dv) of FIPS 203, Table 2. c1 is
+# 32*du*k bytes and c2 is 32*dv bytes, with k the module rank.
+_WIDTHS: dict[int, tuple[int, int]] = {512: (10, 4), 768: (10, 4), 1024: (11, 5)}
+
+# Hybrid and pure groups that carry an ML-KEM ciphertext, and its level.
+GROUPS: dict[str, int] = {
+    "X25519MLKEM768": 768,
+    "SecP256r1MLKEM768": 768,
+    "SecP384r1MLKEM1024": 1024,
+    "MLKEM512": 512,
+    "MLKEM768": 768,
+    "MLKEM1024": 1024,
+}
+
+# Coefficients per polynomial (FIPS 203: n = 256).
+COEFFICIENTS = 256
+
+
+def widths(level: int) -> tuple[int, int]:
+    try:
+        return _WIDTHS[level]
+    except KeyError:
+        raise ValueError(f"unknown level {level}; expected one of {sorted(_WIDTHS)}") from None
+
+
+def c2_bytes(level: int) -> int:
+    """Length of the compressed second part of the ciphertext."""
+    return 32 * widths(level)[1]
+
+
+def c2_start(level: int) -> int:
+    """Offset of ``c2`` inside the ciphertext."""
+    return fo.CIPHERTEXT_BYTES[level] - c2_bytes(level)
+
+
+def coefficient_probe(level: int, index: int) -> tuple[int, int]:
+    """Byte position and mask of the lowest bit of coefficient ``index`` of ``c2``."""
+    if not 0 <= index < COEFFICIENTS:
+        raise ValueError(f"coefficient {index} outside 0..{COEFFICIENTS - 1}")
+    bit = index * widths(level)[1]
+    return c2_start(level) + bit // 8, 1 << (bit % 8)
+
+
+def probes(level: int, count: int) -> tuple[tuple[int, int], ...]:
+    """``count`` probes spread evenly over the coefficients of ``c2``."""
+    if not 1 <= count <= COEFFICIENTS:
+        raise ValueError(f"count must be 1..{COEFFICIENTS}, got {count}")
+    step = COEFFICIENTS // count
+    return tuple(coefficient_probe(level, i * step) for i in range(count))
+
+
+class Reaction(StrEnum):
+    """What the client did with the flight that carried the probe."""
+
+    FINISHED = "finished"  # handshake completed: the honest key was derived
+    ABORTED = "aborted"  # alert or close after our flight, as a correct client must
+    NO_PQ_SHARE = "no_pq_share"  # the ClientHello carried no ML-KEM key share
+    UNCLEAR = "unclear"  # timeout, or a failure before our flight
+
+
+class Probe(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    position: int = Field(ge=0)
+    mask: int = Field(ge=1, le=0xFF)
+    reaction: Reaction
+
+
+class ClientScan(BaseModel):
+    """One client, one group: the control handshake and every probe."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    group: str
+    level: int
+    control: Reaction
+    results: tuple[Probe, ...] = ()
+
+    @property
+    def usable(self) -> bool:
+        """The client completes an honest handshake with us, so probes mean something."""
+        return self.control is Reaction.FINISHED
+
+    @property
+    def accepted(self) -> tuple[int, ...]:
+        """Positions the client took as valid: implicit rejection is broken."""
+        return tuple(p.position for p in self.results if p.reaction is Reaction.FINISHED)
+
+    @property
+    def unclear(self) -> tuple[int, ...]:
+        return tuple(
+            p.position
+            for p in self.results
+            if p.reaction in (Reaction.UNCLEAR, Reaction.NO_PQ_SHARE)
+        )
+
+    @property
+    def checked(self) -> int:
+        return sum(1 for p in self.results if p.reaction in (Reaction.FINISHED, Reaction.ABORTED))
+
+    @property
+    def passed(self) -> bool:
+        return self.usable and self.checked > 0 and not self.accepted
+
+    @property
+    def name(self) -> str:
+        return fo.display_name(fo.Scheme.MLKEM, self.level)
+
+
+def level_of(group: str) -> int:
+    try:
+        return GROUPS[group]
+    except KeyError:
+        raise ValueError(f"group {group} carries no ML-KEM ciphertext") from None
+
+
+def _span(found: tuple[int, ...]) -> str:
+    return f"{len(found)}" + (f"[{found[0]}..{found[-1]}]" if found else "")
+
+
+def digest(scan: ClientScan) -> str:
+    """One stable line per scan, for ground truth: state, counts and spans."""
+    if not scan.usable:
+        return f"inconclusive control={scan.control}"
+    state = "passed" if scan.passed else "failed"
+    line = f"{state} control={scan.control} checked={scan.checked} accepted={_span(scan.accepted)}"
+    return line + (f" unclear={_span(scan.unclear)}" if scan.unclear else "")
