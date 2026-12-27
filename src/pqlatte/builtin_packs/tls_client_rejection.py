@@ -20,10 +20,11 @@ is what ``mlkem-implicit-rejection`` is for.
 import socket
 from collections.abc import Iterable, Iterator
 from contextlib import closing
+from functools import partial
 from typing import ClassVar
 
-from pqlatte import client_fo, targets
-from pqlatte.client_fo import ClientScan, Probe, Reaction
+from pqlatte import client_fo, client_probe, targets
+from pqlatte.client_fo import ClientScan, Reaction
 from pqlatte.engines import tls13_server
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
@@ -34,9 +35,6 @@ DEFAULT_PORT = 4433
 # Each probe costs the client one connection, so this stays small. Both ends
 # of c2 are covered, which is what reaches the tail wolfSSL AVX2 skips.
 PROBES = 8
-# The client reconnects once per probe, often straight away; a backlog of one
-# would refuse the next connection while we are still answering this one.
-BACKLOG = 8
 ENGINE = "pqlatte-tls13-server"
 
 __all__ = ["TlsClientRejectionPack", "digests"]
@@ -79,65 +77,29 @@ class TlsClientRejectionPack(AttackPack):
             allowed = ", ".join(sorted(known))
             raise ValueError(f"unknown peer profiles: {', '.join(unknown)} (use {allowed})")
         host, port = targets.client_bind(ctx.target, DEFAULT_PORT)
-        certificate = tls13_server.self_signed()
+        answer = partial(_answer, certificate=tls13_server.self_signed())
         failed: list[Evidence] = []
-        with closing(_listener(host, port, ctx.timeout_s)) as listener:
+        with closing(client_probe.listen(host, port, ctx.timeout_s)) as listener:
             for peer in ctx.peer_profiles:
-                evidence = _evidence(self._scan(listener, peer, ctx, certificate))
+                scan = client_probe.scan(listener, peer, ctx, answer, self._probes)
+                evidence = _evidence(scan)
                 yield evidence
                 if evidence.outcome is Outcome.FAILED:
                     failed.append(evidence)
         if failed:
             yield _vulnerability(ctx.target, failed)
 
-    def _scan(
-        self,
-        listener: socket.socket,
-        group: str,
-        ctx: RunContext,
-        certificate: tls13_server.Certificate,
-    ) -> ClientScan:
-        level = client_fo.level_of(group)
-        control = _one(listener, group, None, ctx, certificate)
-        results: list[Probe] = []
-        if control.reaction is Reaction.FINISHED:
-            for position, mask in client_fo.probes(level, self._probes):
-                outcome = _one(listener, group, (position, mask), ctx, certificate)
-                results.append(Probe(position=position, mask=mask, reaction=outcome.reaction))
-        return ClientScan(
-            group=group, level=level, control=control.reaction, results=tuple(results)
-        )
 
-
-def _listener(host: str, port: int, timeout_s: float) -> socket.socket:
-    family = socket.AF_INET6 if ":" in host else socket.AF_INET
-    sock = socket.socket(family, socket.SOCK_STREAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    sock.bind((host, port))
-    sock.listen(BACKLOG)
-    sock.settimeout(timeout_s)
-    return sock
-
-
-def _one(
-    listener: socket.socket,
+def _answer(
+    conn: socket.socket,
     group: str,
     probe: tuple[int, int] | None,
-    ctx: RunContext,
     certificate: tls13_server.Certificate,
-) -> tls13_server.Outcome:
-    """One connection from the client, answered once."""
-    ctx.before_connection()
+) -> Reaction:
     try:
-        conn, _ = listener.accept()
-    except OSError as exc:
-        return tls13_server.Outcome(Reaction.UNCLEAR, f"no client connected: {exc}")
-    conn.settimeout(ctx.timeout_s)
-    with closing(conn):
-        try:
-            return tls13_server.handshake(conn, group, probe, certificate)
-        except (tls13_server.ProtocolError, OSError) as exc:
-            return tls13_server.Outcome(Reaction.UNCLEAR, f"the handshake broke off: {exc}")
+        return tls13_server.handshake(conn, group, probe, certificate).reaction
+    except (tls13_server.ProtocolError, OSError):
+        return Reaction.UNCLEAR
 
 
 def _evidence(scan: ClientScan) -> Evidence:

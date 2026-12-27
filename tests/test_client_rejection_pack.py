@@ -179,16 +179,6 @@ def test_a_client_that_never_connects_leaves_the_check_unclear() -> None:
     assert "not checked" in evidence.summary
 
 
-def test_the_listener_binds_ipv6_when_the_address_is_ipv6() -> None:
-    try:
-        probe = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
-    except OSError:  # pragma: no cover - a host without IPv6
-        pytest.skip("this host has no IPv6")
-    probe.close()
-    with pack_module._listener("::1", 0, 1.0) as sock:
-        assert sock.family is socket.AF_INET6
-
-
 def _profiles() -> Iterator[str]:
     yield from TlsClientRejectionPack.default_profiles
 
