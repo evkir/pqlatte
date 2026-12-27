@@ -272,7 +272,9 @@ its first encrypted packet.
 The host key is thrown away and never has to be trusted for a correct client to abort, but an
 untrusted host key makes it abort too, which is why the control exchange comes first: if that
 does not finish, nothing is claimed. The engine speaks `ssh-ed25519` and
-`ecdsa-sha2-nistp256`, `aes256-gcm@openssh.com`, and the three key exchanges of RFC 10042.
+`ecdsa-sha2-nistp256`, `aes256-gcm@openssh.com` and `aes256-ctr` with `hmac-sha2-256`
+(Dropbear ships without GCM), and the three key exchanges of RFC 10042. The client's own
+order decides each choice, as RFC 4253 section 7.1 says.
 
 **Vulnerabilities.** A client that sends an encrypted packet after a probe: high. Same shape
 as [tls-client-rejection](#tls-client-rejection), and the same CVE-2026-10097 reaches it

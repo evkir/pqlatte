@@ -23,6 +23,7 @@ def _run(
     broken: bool = False,
     probe: tuple[int, int] | None = None,
     host_keys: str | None = None,
+    cipher: str = server.CIPHERS[0],
     timeout: float = 20.0,
 ) -> tuple[server.Outcome, str | None]:
     """One key exchange between the engine and the test client."""
@@ -32,7 +33,7 @@ def _run(
     outcome: list[server.Outcome] = []
     thread = threading.Thread(target=lambda: outcome.append(server.handshake(ours, kex, probe)))
     thread.start()
-    client = ssh_client.Client(kex, broken=broken, host_keys=host_keys)
+    client = ssh_client.Client(kex, broken=broken, host_keys=host_keys, cipher=cipher)
     try:
         client.run(theirs)
     except (ProtocolError, OSError) as exc:  # pragma: no cover - only on a broken run
@@ -80,6 +81,30 @@ def test_a_client_that_skips_the_re_encryption_check_is_caught(kex: str) -> None
     assert failure is None
 
 
+@pytest.mark.parametrize("cipher", server.CIPHERS)
+def test_both_ciphers_carry_the_client_answer(cipher: str) -> None:
+    outcome, failure = _run(cipher=cipher)
+    assert outcome.reaction is Reaction.FINISHED
+    assert failure is None
+    level = client_fo.level_of(KEX)
+    probed, _ = _run(cipher=cipher, probe=client_fo.coefficient_probe(level, 255))
+    assert probed.reaction is Reaction.ABORTED
+
+
+def test_the_cipher_is_the_clients_first_choice_we_have() -> None:
+    assert server.cipher_algorithm(("aes256-ctr", "aes256-gcm@openssh.com")) == "aes256-ctr"
+    assert server.cipher_algorithm(("chacha20-poly1305@openssh.com", "aes256-ctr")) == "aes256-ctr"
+    assert server.cipher_algorithm(("aes128-cbc",)) is None
+
+
+def test_a_client_without_our_mac_is_unclear_unless_it_takes_gcm() -> None:
+    payload = ssh_client.kexinit(KEX, cipher="aes256-ctr")
+    offer = server.parse_kexinit(payload.replace(b"hmac-sha2-256", b"hmac-sha1\x00\x00\x00\x00"))
+    refused = server._unusable(offer, KEX)
+    assert refused is not None
+    assert "hmac-sha2-256" in refused.detail
+
+
 def test_an_ecdsa_host_key_works_when_the_client_takes_no_ed25519() -> None:
     outcome, failure = _run(host_keys="ecdsa-sha2-nistp256")
     assert outcome.reaction is Reaction.FINISHED
@@ -105,7 +130,7 @@ def test_a_client_that_takes_no_cipher_of_ours_leaves_it_unclear() -> None:
     refused = server._unusable(offer, KEX)
     assert refused is not None
     assert refused.reaction is Reaction.UNCLEAR
-    assert server.CIPHER in refused.detail
+    assert server.CIPHERS[0] in refused.detail
 
 
 def test_a_client_that_can_do_everything_we_need_is_usable() -> None:
@@ -132,10 +157,20 @@ def test_host_keys_are_made_once_and_kept() -> None:
         keys.get("ssh-rsa")
 
 
-def test_the_host_key_algorithm_is_the_first_one_both_sides_have() -> None:
-    assert server.host_key_algorithm(("ecdsa-sha2-nistp256", "ssh-ed25519")) == "ssh-ed25519"
-    assert server.host_key_algorithm(("ecdsa-sha2-nistp256",)) == "ecdsa-sha2-nistp256"
+def test_the_host_key_algorithm_is_the_clients_first_choice_we_have() -> None:
+    # The client's order decides, not ours: Go's x/crypto/ssh checks it.
+    assert server.host_key_algorithm(("ecdsa-sha2-nistp256", "ssh-ed25519")) == (
+        "ecdsa-sha2-nistp256"
+    )
+    assert server.host_key_algorithm(("ssh-ed25519", "ecdsa-sha2-nistp256")) == "ssh-ed25519"
+    assert server.host_key_algorithm(("ssh-rsa", "ecdsa-sha2-nistp256")) == "ecdsa-sha2-nistp256"
     assert server.host_key_algorithm(("ssh-rsa",)) is None
+
+
+def test_the_signature_algorithm_matches_the_one_the_client_chose() -> None:
+    outcome, failure = _run(host_keys="ecdsa-sha2-nistp256,ssh-ed25519")
+    assert outcome.reaction is Reaction.FINISHED
+    assert failure is None
 
 
 def test_a_packet_survives_the_round_trip() -> None:
@@ -258,7 +293,7 @@ def test_derived_keys_are_as_long_as_asked_and_differ_per_letter() -> None:
 
 def test_an_encrypted_packet_with_bad_padding_is_refused() -> None:
     key, iv = b"k" * 32, b"i" * 12
-    opener = server._Opener(key, iv)
+    opener = server._GcmOpener(key, iv, b"m" * 32, 0)
     plain = bytes([250]) + b"x" * 15
     length = struct.pack(">I", len(plain))
     with pytest.raises(ProtocolError, match="padding length"):

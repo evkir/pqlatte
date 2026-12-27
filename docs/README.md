@@ -22,6 +22,8 @@ New here? Read [Scanning](methodology/scanning.md), then
 **Research**
 
 - [Reproduced bugs](research/reproduced-bugs.md): published bugs that PQLatte finds
+- [Do real clients reject a changed ciphertext?](research/client-families.md): Chromium, Go,
+  Node, Java, rustls, OpenSSH, Dropbear and others, asked over the wire
 - [ML-KEM in server images](research/server-images.md): nginx, HAProxy, Redis and others, tested
 - [Documentation against images](research/documentation-claims.md): what servers promise about
   post-quantum TLS, and what their images do

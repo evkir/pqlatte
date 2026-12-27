@@ -4,6 +4,15 @@ Interfaces may change in any 0.x release; what changed is listed here.
 
 ## Unreleased
 
+- `ssh-client-rejection` follows the client's order when it picks the host key algorithm,
+  as RFC 4253 section 7.1 says, instead of its own. Go's `x/crypto/ssh` refuses a signature
+  under any other algorithm, so it could not finish the control exchange at all.
+- The SSH engine also speaks `aes256-ctr` with `hmac-sha2-256`, so clients built without
+  GCM, Dropbear among them, can be asked the question too.
+- New [research page](https://github.com/evkir/pqlatte/blob/main/docs/research/client-families.md):
+  nine client families asked over the wire. Chromium, Go, Node, Java, rustls, OpenSSH,
+  Dropbear and OpenSSL all reject every changed ciphertext; only the wolfSSL build already
+  known to be affected by CVE-2026-10097 accepts one. No new vulnerability was found.
 - New pack `ssh-client-rejection`: the same question over SSH, where the hybrid key
   exchanges of RFC 10042 also have the server encapsulate. The shared secret goes into the
   exchange hash the server signs, so a client that rejects correctly cannot verify that
