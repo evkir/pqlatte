@@ -78,11 +78,19 @@ def coefficient_probe(level: int, index: int) -> tuple[int, int]:
 
 
 def probes(level: int, count: int) -> tuple[tuple[int, int], ...]:
-    """``count`` probes spread evenly over the coefficients of ``c2``."""
+    """``count`` probes spread over ``c2``, from its first coefficient to its last.
+
+    Both ends matter: wolfSSL 5.7.0 to 5.9.1 with AVX2 leaves the last 32
+    bytes of an ML-KEM-1024 ciphertext out of the comparison, so a probe
+    that never reaches the tail would miss it.
+    """
     if not 1 <= count <= COEFFICIENTS:
         raise ValueError(f"count must be 1..{COEFFICIENTS}, got {count}")
-    step = COEFFICIENTS // count
-    return tuple(coefficient_probe(level, i * step) for i in range(count))
+    last = COEFFICIENTS - 1
+    if count == 1:
+        return (coefficient_probe(level, last),)
+    chosen = {round(i * last / (count - 1)) for i in range(count)}
+    return tuple(coefficient_probe(level, i) for i in sorted(chosen))
 
 
 class Reaction(StrEnum):

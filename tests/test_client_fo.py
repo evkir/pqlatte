@@ -43,12 +43,25 @@ def test_widths_rejects_an_unknown_level() -> None:
         client_fo.widths(777)
 
 
-def test_probes_are_spread_and_distinct() -> None:
+def test_probes_are_spread_and_reach_both_ends() -> None:
     chosen = client_fo.probes(768, 8)
     assert len(chosen) == 8
     assert len(set(chosen)) == 8
-    first, _ = client_fo.coefficient_probe(768, 0)
-    assert chosen[0][0] == first
+    assert chosen[0] == client_fo.coefficient_probe(768, 0)
+    assert chosen[-1] == client_fo.coefficient_probe(768, client_fo.COEFFICIENTS - 1)
+
+
+def test_a_single_probe_goes_to_the_tail_where_the_known_bug_is() -> None:
+    for level in (768, 1024):
+        assert client_fo.probes(level, 1) == (
+            client_fo.coefficient_probe(level, client_fo.COEFFICIENTS - 1),
+        )
+
+
+def test_a_probe_of_ml_kem_1024_reaches_the_bytes_wolfssl_skips() -> None:
+    # wolfSSL AVX2 compares 1536 of 1568 bytes, so a probe has to land past 1535.
+    tail = [pos for pos, _ in client_fo.probes(1024, 8) if pos >= 1536]
+    assert tail
 
 
 @pytest.mark.parametrize("count", [0, client_fo.COEFFICIENTS + 1])
