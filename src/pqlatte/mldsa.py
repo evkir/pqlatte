@@ -44,18 +44,31 @@ def groups(level: int, kind: Literal["verify", "sign_seed"]) -> list[dict[str, A
 
 
 class SigResult(BaseModel):
-    """Test case numbers (tcId) by what went wrong; None: the harness cannot do it."""
+    """Wycheproof vectors of one ML-DSA parameter set."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     scheme: Literal["ml-dsa"] = "ml-dsa"
     level: int
-    verified: int | None = Field(default=None, ge=0)  # vectors run, not passed
-    accepted: tuple[int, ...] = ()  # invalid, but the library said valid
-    refused: tuple[int, ...] = ()  # valid, but the library said invalid
-    only_malleable: bool = False  # every accepted one is a second encoding
-    signed: int | None = Field(default=None, ge=0)
-    sign_failed: tuple[int, ...] = ()
+    verified: int | None = Field(
+        default=None, ge=0, description="Verification vectors run, not passed. Null: not supported."
+    )
+    accepted: tuple[int, ...] = Field(
+        default=(), description="tcId of invalid signatures that the library took."
+    )
+    refused: tuple[int, ...] = Field(
+        default=(), description="tcId of valid signatures that the library refused."
+    )
+    only_malleable: bool = Field(
+        default=False,
+        description="Each one taken is a second encoding of a signature that the signer made.",
+    )
+    signed: int | None = Field(
+        default=None, ge=0, description="Signing vectors run, not passed. Null: not supported."
+    )
+    sign_failed: tuple[int, ...] = Field(
+        default=(), description="tcId of signing vectors with a wrong result."
+    )
 
     @property
     def name(self) -> str:

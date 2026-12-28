@@ -54,12 +54,16 @@ def encaps_vectors(level: int) -> list[dict[str, Any]]:
 
 
 class KatResult(BaseModel):
+    """Wycheproof vectors of one ML-KEM parameter set."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     level: int
-    total: int = Field(ge=0)
-    failed: tuple[int, ...] = ()
-    rejection_failed: tuple[int, ...] = ()
+    total: int = Field(ge=0, description="Vectors run.")
+    failed: tuple[int, ...] = Field(default=(), description="tcId of vectors with a wrong result.")
+    rejection_failed: tuple[int, ...] = Field(
+        default=(), description="Those of them that test implicit rejection."
+    )
     operation: Literal["decapsulation", "encapsulation"] = "decapsulation"
 
     @property

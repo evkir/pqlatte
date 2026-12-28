@@ -54,20 +54,34 @@ def vectors(name: str, kind: Literal["verify", "sign"]) -> list[dict[str, Any]]:
 
 
 class SlhResult(BaseModel):
-    """What went wrong, by test case (tcId) or hash value; None: not supported."""
+    """ACVP vectors of one SLH-DSA parameter set, and changed signatures."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     scheme: Literal["slh-dsa"] = "slh-dsa"
     level: str
-    verified: int | None = Field(default=None, ge=0)  # vectors run, not passed
-    accepted: tuple[int, ...] = ()  # invalid, but the library said valid
-    refused: tuple[int, ...] = ()  # valid, but the library said invalid
-    only_trailing: bool = False  # the one accepted has bytes after its end
-    tampered: int | None = Field(default=None, ge=0)  # hash values changed in turn
-    unbound: tuple[int, ...] = ()  # values whose change went unnoticed
-    signed: int | None = Field(default=None, ge=0)
-    sign_failed: tuple[int, ...] = ()
+    verified: int | None = Field(
+        default=None, ge=0, description="Verification vectors run, not passed. Null: not supported."
+    )
+    accepted: tuple[int, ...] = Field(
+        default=(), description="tcId of invalid signatures that the library took."
+    )
+    refused: tuple[int, ...] = Field(
+        default=(), description="tcId of valid signatures that the library refused."
+    )
+    only_trailing: bool = Field(default=False, description="The one taken has bytes after its end.")
+    tampered: int | None = Field(
+        default=None, ge=0, description="Hash values of a signature that were changed in turn."
+    )
+    unbound: tuple[int, ...] = Field(
+        default=(), description="Numbers of the hash values whose change was not noticed."
+    )
+    signed: int | None = Field(
+        default=None, ge=0, description="Signing vectors run, not passed. Null: not supported."
+    )
+    sign_failed: tuple[int, ...] = Field(
+        default=(), description="tcId of signing vectors with a wrong result."
+    )
 
     @property
     def name(self) -> str:

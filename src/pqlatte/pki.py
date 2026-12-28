@@ -14,7 +14,7 @@ from cryptography import x509
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 # NIST SP 800-131A: less than 112 bits of security is disallowed for signatures.
 MIN_RSA_BITS = 2048
@@ -80,10 +80,12 @@ class Weakness(StrEnum):
 
 
 class Problem(BaseModel):
+    """A weakness of one certificate of a chain."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     weakness: Weakness
-    position: int  # 0 is the server's own certificate
+    position: int = Field(description="In the chain. 0 is the certificate of the server.")
     detail: str
 
 
@@ -94,18 +96,18 @@ class Certificate(BaseModel):
 
     subject: str
     issuer: str
-    serial: str  # hex
+    serial: str = Field(description="In hexadecimal.")
     not_before: datetime
     not_after: datetime
-    names: tuple[str, ...]  # subjectAltName: DNS names and addresses
-    key: str  # family, or the PQ parameter set; "unknown" if the OID is not known
+    names: tuple[str, ...] = Field(description="DNS names and addresses in subjectAltName.")
+    key: str = Field(description="Family, or post-quantum parameter set. unknown: see key_oid.")
     key_oid: str
-    key_bits: int | None  # None if the library cannot read the key
+    key_bits: int | None = Field(description="Null: the key could not be read.")
     curve: str | None
     signature: str
     signature_oid: str
     signature_hash: str | None
-    sha256: str
+    sha256: str = Field(description="Of the certificate in DER.")
 
     @property
     def self_issued(self) -> bool:

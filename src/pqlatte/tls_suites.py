@@ -3,7 +3,7 @@
 import re
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Version(StrEnum):
@@ -34,16 +34,16 @@ class Weakness(StrEnum):
 
 
 class Suite(BaseModel):
-    """One cipher suite, in the words of ``openssl ciphers -V``."""
+    """One cipher suite, in the words of `openssl ciphers -V`."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    id: str  # "0xC0,0x30"
-    name: str  # OpenSSL's name
-    key_exchange: str  # "ECDH", "DH", "RSA"; "any" in TLS 1.3
-    authentication: str  # "RSA", "ECDSA", "DSS", "None"; "any" in TLS 1.3
-    encryption: str  # "AESGCM(256)", "3DES(168)", "None"
-    mac: str  # "AEAD", "SHA1"
+    id: str = Field(description="Such as 0xC0,0x30.")
+    name: str = Field(description="OpenSSL's name.")
+    key_exchange: str = Field(description="ECDH, DH or RSA; any in TLS 1.3.")
+    authentication: str = Field(description="RSA, ECDSA, DSS or None; any in TLS 1.3.")
+    encryption: str = Field(description="Such as AESGCM(256), or None.")
+    mac: str = Field(description="AEAD, or a hash.")
 
     @property
     def cipher(self) -> str:

@@ -102,7 +102,9 @@ def probes(level: int, count: int) -> tuple[tuple[int, int], ...]:
 
 
 class Reaction(StrEnum):
-    """What the client did with the flight that carried the probe."""
+    """What the client did. finished: it derived the honest key. aborted: it gave up, as it
+    has to if the ciphertext was changed. no_pq_share: it sent no ML-KEM key.
+    """
 
     FINISHED = "finished"  # handshake completed: the honest key was derived
     ABORTED = "aborted"  # alert or close after our flight, as a correct client must
@@ -111,10 +113,12 @@ class Reaction(StrEnum):
 
 
 class Probe(BaseModel):
+    """One handshake with one changed byte in the ML-KEM ciphertext."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    position: int = Field(ge=0)
-    mask: int = Field(ge=1, le=0xFF)
+    position: int = Field(ge=0, description="Byte of the ciphertext that was changed.")
+    mask: int = Field(ge=1, le=0xFF, description="What the byte was XORed with.")
     reaction: Reaction
 
 
@@ -123,10 +127,12 @@ class ClientScan(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    group: str  # a TLS group, or the name of an SSH key exchange
-    level: int
-    control: Reaction
-    results: tuple[Probe, ...] = ()
+    group: str = Field(description="A TLS group, or the name of an SSH key exchange.")
+    level: int = Field(description="ML-KEM parameter set.")
+    control: Reaction = Field(description="What the client did in an honest handshake.")
+    results: tuple[Probe, ...] = Field(
+        default=(), description="Empty if the control did not finish."
+    )
 
     @property
     def usable(self) -> bool:
