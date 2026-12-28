@@ -5,8 +5,9 @@ A framework for security researchers and auditors: test packs, engines and
 evidence-backed verdicts, so that "we support ML-KEM" becomes a claim you can
 prove or disprove on the wire and in the code.
 
-> Status: **alpha (0.6)**. The [Limitations](https://github.com/evkir/pqlatte/blob/main/docs/methodology/limitations.md) say
-> what a result does not mean. Interfaces may change between 0.x releases, see the
+> Status: **beta (0.7)**. Its verdicts are checked against a [lab with known answers](https://github.com/evkir/pqlatte/blob/main/lab/README.md)
+> on every change, and the [Limitations](https://github.com/evkir/pqlatte/blob/main/docs/methodology/limitations.md) say
+> what a result does not mean. Interfaces may still change between 0.x releases, see the
 > [Changelog](https://github.com/evkir/pqlatte/blob/main/CHANGELOG.md).
 
 **[Documentation](https://github.com/evkir/pqlatte/blob/main/docs/README.md)** · [Packs](https://github.com/evkir/pqlatte/blob/main/docs/methodology/packs.md) ·
@@ -60,6 +61,14 @@ The examples below use files from the repository, so run those from a clone of i
 
 TLS packs need OpenSSL 3.5 or newer and SSH packs OpenSSH 9.9 or newer; see
 [Engines](https://github.com/evkir/pqlatte/blob/main/docs/methodology/scanning.md#engines).
+Ubuntu 24.04, for example, has older ones. The
+[container image](https://github.com/evkir/pqlatte/blob/main/docs/methodology/container.md)
+(linux/amd64) brings both:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
+  ghcr.io/evkir/pqlatte:0.7.0 scan example.com -s scope.toml
+```
 
 ## Use
 

@@ -14,7 +14,8 @@ test suite, some of them against the [lab](../../lab/README.md).
 | `ssh-client-rejection` | nothing: it is the server, and the client under test connects to it | |
 | library packs | a [harness](../architecture/writing-a-harness.md) | the target itself |
 
-An older version is refused. `make engine` copies the lab's OpenSSL 3.5.10 and OpenSSH
+An older version is refused. The [container image](container.md) has both programs. From a
+clone, `make engine` copies the lab's OpenSSL 3.5.10 and OpenSSH
 10.6 clients to `.lab/bin/`; it needs the lab images (`make build`). Those builds can
 also offer SSL 3.0, RC4 and 3DES, which most distributions leave out, and RSA and ECDSA
 host keys:

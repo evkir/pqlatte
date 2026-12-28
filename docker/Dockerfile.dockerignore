@@ -1,0 +1,5 @@
+# Only what the Dockerfile copies.
+*
+!dist/pqlatte-*.whl
+!docker/entrypoint.sh
+!docker/requirements.txt

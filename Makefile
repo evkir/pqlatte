@@ -16,10 +16,11 @@ PY      ?= python
 COMPOSE := docker compose -f lab/compose.yaml
 OPENSSL := .lab/bin/openssl
 SSH     := .lab/bin/ssh
+IMAGE   ?= pqlatte:local
 MODEL   ?= qwen3-coder:30b
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor check lint test build up verify engine lab-test down agent-image agent-selftest agent
+.PHONY: help doctor check lint test build up verify engine lab-test image image-test down agent-image agent-selftest agent
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -59,6 +60,16 @@ engine: ## Copy the lab's OpenSSL 3.5.10 and OpenSSH 10.6 clients to .lab/bin fo
 
 lab-test: engine ## Run the attack packs against the running lab
 	PQLATTE_LAB=1 PQLATTE_OPENSSL=$(OPENSSL) PQLATTE_SSH=$(SSH) $(PY) -m pytest -m lab -q --no-header -p no:cacheprovider
+
+image: ## Build the container image from the working tree (IMAGE=pqlatte:local)
+	uv build --wheel
+	docker build -f docker/Dockerfile -t $(IMAGE) \
+	  --build-arg PQLATTE_VERSION=$$($(PY) -c "import pqlatte; print(pqlatte.__version__)") \
+	  --build-arg REVISION=$$(git rev-parse HEAD) .
+
+image-test: ## Run the container image against the running lab
+	docker/smoke.sh $(IMAGE) $$($(PY) -c "import pqlatte; print(pqlatte.__version__)")
+	PQLATTE_LAB=1 PQLATTE_IMAGE=$(IMAGE) $(PY) -m pytest tests/test_lab_image.py -q --no-header -p no:cacheprovider
 
 down: ## Stop the lab and remove its network
 	$(COMPOSE) down -v --remove-orphans

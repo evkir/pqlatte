@@ -39,6 +39,7 @@ PAGES = [
 ]
 # PyPI shows README.md too, where relative links lead nowhere.
 BLOB = "https://github.com/evkir/pqlatte/blob/main/"
+IMAGE = "ghcr.io/evkir/pqlatte:"
 EXAMPLE_PACKS = {"example-own-clients", "securagen-clients"}
 
 _FENCE = re.compile(
@@ -120,6 +121,9 @@ def commands(block: Block) -> Iterator[list[str]]:
         words = shlex.split(line, comments=True)
         if words[:1] == ["pqlatte"]:
             yield words[1:]
+        elif words[:2] == ["docker", "run"]:
+            image = next(i for i, w in enumerate(words) if w.startswith(IMAGE))
+            yield words[image + 1 :]
 
 
 COMMANDS = [(b, c) for b in BLOCKS if b.lang in {"bash", "console"} for c in commands(b)]

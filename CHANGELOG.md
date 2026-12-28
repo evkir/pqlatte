@@ -2,6 +2,19 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
+## 0.7.0 - 2026-12-28
+
+The first beta. The packs, verdicts and formats are those of 0.6.0; new is a way to run them
+without installing OpenSSL or OpenSSH.
+
+- [Container image](https://github.com/evkir/pqlatte/blob/main/docs/methodology/container.md)
+  `ghcr.io/evkir/pqlatte`, linux/amd64: PQLatte with OpenSSL 3.5.10 and OpenSSH 10.6. With the
+  OpenSSL 3.0 of Ubuntu 24.04 the TLS packs end in an error; the image runs there. It holds the
+  wheel from PyPI, runs without root and capabilities, and is attested.
+- Its verdicts are compared with the lab's known answers on every change to it.
+- `tls-server-library` and `tls-key-share-checks` do not work in the image, see
+  [What does not work in it](https://github.com/evkir/pqlatte/blob/main/docs/methodology/container.md#what-does-not-work-in-it).
+
 ## 0.6.0 - 2026-12-27
 
 Clients can be tested, not only servers: PQLatte now listens and asks a TLS or SSH client
