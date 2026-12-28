@@ -17,8 +17,7 @@ from pqlatte.packs import AttackPack, Result, RunContext
 
 
 @cache
-def validator(model: type[Document]) -> jsonschema.Draft202012Validator:
-    name = next(n for n, m in schemas.MODELS.items() if m is model)
+def validator(name: schemas.Name) -> jsonschema.Draft202012Validator:
     return jsonschema.Draft202012Validator(json.loads(schemas.text(name)))
 
 
@@ -28,7 +27,10 @@ def written_files_match_their_schema(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def checked(self: Document) -> str:
         text = write(self)
-        validator(type(self)).validate(json.loads(text))
+        name = next(n for n, m in schemas.MODELS.items() if m is type(self))
+        validator(name).validate(json.loads(text))
+        if name is schemas.Name.SCAN:
+            validator(schemas.Name.EVIDENCE).validate(json.loads(text))
         return text
 
     monkeypatch.setattr(Document, "to_json", checked)

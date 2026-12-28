@@ -198,6 +198,9 @@ class ServerLibrary(Shape):
 class Nothing(Shape):
     """The summary says why the library was not tested."""
 
+    # Extra keys are allowed in the published schema, and would make this fit everything.
+    model_config = ConfigDict(json_schema_extra={"maxProperties": 0})
+
 
 _NEGOTIATION = (ClientHandshake, TlsForcedProbe)
 SHAPES: dict[type[AttackPack], tuple[type[BaseModel], ...]] = {

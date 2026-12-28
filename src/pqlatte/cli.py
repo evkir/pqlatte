@@ -769,7 +769,13 @@ def verify(
 
 @app.command("schema")
 def schema_(
-    name: Annotated[schemas.Name, typer.Argument(help="The command that wrote the JSON file.")],
+    name: Annotated[
+        schemas.Name,
+        typer.Argument(
+            help="The command that wrote the JSON file, or evidence: what the built-in packs put"
+            " into the data of a scan's evidence."
+        ),
+    ],
 ) -> None:
     """Print the JSON Schema of the files that a command writes with --format json."""
     typer.echo(schemas.text(name), nl=False)

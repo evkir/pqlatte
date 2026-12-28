@@ -5,6 +5,7 @@ from typing import Any
 
 import jsonschema
 import pytest
+from pydantic import JsonValue
 
 from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
 from pqlatte.report import PackRun, Report, to_sarif
@@ -18,7 +19,13 @@ T0 = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
 def finding(target: str, peer: str, verdict: Verdict) -> Finding:
     if verdict is Verdict.INCONCLUSIVE:
         return Finding(target=target, peer_profile=peer, verdict=verdict, reason="timeout")
-    ev = Evidence(kind=EvidenceKind.SELECTED_GROUP, engine="e", summary="s")
+    data: dict[str, JsonValue] = {
+        "offered": ["X25519"],
+        "group": "X25519",
+        "hrr": False,
+        "ok": True,
+    }
+    ev = Evidence(kind=EvidenceKind.SELECTED_GROUP, engine="e", summary="s", data=data)
     return Finding(target=target, peer_profile=peer, verdict=verdict, evidence=(ev,))
 
 
