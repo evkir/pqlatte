@@ -1820,7 +1820,7 @@
       ]
     },
     "tls-inventory": {
-      "description": "tls-inventory 0.2.0",
+      "description": "tls-inventory 0.2.1",
       "anyOf": [
         {
           "$ref": "#/$defs/TlsVersion"
@@ -1845,7 +1845,7 @@
       ]
     },
     "tls-pq-negotiation": {
-      "description": "tls-pq-negotiation 0.3.0",
+      "description": "tls-pq-negotiation 0.3.1",
       "anyOf": [
         {
           "$ref": "#/$defs/ClientHandshake"
@@ -1856,7 +1856,7 @@
       ]
     },
     "tls-server-library": {
-      "description": "tls-server-library 0.2.0",
+      "description": "tls-server-library 0.2.1",
       "anyOf": [
         {
           "$ref": "#/$defs/ClientHandshake"

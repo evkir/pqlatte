@@ -207,7 +207,7 @@ def digests(checks: tuple[Evidence, ...]) -> dict[str, str]:
 class TlsInventoryPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="tls-inventory",
-        version="0.2.0",
+        version="0.2.1",
         summary="TLS: which protocol versions, cipher suites and key-exchange groups are accepted",
         surfaces=frozenset({Surface.TLS}),
         references=(

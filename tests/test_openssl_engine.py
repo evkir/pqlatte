@@ -60,6 +60,7 @@ def transcript(name: str) -> str:
         ("hrr_to_secp384r1", True, "secp384r1", True, None),
         ("handshake_failure", False, None, False, "handshake_failure"),
         ("connect_refused", False, None, False, None),
+        ("java17_pq_only", False, None, False, "unexpected_message"),
     ],
 )
 def test_parse_s_client(

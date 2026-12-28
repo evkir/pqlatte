@@ -190,6 +190,13 @@ def test_a_group_list_says_how_it_ended(
     assert summary in ev.summary
 
 
+def test_java_ends_its_group_list_with_another_alert() -> None:
+    server = Server({}, groups=("X25519", "secp256r1"), group_end="unexpected_message")
+    checks, _ = run(server, GROUPS)
+    assert checks[GROUPS].outcome is Outcome.PASSED
+    assert "cut short" not in checks[GROUPS].summary
+
+
 def test_unknown_profile_is_an_error() -> None:
     with pytest.raises(ValueError, match=r"unknown peer profiles: tls2 \(use ssl3"):
         run(Server({}), "tls2")

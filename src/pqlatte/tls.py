@@ -60,8 +60,11 @@ def canonical(group: str) -> str:
 
 
 # Fatal alerts that say the server found no group, suite or version to its liking,
-# rather than that something broke.
-REFUSALS = frozenset({"handshake_failure", "insufficient_security", "protocol_version"})
+# rather than that something broke. Java says unexpected_message if it has none of the
+# client's TLS 1.3 groups.
+REFUSALS = frozenset(
+    {"handshake_failure", "insufficient_security", "protocol_version", "unexpected_message"}
+)
 
 
 @dataclass(frozen=True)

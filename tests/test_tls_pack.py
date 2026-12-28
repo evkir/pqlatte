@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import pytest
 
@@ -14,7 +15,7 @@ from pqlatte.builtin_packs.tls_negotiation import (
 )
 from pqlatte.clients import CLIENTS
 from pqlatte.engine import aggregate
-from pqlatte.engines.openssl import Handshake, Selection
+from pqlatte.engines.openssl import Handshake, Selection, parse_s_client
 from pqlatte.evidence import EvidenceKind
 from pqlatte.packs import RunContext, load_packs
 from pqlatte.tls import PQ_GROUPS, Offer
@@ -22,6 +23,7 @@ from pqlatte.tls_suites import Suite, Version
 from pqlatte.verdict import Verdict
 
 PQ = "X25519MLKEM768"
+TRANSCRIPTS = Path(__file__).parent / "fixtures" / "s_client"
 SILENT = Selection(None, None, None, "timed out")
 
 
@@ -134,6 +136,13 @@ def test_classical_server_is_absent() -> None:
     assert set(run(engine).values()) == {Verdict.ABSENT}
 
 
+def test_java_without_ml_kem_is_absent() -> None:
+    # Regression: Tomcat on Java 17 was inconclusive for every client.
+    refused = parse_s_client((TRANSCRIPTS / "java17_pq_only.txt").read_text())
+    engine = server(refused, hs(True, "X25519", hrr=True), hs(True, "X25519"))
+    assert set(run(engine).values()) == {Verdict.ABSENT}
+
+
 def test_server_without_tls13_is_absent() -> None:
     # Regression: a server that stops at TLS 1.2 was reported as inconclusive.
     refused = hs(False, alert="protocol_version")
@@ -201,6 +210,7 @@ def test_unknown_profile_is_rejected_before_any_handshake() -> None:
         (hs(False, alert="handshake_failure"), False),
         (hs(False, alert="insufficient_security"), False),
         (hs(False, alert="protocol_version"), False),
+        (hs(False, alert="unexpected_message"), False),
         (hs(False, alert="internal_error"), None),
         (hs(False), None),
     ],

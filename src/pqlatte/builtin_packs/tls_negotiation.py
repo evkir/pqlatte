@@ -98,7 +98,7 @@ def capability_evidence(hs: Handshake, engine: str) -> Evidence:
 class TlsPqNegotiationPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="tls-pq-negotiation",
-        version="0.3.0",
+        version="0.3.1",
         summary="TLS 1.3: is ML-KEM negotiated for real client key-share orders",
         surfaces=frozenset({Surface.TLS}),
         references=(
