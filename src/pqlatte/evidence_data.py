@@ -28,6 +28,7 @@ from pqlatte.builtin_packs.tls_negotiation import TlsPqNegotiationPack
 from pqlatte.builtin_packs.tls_server_library import TlsServerLibraryPack
 from pqlatte.builtin_packs.tls_x509 import TlsX509Pack
 from pqlatte.client_fo import ClientScan
+from pqlatte.evidence import Outcome
 from pqlatte.keyshare import KeyShareScan
 from pqlatte.mldsa import SigResult
 from pqlatte.packs import AttackPack
@@ -218,6 +219,20 @@ SHAPES: dict[type[AttackPack], tuple[type[BaseModel], ...]] = {
     TlsServerLibraryPack: (*_NEGOTIATION, ServerLibrary, KatResult, RejectionScan, Nothing),
     TlsX509Pack: (Chain, NoCertificate, NoAnswer),
 }
+
+
+Measured = RejectionScan | KatResult | SigResult | SlhResult | ClientScan | KeyShareScan
+
+
+def outcome_of(result: Measured) -> Outcome:
+    """What the numbers amount to. A pack that says otherwise contradicts itself."""
+    if isinstance(result, ClientScan):
+        return result.outcome
+    if isinstance(result, KeyShareScan):
+        if result.missing_checks:
+            return Outcome.FAILED
+        return Outcome.PASSED if result.conclusive else Outcome.OBSERVED
+    return Outcome.PASSED if result.passed else Outcome.FAILED
 
 
 def shape_of(pack: type[AttackPack], data: dict[str, Any]) -> type[BaseModel] | None:

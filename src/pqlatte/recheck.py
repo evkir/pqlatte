@@ -6,16 +6,23 @@ evidence that somebody made up: for that, repeat the scan.
 """
 
 import json
-from typing import Any
+from typing import Any, get_args
 
 from pydantic import ValidationError
 
+from pqlatte import client_fo
 from pqlatte.bench import Benchmark
 from pqlatte.claim_checks import RULES, ClaimsReport, judge
 from pqlatte.discovery import Discovery
 from pqlatte.engine import aggregate
+from pqlatte.evidence import IMPL_PROOF, Evidence, EvidenceKind, Finding, Outcome
+from pqlatte.evidence_data import SHAPES, Measured, outcome_of
 from pqlatte.formats import Document, explain
-from pqlatte.report import Report, classical_uses
+from pqlatte.packs import AttackPack
+from pqlatte.report import PackRun, Report, classical_uses
+from pqlatte.ssh import PQ_KEX
+from pqlatte.tls import PQ_GROUPS
+from pqlatte.verdict import Verdict
 
 # A field that only this kind of file has. Whatever has none of them is read as a scan.
 _KINDS: dict[str, type[Document]] = {
@@ -58,6 +65,83 @@ def load(data: bytes) -> Report | ClaimsReport | None:
     return found if isinstance(found, Report | ClaimsReport) else None
 
 
+_BUILTIN: dict[str, type[AttackPack]] = {p.info.name: p for p in SHAPES}
+# Packs that judge a client by its handshake, and what counts as post-quantum there.
+_NEGOTIATION = {
+    "tls-pq-negotiation": PQ_GROUPS,
+    "tls-server-library": PQ_GROUPS,
+    "ssh-pq-kex": PQ_KEX,
+}
+
+
+def _measured(pack: type[AttackPack], ev: Evidence) -> Measured | None:
+    """The numbers of a test, if this evidence has any."""
+    if ev.kind in {EvidenceKind.ERROR, EvidenceKind.LIBRARY}:
+        return None
+    for shape in SHAPES[pack]:
+        if issubclass(shape, get_args(Measured)):
+            try:
+                found = shape.model_validate(ev.data)
+            except ValidationError:
+                continue
+            return found if isinstance(found, Measured) else None
+    return None
+
+
+def _selected(finding: Finding, names: frozenset[str]) -> str | None:
+    """Why the handshake of this client does not show what the verdict says.
+
+    The first evidence is the client's own handshake, the second the probe that
+    offers nothing but post-quantum. An inconclusive finding has neither.
+    """
+    if finding.verdict is Verdict.INCONCLUSIVE:
+        return None
+    own, *others = finding.evidence
+    got = own.data.get("group") if own.data.get("ok") else None
+    if (got in names) != finding.verdict.at_least(Verdict.NEGOTIATED):
+        return f"{finding.verdict.value}, but the client got {got or 'no connection'}"
+    if finding.verdict is Verdict.VERIFIED:
+        tested = {e.data.get("level") for e in finding.evidence if e.kind in IMPL_PROOF}
+        if tested != {client_fo.GROUPS.get(str(got))}:
+            return f"verified, but no test is about the ML-KEM of {got}"
+    if finding.verdict.at_least(Verdict.NEGOTIATED):
+        return None
+    probe = others[0].data if others else {}
+    listed = probe.get("server_kex")
+    can = bool(probe.get("ok")) or (
+        isinstance(listed, list) and any(name in names for name in listed)
+    )
+    if can != (finding.verdict is Verdict.SUPPORTED):
+        does = "takes" if can else "does not take"
+        return f"{finding.verdict.value}, but the server {does} post-quantum if it is all there is"
+    return None
+
+
+def run_problems(run: PackRun) -> list[str]:
+    """Verdicts and outcomes of a built-in pack that its own evidence contradicts."""
+    pack = _BUILTIN.get(run.pack)
+    if pack is None:
+        return []  # what a pack by others means is not known here
+    problems = []
+    if names := _NEGOTIATION.get(run.pack):
+        problems += [
+            f"client {f.peer_profile}: {why}" for f in run.findings if (why := _selected(f, names))
+        ]
+    everything = [
+        *run.checks,
+        *(e for f in run.findings for e in f.evidence),
+        *(e for v in run.vulnerabilities for e in v.evidence),
+    ]
+    for ev in everything:
+        result = _measured(pack, ev)
+        if result is not None and outcome_of(result) is not ev.outcome:
+            problems.append(f"{ev.outcome.value}, but the numbers say otherwise: {ev.summary}")
+    failed = any(e.outcome is Outcome.FAILED for e in run.checks)
+    if failed != bool(run.vulnerabilities):
+        problems.append("the vulnerabilities do not follow from the failed checks")
+    return list(dict.fromkeys(problems))
+
+
 def _scan_problems(report: Report) -> list[str]:
     problems = []
     for run in report.runs:
@@ -69,6 +153,7 @@ def _scan_problems(report: Report) -> list[str]:
             continue
         if verdict != run.verdict:
             problems.append(f"{where}: the range does not follow from the findings")
+        problems += [f"{where}: {p}" for p in run_problems(run)]
     if report.classical != classical_uses(report.runs):
         problems.append("the classical cryptography listed is not what the evidence shows")
     return problems

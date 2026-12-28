@@ -1,5 +1,5 @@
 """Every JSON file that any test makes PQLatte write is checked against its schema, and all
-evidence of the built-in packs against the shapes they declare.
+evidence of the built-in packs against the shapes they declare and the verdicts drawn from it.
 """
 
 import json
@@ -14,6 +14,8 @@ from pqlatte.evidence import Evidence
 from pqlatte.evidence_data import SHAPES, shape_of
 from pqlatte.formats import Document
 from pqlatte.packs import AttackPack, Result, RunContext
+from pqlatte.recheck import run_problems
+from pqlatte.report import PackRun
 
 
 @cache
@@ -40,10 +42,14 @@ def _watched(
     pack: type[AttackPack], run: Callable[..., Iterable[Result]]
 ) -> Callable[..., Iterator[Result]]:
     def watched(self: AttackPack, ctx: RunContext) -> Iterator[Result]:
+        results = []
         for result in run(self, ctx):
             for ev in [result] if isinstance(result, Evidence) else result.evidence:
                 assert shape_of(pack, ev.data), f"{pack.info.name}: undeclared data {ev.data}"
+            results.append(result)
             yield result
+        info = pack.info
+        assert not run_problems(PackRun.from_results(info.name, info.version, ctx.target, results))
 
     return watched
 

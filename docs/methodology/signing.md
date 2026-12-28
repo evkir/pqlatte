@@ -41,15 +41,16 @@ Only JSON has the evidence. For HTML, SARIF, CBOM and text, exit code 0 means th
 signature is right, and the line says `not judged again`. Sign the JSON file and let the
 reader make the page from it with `pqlatte report`.
 
-**Judged again** are the range of each target, the list of classical cryptography and every
-verdict on a claim. A changed verdict is found even if the signer changed it.
+**Judged again** are the verdict on each client from its handshake, the outcome of each test
+from its numbers, the range of each target, the list of classical cryptography and every
+verdict on a claim. For the packs of others only the range is. A changed verdict is found even if the signer changed it.
 
 ## What it does not prove
 
 - **Made-up evidence is not found.** Whoever signs can invent a handshake. The report has the
   command to repeat the scan.
-- **The verdict on one client is taken as it is.** PQLatte checks that a finding has the kind
-  of evidence its verdict needs, and does not read the transcript again.
+- **The conditions of a verdict are not all in the report.** A server that refused every
+  client may have been out of order; the pack found out, and the file does not say how.
 - **The time and the name are the signer's own words.** No timestamp service is involved.
 - **A key cannot be revoked.** Tell your readers yourself.
 
