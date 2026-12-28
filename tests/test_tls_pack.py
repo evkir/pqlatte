@@ -44,10 +44,12 @@ class FakeEngine:
     tls12: Selection = SILENT
     calls: list[tuple[str, int, Offer, float]] = field(default_factory=list)
     controls: int = 0
+    later: dict[Offer, Handshake] = field(default_factory=dict)  # from the second time on
 
     def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake:
+        again = any(offer == earlier for _, _, earlier, _ in self.calls)
         self.calls.append((host, port, offer, timeout_s))
-        return self.answers[offer]
+        return self.later.get(offer, self.answers[offer]) if again else self.answers[offer]
 
     def suites(self, version: Version) -> tuple[Suite, ...]:
         return ()
@@ -141,6 +143,35 @@ def test_java_without_ml_kem_is_absent() -> None:
     refused = parse_s_client((TRANSCRIPTS / "java17_pq_only.txt").read_text())
     engine = server(refused, hs(True, "X25519", hrr=True), hs(True, "X25519"))
     assert set(run(engine).values()) == {Verdict.ABSENT}
+
+
+CLOSED = parse_s_client((TRANSCRIPTS / "closed_without_alert.txt").read_text())
+
+
+def test_a_server_that_hangs_up_on_pq_alone_is_absent() -> None:
+    # lighttpd with GnuTLS or Mbed TLS sends no alert.
+    engine = server(CLOSED, hs(True, "X25519", hrr=True), hs(True, "X25519"))
+    findings = list(
+        TlsPqNegotiationPack(lambda: engine).run(
+            RunContext(target="h", peer_profiles=tuple(GENERIC))
+        )
+    )
+    assert {f.verdict for f in findings} == {Verdict.ABSENT}
+    assert "refused (closed twice without an alert)" in findings[0].evidence[1].summary
+    assert [offer for _, _, offer, _ in engine.calls].count(FORCED) == 2
+
+
+def test_hanging_up_proves_nothing_if_no_large_hello_got_through() -> None:
+    # Only the client without an ML-KEM key share is served: the size may be the reason.
+    engine = server(CLOSED, CLOSED, hs(True, "X25519"))
+    assert set(run(engine).values()) == {Verdict.INCONCLUSIVE}
+    assert [offer for _, _, offer, _ in engine.calls].count(FORCED) == 1
+
+
+def test_hanging_up_once_proves_nothing() -> None:
+    engine = server(CLOSED, hs(True, "X25519", hrr=True), hs(True, "X25519"))
+    engine.later[FORCED] = hs(False)
+    assert set(run(engine).values()) == {Verdict.INCONCLUSIVE}
 
 
 def test_server_without_tls13_is_absent() -> None:

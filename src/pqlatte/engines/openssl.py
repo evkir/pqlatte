@@ -44,6 +44,8 @@ _PEM = re.compile(
 _REPORT = re.compile(r"\A.*?^ *Verify return code: [^\n]*\n.*?^---\n", re.MULTILINE | re.DOTALL)
 _HELLO_BYTES = re.compile(r"^<<< .*, ServerHello\n((?: {4}[0-9a-f ]+\n)+)", re.MULTILINE)
 _ERROR = re.compile(r"^[0-9A-F]+:error:[0-9A-F]+:[^:]*:[^:]*:([^:]+):", re.MULTILINE)
+# The server hung up where its answer should have been.
+_EOF = "unexpected eof while reading"
 _ERROR_LINE = re.compile(r"^(?:[0-9A-F]+:)?error:[0-9A-F]+:.*$", re.MULTILINE)
 _CLIENT_HELLO = re.compile(r"^>>> .*, ClientHello$", re.MULTILINE)
 # s_client goes on after this, and talks TLS to a server that waits for a command.
@@ -63,6 +65,9 @@ class Handshake:
     # server never answered with one (connect error, timeout, success).
     peer_alert: str | None
     transcript: str
+    # The server closed the connection in place of a ServerHello, without an alert.
+    # Not a refusal by itself: one that is overloaded or gone does the same.
+    closed: bool = False
 
 
 @dataclass(frozen=True)
@@ -89,6 +94,11 @@ class Selection:
     suite_id: str | None  # as in Suite.id
     peer_alert: str | None
     error: str | None
+
+    @property
+    def closed(self) -> bool:
+        """As in Handshake."""
+        return self.version is None and self.peer_alert is None and self.error == _EOF
 
 
 class SuiteEngine(NetworkEngine, Protocol):
@@ -146,14 +156,16 @@ def parse_s_client(output: str) -> Handshake:
     if group == "DH" and (size := _FFDHE.search(output)):
         group = f"ffdhe{size[1]}"
     # A HelloRetryRequest is a ServerHello on the wire, so -msg logs two.
-    hrr = len(_SERVER_HELLO.findall(output)) >= 2
+    hellos = len(_SERVER_HELLO.findall(output))
     alert = _PEER_ALERT.search(output)
+    error = _ERROR.search(output)
     return Handshake(
         ok=ok,
         group=group if ok else None,
-        hrr=hrr,
+        hrr=hellos >= 2,
         peer_alert=alert[1] if alert else None,
         transcript=output,
+        closed=not hellos and alert is None and error is not None and error[1] == _EOF,
     )
 
 

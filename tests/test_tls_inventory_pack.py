@@ -33,6 +33,8 @@ class Server:
     unsupported: tuple[Version, ...] = ()
     groups: tuple[str, ...] = ()
     group_end: str | None = "handshake_failure"
+    group_closed: bool = False
+    gone_after: int = 1_000  # connections
     name: str = "fake"
     addresses: tuple[str, ...] = ()
     starttls: str | None = None
@@ -47,6 +49,8 @@ class Server:
         self, host: str, port: int, version: Version, suites: tuple[Suite, ...], timeout_s: float
     ) -> Selection:
         self.hellos.append(len(suites))
+        if len(self.hellos) > self.gone_after:
+            return CLOSED
         if version not in self.accepts:
             return self.otherwise
         offered = {s.name: s.id for s in suites}
@@ -56,6 +60,8 @@ class Server:
     def handshake(self, host: str, port: int, offer: Offer, timeout_s: float) -> Handshake:
         self.hellos.append(len(offer.groups))
         group = next((g for g in self.groups if g in offer.groups), None)
+        if group is None and self.group_closed:
+            return Handshake(False, None, False, None, "", closed=True)
         if group is None:
             return Handshake(False, None, False, self.group_end, "")
         # As s_client prints it.
@@ -195,6 +201,45 @@ def test_java_ends_its_group_list_with_another_alert() -> None:
     checks, _ = run(server, GROUPS)
     assert checks[GROUPS].outcome is Outcome.PASSED
     assert "cut short" not in checks[GROUPS].summary
+
+
+CLOSED = Selection(None, None, None, "unexpected eof while reading")
+
+
+def test_a_server_that_refuses_by_hanging_up() -> None:
+    # lighttpd with GnuTLS sends no alert.
+    server = Server(
+        {Version.TLS1_3: [TLS13_SUITES[0].name]},
+        end=CLOSED,
+        otherwise=CLOSED,
+        groups=("X25519",),
+        group_closed=True,
+    )
+    checks, _ = run(server, "tls1.0", "tls1.2", "tls1.3", GROUPS)
+    assert checks["tls1.0"].outcome is Outcome.PASSED
+    assert checks["tls1.2"].summary == "TLS 1.2: refused (closed twice without an alert)"
+    assert checks["tls1.3"].data["complete"] is True
+    assert checks[GROUPS].data["complete"] is True
+    # Four lists of 1, 1, 2 and 2 connections, and for each one more try and one control.
+    assert len(server.hellos) == 6 + 8
+
+
+def test_a_server_that_takes_only_groups_is_a_control_too() -> None:
+    server = Server({}, otherwise=CLOSED, groups=("X25519",))
+    checks, _ = run(server, "tls1.0", GROUPS)
+    assert checks["tls1.0"].kind is EvidenceKind.INVENTORY
+
+
+def test_hanging_up_on_everything_is_not_a_refusal() -> None:
+    checks, _ = run(Server({}, otherwise=CLOSED, group_closed=True), "tls1.2", GROUPS)
+    assert {c.kind for c in checks.values()} == {EvidenceKind.ERROR}
+
+
+def test_a_server_that_has_gone_away_meanwhile_refused_nothing() -> None:
+    server = Server({Version.TLS1_2: [GOOD.name]}, end=CLOSED, gone_after=2)
+    checks, _ = run(server, "tls1.2")
+    assert "list cut short (unexpected eof while reading)" in checks["tls1.2"].summary
+    assert len(server.hellos) == 4
 
 
 def test_unknown_profile_is_an_error() -> None:

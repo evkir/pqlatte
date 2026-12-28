@@ -5,10 +5,11 @@ all. Then each realistic client profile is replayed and the selected group is
 classified: PQ selected is NEGOTIATED, classical selected is SUPPORTED if the
 forced probe passed and ABSENT if the server refused it. A refusal counts only
 if the server is known to work: it said it lacks TLS 1.3, or it completed another
-handshake, or it answers TLS 1.2.
+handshake, or it answers TLS 1.2. Some servers refuse by hanging up without an alert;
+see ``hangs_up_on_pq``.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from typing import ClassVar, Protocol
 
 from pqlatte import targets, tls
@@ -65,6 +66,17 @@ def pq_capability(hs: Handshake) -> bool | None:
     return None
 
 
+def hangs_up_on_pq(forced: Handshake, seen: Sequence[tls.Observation]) -> bool:
+    """The silent end of the forced probe is about its groups, if it happens again.
+
+    A client that sent an ML-KEM key share as well, and a classical group next to it, got
+    a connection. So neither the size of such a hello nor the server's health is the cause.
+    """
+    return forced.closed and any(
+        o.ok and not o.pq_selected and o.pq_names.intersection(o.key_shares) for o in seen
+    )
+
+
 class NegotiationEngine(TlsEngine, SuiteEngine, Protocol):
     """Handshakes by group, and a TLS 1.2 hello for servers that refuse all of those."""
 
@@ -81,7 +93,8 @@ def capability_evidence(hs: Handshake, engine: str) -> Evidence:
     if hs.ok:
         summary = f"forced probe (all PQ groups): selected {hs.group}"
     else:
-        summary = f"forced probe (all PQ groups): refused ({hs.peer_alert or 'no alert'})"
+        why = "closed twice without an alert" if hs.closed else hs.peer_alert or "no alert"
+        summary = f"forced probe (all PQ groups): refused ({why})"
     return Evidence(
         kind=EvidenceKind.SELECTED_GROUP if hs.ok else EvidenceKind.ERROR,
         engine=engine,
@@ -143,6 +156,10 @@ class TlsPqNegotiationPack(AttackPack):
             )
 
         capable = pq_capability(forced)
+        if hangs_up_on_pq(forced, seen):
+            ctx.before_connection()
+            if engine.handshake(host, port, FORCED, ctx.timeout_s).closed:
+                capable = False
         works = forced.peer_alert == "protocol_version" or any(o.ok for o in seen)
         if capable is False and not works:
             # Everything was refused. Without a sign of life that proves nothing.

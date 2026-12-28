@@ -70,6 +70,18 @@ def test_parse_s_client(
     assert (hs.ok, hs.group, hs.hrr, hs.peer_alert) == (ok, group, hrr, alert)
 
 
+def test_a_connection_closed_without_an_alert_is_told_apart() -> None:
+    closed = transcript("closed_without_alert")
+    assert parse_s_client(closed).closed
+    assert parse_selection(closed).closed
+    for other in ("java17_pq_only", "connect_refused", "pq_direct"):
+        assert not parse_s_client(transcript(other)).closed
+        assert not parse_selection(transcript(other)).closed
+    # Closed after the ServerHello: the offer was good, something later was not.
+    later = "<<< TLS 1.3, Handshake [length 007a], ServerHello\n" + closed
+    assert not parse_s_client(later).closed
+
+
 def test_group_is_dropped_when_handshake_did_not_complete() -> None:
     hs = parse_s_client("Peer Temp Key: X25519, 253 bits\nNew, (NONE), Cipher is (NONE)\n")
     assert not hs.ok
