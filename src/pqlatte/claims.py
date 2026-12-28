@@ -80,7 +80,10 @@ class Claim(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    id: str = Field(description="Lower-case letters, digits and hyphens.")
+    id: str = Field(
+        description="Lower-case letters, digits and hyphens.",
+        json_schema_extra={"pattern": _SLUG.pattern},
+    )
     says: str = Field(min_length=1, description="The vendor's words.")
     source: str | None = Field(
         default=None, description="Where it was said, such as a question number or a page."

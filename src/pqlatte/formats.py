@@ -8,8 +8,31 @@ overlooks may be the one that says the target is broken.
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic.config import JsonDict
 
 SCHEMA_VERSION: Literal["1"] = "1"
+
+
+# Models check rules between fields in Python. These say the same in JSON Schema, so that
+# other programs refuse what PQLatte refuses.
+
+
+def when(
+    field: str, values: JsonDict, then: JsonDict, otherwise: JsonDict | None = None
+) -> JsonDict:
+    """If ``field`` fits ``values``, the fields named in ``then`` have to fit as well."""
+    rule: JsonDict = {
+        "if": {"properties": {field: values}},
+        "then": {"properties": then},
+    }
+    if otherwise is not None:
+        rule["else"] = {"properties": otherwise}
+    return rule
+
+
+def contains(**fields: JsonDict) -> JsonDict:
+    """A list with at least one item whose ``fields`` fit."""
+    return {"contains": {"properties": dict(fields), "required": list(fields)}}
 
 
 class UnknownVersion(ValueError):

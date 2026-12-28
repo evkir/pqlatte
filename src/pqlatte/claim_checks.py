@@ -16,6 +16,7 @@ from enum import StrEnum
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic.config import JsonDict
 
 from pqlatte import __version__, classical
 from pqlatte.builtin_packs import (
@@ -29,7 +30,7 @@ from pqlatte.builtin_packs import (
 from pqlatte.claims import Check, Claim, LoadedClaims
 from pqlatte.clients import CLIENTS
 from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
-from pqlatte.formats import Document
+from pqlatte.formats import Document, when
 from pqlatte.packs import AttackPack
 from pqlatte.report import PackRun, Report, Reproduction
 from pqlatte.scan import run_scan
@@ -50,10 +51,28 @@ class ClaimVerdict(StrEnum):
     NOT_TESTABLE = "not-testable"
 
 
+# The rules of ClaimResult._backed.
+_BACKED: JsonDict = {
+    "allOf": [
+        when(
+            "verdict",
+            {"enum": [ClaimVerdict.CONFIRMED.value, ClaimVerdict.REFUTED.value]},
+            then={"evidence": {"minItems": 1}},
+        ),
+        when(
+            "verdict",
+            {"const": ClaimVerdict.NOT_TESTABLE.value},
+            then={"claim": {"properties": {"check": {"type": "null"}}}},
+            otherwise={"claim": {"properties": {"check": {"type": "string"}}}},
+        ),
+    ]
+}
+
+
 class ClaimResult(BaseModel):
     """One claim and what the evidence says about it."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_BACKED)
 
     claim: Claim
     verdict: ClaimVerdict

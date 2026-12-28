@@ -16,20 +16,43 @@ from datetime import UTC, datetime
 from typing import Any, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic.config import JsonDict
 
 from pqlatte import __version__
 from pqlatte.classical import ClassicalUse, uses
 from pqlatte.engine import TargetVerdict, aggregate
 from pqlatte.evidence import Evidence, Finding, Outcome
-from pqlatte.formats import Document
+from pqlatte.formats import Document, when
 from pqlatte.verdict import Verdict
 from pqlatte.vuln import Severity, Vulnerability
+
+# The rules of PackRun._result_or_error, except that every target has to be the run's.
+_RESULT_OR_ERROR: JsonDict = {
+    "allOf": [
+        when(
+            "error",
+            {"type": "string"},
+            then={
+                "verdict": {"type": "null"},
+                "checks": {"maxItems": 0},
+                "vulnerabilities": {"maxItems": 0},
+            },
+        ),
+        {
+            "anyOf": [
+                {"properties": {"error": {"type": "string"}}},
+                {"properties": {"verdict": {"type": "object"}}},
+                {"properties": {"checks": {"minItems": 1}}},
+            ]
+        },
+    ]
+}
 
 
 class PackRun(BaseModel):
     """One pack on one target: findings and checks, or an error."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_RESULT_OR_ERROR)
 
     pack: str = Field(min_length=1, description="Name of the pack.")
     pack_version: str = Field(

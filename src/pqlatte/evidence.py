@@ -5,12 +5,15 @@ minimum evidence each level needs, so a report cannot claim more than
 its artifacts show.
 """
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, JsonValue, model_validator
+from pydantic.config import JsonDict
 
+from pqlatte.formats import contains, when
 from pqlatte.verdict import Verdict
 
 
@@ -77,10 +80,47 @@ class Evidence(BaseModel):
     )
 
 
+def _any_of(values: Iterable[str]) -> JsonDict:
+    return {"enum": [*sorted(values)]}
+
+
+_FAILED = contains(outcome={"const": Outcome.FAILED.value})
+# The rules of Finding._evidence_matches_claim.
+_VERDICT_NEEDS: JsonDict = {
+    "allOf": [
+        when(
+            "verdict",
+            {"const": Verdict.INCONCLUSIVE.value},
+            then={"reason": {"type": "string", "minLength": 1}},
+            otherwise={"evidence": {"minItems": 1}},
+        ),
+        when(
+            "verdict",
+            _any_of((Verdict.NEGOTIATED, Verdict.VERIFIED)),
+            then={
+                "evidence": contains(
+                    kind=_any_of(WIRE_PROOF), outcome=_any_of((Outcome.OBSERVED, Outcome.PASSED))
+                )
+            },
+        ),
+        when(
+            "verdict",
+            {"const": Verdict.VERIFIED.value},
+            then={
+                "evidence": {
+                    **contains(kind=_any_of(IMPL_PROOF), outcome={"const": Outcome.PASSED.value}),
+                    "not": _FAILED,
+                }
+            },
+        ),
+    ]
+}
+
+
 class Finding(BaseModel):
     """One verdict for one target, as seen by one peer profile."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_VERDICT_NEEDS)
 
     target: str = Field(min_length=1)
     peer_profile: str = Field(min_length=1, description="The client that was imitated.")
