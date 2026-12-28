@@ -5,7 +5,7 @@ tlsfuzzer and pdftotext. So it runs on systems whose own versions are too old, s
 24.04 with OpenSSL 3.0. All you need is Docker, on x86-64 or 64-bit Arm.
 
 ```bash
-docker run --rm ghcr.io/evkir/pqlatte:0.7.0 packs list
+docker run --rm ghcr.io/evkir/pqlatte:0.7.1 packs list
 ```
 
 ## Scan a server
@@ -15,9 +15,9 @@ directory as `/work`, and `--user` makes the files it writes yours:
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
-  ghcr.io/evkir/pqlatte:0.7.0 scan example.com -s scope.toml -f json -o scan.json
+  ghcr.io/evkir/pqlatte:0.7.1 scan example.com -s scope.toml -f json -o scan.json
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
-  ghcr.io/evkir/pqlatte:0.7.0 report scan.json -o report.html
+  ghcr.io/evkir/pqlatte:0.7.1 report scan.json -o report.html
 ```
 
 - **Without `--user`** PQLatte runs as user 10001, who normally may not write to your
@@ -39,7 +39,7 @@ container runs on the server's machine and has to see that process:
 ```bash
 docker run --rm --user 0 --pid host --network host \
   --cap-add SYS_PTRACE --cap-add CHECKPOINT_RESTORE --security-opt apparmor=unconfined \
-  -v "$PWD:/work" ghcr.io/evkir/pqlatte:0.7.0 \
+  -v "$PWD:/work" ghcr.io/evkir/pqlatte:0.7.1 \
   scan 127.0.0.1:443 -p tls-server-library -s scope.toml
 ```
 
@@ -61,7 +61,7 @@ Machines with SELinux have not been tried.
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
-  ghcr.io/evkir/pqlatte:0.7.0 claims draft answers.pdf --target gateway.example.com:443 -o claims.toml
+  ghcr.io/evkir/pqlatte:0.7.1 claims draft answers.pdf --target gateway.example.com:443 -o claims.toml
 ```
 
 ## Test a client
@@ -72,7 +72,7 @@ container; `-p 127.0.0.1:4433:4433` decides who can reach it from outside.
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -p 127.0.0.1:4433:4433 \
-  ghcr.io/evkir/pqlatte:0.7.0 scan client:0.0.0.0:4433 -p tls-client-rejection -s scope.toml
+  ghcr.io/evkir/pqlatte:0.7.1 scan client:0.0.0.0:4433 -p tls-client-rejection -s scope.toml
 ```
 
 ## Test a library
@@ -81,7 +81,7 @@ A harness has to be inside the container. The image has one for its own OpenSSL,
 one that Debian ships:
 
 ```bash
-docker run --rm ghcr.io/evkir/pqlatte:0.7.0 \
+docker run --rm ghcr.io/evkir/pqlatte:0.7.1 \
   scan "harness:python -m pqlatte.adapters.openssl kem" -p mlkem-wycheproof
 ```
 
@@ -94,7 +94,7 @@ A job fails as soon as one of the replayed clients does not get ML-KEM, see
 [Exit codes](scanning.md#exit-codes):
 
 ```bash
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/evkir/pqlatte:0.7.0 \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/evkir/pqlatte:0.7.1 \
   scan staging.example.com -p tls-pq-negotiation --fail-under negotiated -s scope.toml
 ```
 
@@ -131,7 +131,7 @@ A release attests the image. This checks that it was built by this repository's 
 the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify oci://ghcr.io/evkir/pqlatte:0.7.0 --repo evkir/pqlatte
+gh attestation verify oci://ghcr.io/evkir/pqlatte:0.7.1 --repo evkir/pqlatte
 ```
 
 ## Build it yourself
