@@ -1,9 +1,10 @@
 """tlsfuzzer's ``test-tls13-mlkem.py`` as an external process.
 
-tlsfuzzer is GPLv2, so it is never imported or shipped: ``$PQLATTE_TLSFUZZER``
-holds the command that starts the script, for example the lab image
-(``docker run --rm --network host pqlatte-lab/tlsfuzzer:51aad6e``). The
-command is split like a shell would split it but never run by a shell.
+tlsfuzzer is GPLv2, so it is never imported and not in the package:
+``$PQLATTE_TLSFUZZER`` holds the command that starts the script, for example the lab
+image (``docker run --rm --network host pqlatte-lab/tlsfuzzer:51aad6e``). PQLatte's
+container image has it as a program of its own and sets the variable. The command
+is split like a shell would split it but never run by a shell.
 
 The lab image runs the script through ``wrapper.py``, which adds IPv4/IPv6 and
 an SNI extension (``--sni NAME``) without touching how key shares are built.

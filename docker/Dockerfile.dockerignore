@@ -3,3 +3,5 @@
 !dist/pqlatte-*.whl
 !docker/entrypoint.sh
 !docker/requirements.txt
+!lab/tlsfuzzer/requirements.txt
+!lab/tlsfuzzer/wrapper.py
