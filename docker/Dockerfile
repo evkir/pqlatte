@@ -81,6 +81,10 @@ COPY --from=tlsfuzzer /opt/tlsfuzzer-python /opt/tlsfuzzer-python
 COPY --from=tlsfuzzer /opt/tlsfuzzer /opt/tlsfuzzer
 COPY lab/tlsfuzzer/wrapper.py /opt/tlsfuzzer-wrapper.py
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/pqlatte-entrypoint
+# pdftotext, for `claims draft` with a PDF.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends poppler-utils \
+ && rm -rf /var/lib/apt/lists/*
 # The entrypoint adds the caller to /etc/passwd, so that file is writable. Without a
 # set-uid program in the image, an entry there gives nobody more rights.
 RUN pip uninstall -y --root-user-action=ignore pip \
