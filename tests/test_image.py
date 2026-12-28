@@ -15,6 +15,7 @@ from packaging.requirements import Requirement
 ROOT = Path(__file__).parents[1]
 DOCKERFILE = (ROOT / "docker" / "Dockerfile").read_text()
 REQUIREMENTS = (ROOT / "docker" / "requirements.txt").read_text()
+RELEASE = (ROOT / ".github" / "workflows" / "release.yml").read_text()
 
 
 def pins(dockerfile: str) -> dict[str, str]:
@@ -56,6 +57,13 @@ def test_every_requirement_has_a_hash() -> None:
     entries = re.split(r"^(?=[\w.-]+==)", REQUIREMENTS, flags=re.M)[1:]
     assert entries
     assert all("--hash=sha256:" in entry for entry in entries)
+
+
+def test_the_release_publishes_only_what_it_has_run() -> None:
+    job = RELEASE[RELEASE.index("\n  image:") :]
+    steps = [job.index(x) for x in ("docker build", "docker/smoke.sh", "docker push")]
+    assert steps == sorted(steps)
+    assert "needs: publish" in job
 
 
 @pytest.mark.parametrize("known", [True, False])

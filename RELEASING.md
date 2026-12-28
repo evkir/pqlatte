@@ -11,6 +11,10 @@ Trusted Publishing (OIDC). No PyPI token exists in this repository.
 2. GitHub → Settings → Environments → **New environment** `pypi`.
    Add yourself as a required reviewer and limit deployment to tags `v*`.
 
+3. After the first release with a container image: GitHub → your profile → Packages →
+   `pqlatte` → Package settings → **Change visibility** → Public. New packages are private,
+   and a public one cannot be made private again.
+
 ## Each release
 
 ```bash
@@ -28,3 +32,12 @@ The workflow refuses to publish if the tag does not equal
 `v` + `pqlatte.__version__`. Approve the `pypi` deployment in the Actions tab.
 PyPI never accepts the same version twice, so a bad release is fixed by a new
 version, not by re-uploading.
+
+After PyPI the workflow builds the container image around the same wheel, runs
+`docker/smoke.sh`, pushes it to `ghcr.io/evkir/pqlatte` as `X.Y.Z` and `latest`, and attests it.
+If only that job fails, re-run it: PyPI is not touched again. The verdicts of the image are
+checked before, by `.github/workflows/image.yml` on the pull request.
+
+When OpenSSL or OpenSSH move on, change the lab and `docker/Dockerfile` together;
+`tests/test_image.py` compares them. The Python packages are in `docker/requirements.txt`, whose
+first lines say how to renew it.
