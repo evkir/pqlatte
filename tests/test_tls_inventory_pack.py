@@ -158,6 +158,13 @@ def test_what_the_client_cannot_offer_is_said() -> None:
     assert "cannot offer RC4, 3DES" in checks["tls1.2"].summary
 
 
+def test_suites_that_openssl_never_offers_are_named() -> None:
+    server = Server({Version.TLS1_2: [GOOD.name], Version.TLS1_3: [TLS13_SUITES[0].name]})
+    checks, _ = run(server, "tls1.2", "tls1.3")
+    assert "never checked: static ECDH" in checks["tls1.2"].summary
+    assert "never checked" not in checks["tls1.3"].summary
+
+
 def test_every_group_is_found_in_the_servers_order() -> None:
     server = Server({}, groups=("secp256r1", "MLKEM1024", "X25519MLKEM768", "ffdhe2048"))
     checks, vulns = run(server, GROUPS)

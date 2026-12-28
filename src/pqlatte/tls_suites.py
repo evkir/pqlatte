@@ -66,6 +66,9 @@ class Suite(BaseModel):
 WEAK_CIPHERS = frozenset({"RC4", "3DES", "DES", "RC2", "IDEA"})
 # Weak ciphers a server may accept and a client may not be able to ask for.
 PROBED_CIPHERS = ("RC4", "3DES")
+# What no OpenSSL 3.5 offers, or not without a secret agreed before. Servers with old or
+# other libraries do take some of these.
+NEVER_OFFERED = "static ECDH, PSK, SRP, GOST, export, single DES or Camellia-GCM"
 
 _LINE = re.compile(
     r"^\s*(?P<id>0x[0-9A-F]{2},0x[0-9A-F]{2}) - (?P<name>\S+)\s+\S+\s+"

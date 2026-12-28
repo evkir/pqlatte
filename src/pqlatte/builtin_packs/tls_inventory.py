@@ -22,7 +22,7 @@ from pqlatte.engines.openssl import Handshake, OpenSSLEngine, Selection, SuiteEn
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
 from pqlatte.scope import Activity
-from pqlatte.tls_suites import PROBED_CIPHERS, Suite, Version, Weakness
+from pqlatte.tls_suites import NEVER_OFFERED, PROBED_CIPHERS, Suite, Version, Weakness
 from pqlatte.vuln import Severity, Vulnerability
 
 DEFAULT_PORT = 443
@@ -88,6 +88,7 @@ def _remarks(version: Version, accepted: list[Suite], offered: tuple[Suite, ...]
         missing = [c for c in PROBED_CIPHERS if c not in {s.cipher for s in offered}]
         if missing:
             notes.append(f"not checked, this OpenSSL cannot offer {', '.join(missing)}")
+        notes.append(f"never checked: {NEVER_OFFERED}")
     return notes
 
 
