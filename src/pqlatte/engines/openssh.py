@@ -45,8 +45,11 @@ _COMPLETED = re.compile(r"^debug1: SSH2_MSG_NEWKEYS received$", re.MULTILINE)
 _NO_KEX = re.compile(
     r"^Unable to negotiate with .*: no matching key exchange method found\.", re.MULTILINE
 )
-# Not key exchanges: extension and strict-KEX markers carried in the same list.
-_PSEUDO = re.compile(r"^(ext-info-[cs]|kex-strict-[cs]-v00@openssh\.com)$")
+# Not key exchanges: extension and strict-KEX markers carried in the same list, and
+# Dropbear's sign that it accepts a guessed first packet.
+_PSEUDO = re.compile(
+    r"^(ext-info-[cs]|kex-strict-[cs]-v00@openssh\.com|kexguess2@matt\.ucc\.asn\.au)$"
+)
 
 # Never read user state or offer anything that identifies the operator.
 _HARDENING = (
