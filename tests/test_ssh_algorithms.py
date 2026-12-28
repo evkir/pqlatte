@@ -19,7 +19,8 @@ from pqlatte import ssh_algorithms as alg
         ),
         (
             alg.host_key_weakness,
-            "rsa-sha2-512 ecdsa-sha2-nistp521 ssh-ed25519 ssh-mldsa44-ed25519",
+            "rsa-sha2-512 ecdsa-sha2-nistp521 ssh-ed25519 ssh-mldsa44-ed25519 "
+            "ssh-rsa-sha256@ssh.com",
             "ssh-rsa ssh-rsa-cert-v01@openssh.com ssh-dss",
             "x509v3-sign-rsa",
         ),
@@ -31,7 +32,7 @@ from pqlatte import ssh_algorithms as alg
         ),
         (
             alg.mac_weakness,
-            "hmac-sha1 hmac-sha2-256-etm@openssh.com umac-64@openssh.com",
+            "hmac-sha1 hmac-sha2-256-etm@openssh.com umac-64@openssh.com hmac-sha512@ssh.com",
             "hmac-md5 hmac-md5-96-etm@openssh.com none",
             "mac@vendor.example",
         ),
