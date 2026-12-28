@@ -62,7 +62,8 @@ with it works before and after.
 TLS 1.3 middlebox compatibility mode. A pass means these probes were refused, not that
 the implementation is correct.
 
-**Setup.** tlsfuzzer is GPLv2 and not shipped with PQLatte. `$PQLATTE_TLSFUZZER` is the
+**Setup.** In the [container image](container.md) there is nothing to do. tlsfuzzer is GPLv2 and
+not part of the package on PyPI. `$PQLATTE_TLSFUZZER` is the
 command that starts the script, for example the lab's image:
 
 ```bash

@@ -12,6 +12,9 @@ on:
       - "lab/ground_truth.json"
       - "lab/scope.toml"
       - "lab/tls-openssl/**"
+      - "lab/tls-openssl-shared/**"
+      - "lab/tls-wolfssl/**"
+      - "lab/tlsfuzzer/**"
       - "lab/ssh-openssh/**"
       - "tests/test_lab_image.py"
       - "Makefile"
@@ -30,8 +33,16 @@ concurrency:
 
 jobs:
   image:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Docker 28 of ubuntu-24.04 refuses the git checksums of the wolfSSL targets.
+        runner: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      # A library built for musl is tested on x86-64 only.
+      MUSL: ${{ matrix.runner == 'ubuntu-26.04' && 'tls-library-musl tls-library-musl-broken' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,11 +57,16 @@ jobs:
         run: >-
           docker compose -f lab/compose.yaml build
           tls-pq-only tls-cve-2026-2673 ssh-openssh-9.6 ssh-openssh-10.6
+          tls-library-sound tls-library-broken ${MUSL% *}
+          tls-wolfssl-5.8.4 tls-wolfssl-5.9.0 tls-wolfssl-5.9.6
       - name: Start targets
         run: >-
+          LAB_UID=$(id -u) LAB_GID=$(id -g)
           docker compose -f lab/compose.yaml up -d --no-build --wait --wait-timeout 120
           tls-pq-only tls-pq-tiered tls-pq-flat tls-classical
           tls-cve-2026-2673 tls-cve-2026-2673-fixed tls-pq-nist-flat tls-pq-p384 tls-legacy
+          tls-library-sound tls-library-broken $MUSL
+          tls-wolfssl-5.8.4 tls-wolfssl-5.9.0 tls-wolfssl-5.9.6
           ssh-openssh-9.6 ssh-openssh-10.6 ssh-mlkem-only ssh-classical ssh-legacy
       - run: make image-test
       - name: Tear down

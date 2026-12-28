@@ -2,6 +2,18 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
+## 0.7.1 - 2026-12-28
+
+The container image now runs every pack. The code of the package is that of 0.7.0.
+
+- `tls-key-share-checks` works in the image: tlsfuzzer is in it, as a separate program under its
+  own licence, the GPLv2.
+- `tls-server-library` works from the image, with options that let it see the server's
+  process. See
+  [Test the library of a running server](https://github.com/evkir/pqlatte/blob/main/docs/methodology/container.md#test-the-library-of-a-running-server).
+- `claims draft` reads PDF files in the image.
+- The image is for 64-bit Arm as well as x86-64, under the same name.
+
 ## 0.7.0 - 2026-12-28
 
 The first beta. The packs, verdicts and formats are those of 0.6.0; new is a way to run them
@@ -12,8 +24,7 @@ without installing OpenSSL or OpenSSH.
   OpenSSL 3.0 of Ubuntu 24.04 the TLS packs end in an error; the image runs there. It holds the
   wheel from PyPI, runs without root and capabilities, and is attested.
 - Its verdicts are compared with the lab's known answers on every change to it.
-- `tls-server-library` and `tls-key-share-checks` do not work in the image, see
-  [What does not work in it](https://github.com/evkir/pqlatte/blob/main/docs/methodology/container.md#what-does-not-work-in-it).
+- `tls-server-library` and `tls-key-share-checks` do not work in this version of the image.
 
 ## 0.6.0 - 2026-12-27
 

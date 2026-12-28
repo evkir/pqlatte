@@ -66,17 +66,22 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   # After PyPI, so the approval of the pypi environment holds for the image as well.
-  image:
+  # Each architecture is built and run on a machine of its own, nothing is emulated.
+  image-build:
     needs: publish
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-26.04 }
+          - { arch: arm64, runner: ubuntu-26.04-arm }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write # push to ghcr.io
-      id-token: write # sign the attestation
-      attestations: write # store it
     env:
       IMAGE: ghcr.io/evkir/pqlatte
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,22 +97,41 @@ jobs:
           docker build --provenance=false -f docker/Dockerfile
           --build-arg "PQLATTE_VERSION=${GITHUB_REF_NAME#v}"
           --build-arg "REVISION=$GITHUB_SHA"
-          -t "$IMAGE:${GITHUB_REF_NAME#v}" -t "$IMAGE:latest" .
+          -t "$IMAGE:${GITHUB_REF_NAME#v}-$ARCH" .
       - name: Run it before it is published
-        run: docker/smoke.sh "$IMAGE:${GITHUB_REF_NAME#v}" "${GITHUB_REF_NAME#v}"
+        run: docker/smoke.sh "$IMAGE:${GITHUB_REF_NAME#v}-$ARCH" "${GITHUB_REF_NAME#v}"
       - name: Push
-        id: push
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:${GITHUB_REF_NAME#v}"
-          docker push "$IMAGE:latest"
-          name=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:${GITHUB_REF_NAME#v}")
-          echo "digest=${name#*@}" | tee -a "$GITHUB_OUTPUT"
+          docker push "$IMAGE:${GITHUB_REF_NAME#v}-$ARCH"
+
+  # One name for both, once both have run.
+  image:
+    needs: image-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write # push to ghcr.io
+      id-token: write # sign the attestation
+      attestations: write # store it
+    env:
+      IMAGE: ghcr.io/evkir/pqlatte
+    steps:
+      - name: Join the architectures
+        id: join
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          name="$IMAGE:${GITHUB_REF_NAME#v}"
+          docker buildx imagetools create -t "$name" -t "$IMAGE:latest" "$name-amd64" "$name-arm64"
+          digest=$(docker buildx imagetools inspect "$name" --format '{{.Manifest.Digest}}')
+          echo "digest=$digest" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
-          subject-digest: ${{ steps.push.outputs.digest }}
+          subject-digest: ${{ steps.join.outputs.digest }}
           push-to-registry: true
           create-storage-record: false # for organizations only

@@ -63,11 +63,11 @@ TLS packs need OpenSSL 3.5 or newer and SSH packs OpenSSH 9.9 or newer; see
 [Engines](https://github.com/evkir/pqlatte/blob/main/docs/methodology/scanning.md#engines).
 Ubuntu 24.04, for example, has older ones. The
 [container image](https://github.com/evkir/pqlatte/blob/main/docs/methodology/container.md)
-(linux/amd64) brings both:
+(x86-64 and Arm) brings both, and all else the packs need:
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
-  ghcr.io/evkir/pqlatte:0.7.0 scan example.com -s scope.toml
+  ghcr.io/evkir/pqlatte:0.7.1 scan example.com -s scope.toml
 ```
 
 ## Use

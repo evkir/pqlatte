@@ -7,6 +7,7 @@ Needs the image and its name in PQLATTE_IMAGE, the lab up, and PQLATTE_LAB=1 (se
 
 import json
 import os
+import platform
 import subprocess
 import time
 from pathlib import Path
@@ -15,7 +16,12 @@ from typing import Any
 import pytest
 
 from pqlatte import __version__
+from pqlatte.builtin_packs import tls_key_share, tls_server_library
 from pqlatte.packs import load_packs
+from pqlatte.report import Report
+from tests.test_documents import pdf
+from tests.test_lab_key_share_pack import SUITE as KEY_SHARE
+from tests.test_lab_server_library_pack import SUITE as SERVER_LIBRARY
 from tests.test_lab_ssh_pack import PORTS as SSH_PORTS
 from tests.test_lab_ssh_pack import ssh_targets
 from tests.test_lab_tls_pack import PORTS as TLS_PORTS
@@ -119,3 +125,54 @@ def test_a_client_can_be_tested_through_a_published_port(tmp_path: Path) -> None
         docker("rm", "--force", name)
     # Written by the caller, not by root.
     assert (tmp_path / "pqlatte-audit.jsonl").stat().st_uid == os.getuid()
+
+
+# The others are servers that lab/scope.toml does not open to malformed input.
+@pytest.mark.parametrize("name", sorted(n for n in KEY_SHARE["targets"] if "wolfssl" in n))
+def test_key_share_checks_match_ground_truth(name: str) -> None:
+    spec = KEY_SHARE["targets"][name]
+    _, report = scan(f"127.0.0.1:{spec['port']}", "-p", KEY_SHARE["pack"])
+    (run,) = Report.model_validate(report).runs
+    assert run.error is None
+    assert tls_key_share.digests(run.checks) == spec["expect"]
+    assert [v.id for v in run.vulnerabilities] == spec["vulnerabilities"]
+
+
+@pytest.mark.parametrize("name", sorted(SERVER_LIBRARY["targets"]))
+def test_the_library_of_a_server_on_the_host_is_tested(name: str, tmp_path: Path) -> None:
+    if "musl" in name and platform.machine() != "x86_64":
+        pytest.skip("musl libraries are tested on x86-64 only")
+    spec = SERVER_LIBRARY["targets"][name]
+    # As root, so the audit log stays in the container.
+    (tmp_path / "scope.toml").write_text(
+        'version = 1\nname = "host"\nexpires = 2099-12-31\nconnections_per_minute = 6000\n'
+        'audit_log = "/tmp/audit.jsonl"\n'
+        f'[[target]]\nhost = "127.0.0.1"\nports = [{spec["port"]}]\n'
+    )
+    # Exactly the options of docs/methodology/container.md.
+    ran = docker(
+        *("run", "--rm", "--user", "0", "--pid", "host", "--network", "host"),
+        *("--cap-add", "SYS_PTRACE", "--cap-add", "CHECKPOINT_RESTORE"),
+        *("--security-opt", "apparmor=unconfined", "--volume", f"{tmp_path}:/work", IMAGE),
+        *("scan", f"127.0.0.1:{spec['port']}", "-p", SERVER_LIBRARY["pack"]),
+        *("-s", "scope.toml", "-f", "json"),
+    )
+    assert ran.stdout, ran.stderr
+    (run,) = Report.model_validate_json(ran.stdout).runs
+    assert run.error is None
+    assert tls_server_library.digests(run.checks) == spec["expect"]
+    assert [v.id for v in run.vulnerabilities] == spec["vulnerabilities"]
+    assert run.verdict is not None
+    assert run.verdict.floor.value == spec["verdict"]["floor"]
+    assert run.verdict.ceiling.value == spec["verdict"]["ceiling"]
+
+
+def test_claims_are_drafted_from_a_pdf(tmp_path: Path) -> None:
+    (tmp_path / "answers.pdf").write_bytes(pdf("Hybrid key exchange with ML-KEM is on by default."))
+    command = ["claims", "draft", "answers.pdf", "--target", "example.com:443", "-o", "claims.toml"]
+    ran = docker("run", "--rm", *caller(tmp_path), *command)
+    assert ran.returncode == 0, ran.stderr
+    assert (
+        "Hybrid key exchange with ML-KEM is on by default."
+        in (tmp_path / "claims.toml").read_text()
+    )

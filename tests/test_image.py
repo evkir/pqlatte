@@ -24,6 +24,15 @@ def pins(dockerfile: str) -> dict[str, str]:
     return dict(re.findall(r"^ARG (\w+_(?:VERSION|SHA256))=(\S+)$", dockerfile, re.M))
 
 
+def test_tlsfuzzer_is_the_one_the_lab_checks() -> None:
+    commit = re.compile(r"^ARG TLSFUZZER_COMMIT=[0-9a-f]{40}$", re.M)
+    lab = commit.search((ROOT / "lab" / "tlsfuzzer" / "Dockerfile").read_text())
+    image = commit.search(DOCKERFILE)
+    assert lab
+    assert image
+    assert image[0] == lab[0]
+
+
 @pytest.mark.parametrize("engine", ["tls-openssl", "ssh-openssh"])
 def test_engines_are_the_ones_the_lab_checks(engine: str) -> None:
     lab = pins((ROOT / "lab" / engine / "Dockerfile").read_text())
@@ -62,7 +71,7 @@ def test_every_requirement_has_a_hash() -> None:
 
 
 def test_the_release_publishes_only_what_it_has_run() -> None:
-    job = RELEASE[RELEASE.index("\n  image:") :]
+    job = RELEASE[RELEASE.index("\n  image-build:") : RELEASE.index("\n  image:")]
     steps = [job.index(x) for x in ("docker build", "docker/smoke.sh", "docker push")]
     assert steps == sorted(steps)
     assert "needs: publish" in job
