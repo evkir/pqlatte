@@ -33,9 +33,10 @@ The workflow refuses to publish if the tag does not equal
 PyPI never accepts the same version twice, so a bad release is fixed by a new
 version, not by re-uploading.
 
-After PyPI the workflow builds the container image around the same wheel, runs
-`docker/smoke.sh`, pushes it to `ghcr.io/evkir/pqlatte` as `X.Y.Z` and `latest`, and attests it.
-If only that job fails, re-run it: PyPI is not touched again. The verdicts of the image are
+After PyPI the workflow builds the container image around the same wheel, on x86-64 and on Arm,
+runs `docker/smoke.sh` and pushes `X.Y.Z-amd64` and `X.Y.Z-arm64` to `ghcr.io/evkir/pqlatte`. Then it
+joins them under `X.Y.Z` and `latest` and attests that. If only these jobs fail, re-run them:
+PyPI is not touched again. The verdicts of the image are
 checked before, by `.github/workflows/image.yml` on the pull request.
 
 When OpenSSL or OpenSSH move on, change the lab and `docker/Dockerfile` together;

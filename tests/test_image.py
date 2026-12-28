@@ -71,7 +71,7 @@ def test_every_requirement_has_a_hash() -> None:
 
 
 def test_the_release_publishes_only_what_it_has_run() -> None:
-    job = RELEASE[RELEASE.index("\n  image:") :]
+    job = RELEASE[RELEASE.index("\n  image-build:") : RELEASE.index("\n  image:")]
     steps = [job.index(x) for x in ("docker build", "docker/smoke.sh", "docker push")]
     assert steps == sorted(steps)
     assert "needs: publish" in job
