@@ -29,6 +29,7 @@ from pqlatte.builtin_packs import (
 from pqlatte.claims import Check, Claim, LoadedClaims
 from pqlatte.clients import CLIENTS
 from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
+from pqlatte.formats import Document
 from pqlatte.packs import AttackPack
 from pqlatte.report import PackRun, Report, Reproduction
 from pqlatte.scan import run_scan
@@ -36,8 +37,6 @@ from pqlatte.scope import LoadedScope, Resolver, resolve
 from pqlatte.ssh import PQ_KEX
 from pqlatte.tls_suites import Version
 from pqlatte.verdict import Verdict
-
-SCHEMA_VERSION = "1"
 
 
 class ClaimVerdict(StrEnum):
@@ -68,10 +67,7 @@ class ClaimResult(BaseModel):
         return self
 
 
-class ClaimsReport(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    schema_version: str = SCHEMA_VERSION
+class ClaimsReport(Document):
     tool: str = "pqlatte"
     tool_version: str = __version__
     name: str
@@ -83,9 +79,6 @@ class ClaimsReport(BaseModel):
 
     def count(self, verdict: ClaimVerdict) -> int:
         return sum(r.verdict is verdict for r in self.results)
-
-    def to_json(self) -> str:
-        return self.model_dump_json(indent=2) + "\n"
 
 
 @dataclass(frozen=True)

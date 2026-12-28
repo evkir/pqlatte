@@ -21,10 +21,9 @@ from pqlatte import __version__
 from pqlatte.classical import ClassicalUse, uses
 from pqlatte.engine import TargetVerdict, aggregate
 from pqlatte.evidence import Evidence, Finding, Outcome
+from pqlatte.formats import Document
 from pqlatte.verdict import Verdict
 from pqlatte.vuln import Severity, Vulnerability
-
-SCHEMA_VERSION = "1"
 
 
 class PackRun(BaseModel):
@@ -183,10 +182,7 @@ class Reproduction(BaseModel):
         return shlex.join([*args, "--timeout", f"{self.timeout_s:g}"])
 
 
-class Report(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    schema_version: str = SCHEMA_VERSION
+class Report(Document):
     tool: str = "pqlatte"
     tool_version: str = __version__
     started_at: datetime
@@ -215,9 +211,6 @@ class Report(BaseModel):
     @property
     def vulnerabilities(self) -> list[Vulnerability]:
         return [v for r in self.runs for v in r.vulnerabilities]
-
-    def to_json(self) -> str:
-        return self.model_dump_json(indent=2) + "\n"
 
 
 # --- SARIF 2.1.0 -------------------------------------------------------------

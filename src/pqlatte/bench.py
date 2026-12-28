@@ -32,6 +32,7 @@ from pqlatte.engines import EngineUnavailable
 from pqlatte.engines.harness import MAX_BATCH, HarnessError, HarnessRefused, LineHarness, Timing
 from pqlatte.engines.kem_harness import KemHarness
 from pqlatte.engines.sig_harness import SigHarness
+from pqlatte.formats import Document
 from pqlatte.text import visible
 
 KEM_SETS = ("512", "768", "1024")
@@ -75,8 +76,7 @@ class SetResult(_Model):
     note: str | None = None  # why something was not measured
 
 
-class Benchmark(_Model):
-    schema_version: str = "1"
+class Benchmark(Document):
     tool_version: str = __version__
     started_at: datetime
     seconds: float  # per operation

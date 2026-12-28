@@ -32,11 +32,11 @@ from pqlatte.audit import AuditLog
 from pqlatte.builtin_packs import tls_x509
 from pqlatte.engines import StartTlsUnavailable, TargetBlocked
 from pqlatte.engines.openssl import CertificateEngine, OpenSSLEngine
+from pqlatte.formats import Document
 from pqlatte.limits import RateLimiter
 from pqlatte.report import ScopeRef
 from pqlatte.scope import Activity, LoadedScope, Lookup, Resolver, Scope, ScopeError, resolve
 
-SCHEMA_VERSION = "1"
 MAX_HOSTS = 256
 # How long to wait for a server that speaks first. A server that waits for the client costs
 # this much time, so ports that usually have TLS are asked for TLS first. Mail servers make
@@ -80,10 +80,7 @@ class Service(BaseModel):
     detail: str = ""
 
 
-class Discovery(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    schema_version: str = SCHEMA_VERSION
+class Discovery(Document):
     tool: str = "pqlatte"
     tool_version: str = __version__
     started_at: datetime
@@ -94,9 +91,6 @@ class Discovery(BaseModel):
     not_covered: tuple[str, ...] = ()  # names that turned up and that the scope does not allow
     unresolved: tuple[str, ...] = ()  # names from the operator that DNS does not know
     incomplete: tuple[str, ...] = ()  # why something may be missing
-
-    def to_json(self) -> str:
-        return self.model_dump_json(indent=2) + "\n"
 
 
 # --- names: nothing here connects to a target ------------------------------------

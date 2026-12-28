@@ -20,6 +20,7 @@ from pqlatte.documents import read as read_document
 from pqlatte.drafts import draft as draft_claims
 from pqlatte.drafts import to_toml as drafts_to_toml
 from pqlatte.engines import EngineUnavailable
+from pqlatte.formats import explain
 from pqlatte.html_report import claims_to_html, to_html
 from pqlatte.report import Report, to_sarif
 from pqlatte.scan import plan_scan, run_scan
@@ -303,7 +304,7 @@ def _found(path: Path) -> dict[str, packs.Surface]:
         found = Discovery.model_validate_json(path.read_bytes())
     except (OSError, ValueError) as exc:
         raise typer.BadParameter(
-            f"not from pqlatte discover: {exc}", param_hint="--found"
+            f"not from pqlatte discover: {explain(exc)}", param_hint="--found"
         ) from None
     surfaces = {Kind.TLS: packs.Surface.TLS, Kind.SSH: packs.Surface.SSH}
     return {s.target: surfaces[s.kind] for s in found.services if s.kind in surfaces}
@@ -467,7 +468,9 @@ def report_(
     try:
         report = Report.model_validate_json(source.read_bytes())
     except (OSError, ValueError) as exc:
-        raise typer.BadParameter(f"not a PQLatte JSON report: {exc}", param_hint="FILE") from None
+        raise typer.BadParameter(
+            f"not a PQLatte JSON report: {explain(exc)}", param_hint="FILE"
+        ) from None
     _write(report, fmt, output, {n: c.info for n, c in packs.load_packs().packs.items()})
 
 
@@ -622,7 +625,9 @@ def claims_report(
     try:
         report = ClaimsReport.model_validate_json(source.read_bytes())
     except (OSError, ValueError) as exc:
-        raise typer.BadParameter(f"not a claims report: {exc}", param_hint="FILE") from None
+        raise typer.BadParameter(
+            f"not a claims report: {explain(exc)}", param_hint="FILE"
+        ) from None
     _write_claims(report, fmt, output)
 
 
@@ -788,7 +793,7 @@ def bench_(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     except (bench.EngineUnavailable, bench.HarnessError, ValueError) as exc:
         raise typer.BadParameter(str(exc), param_hint="TARGETS") from None
     text = bench.to_text(result)
-    rendered = text if fmt is BenchFormat.TEXT else result.model_dump_json(indent=2) + "\n"
+    rendered = text if fmt is BenchFormat.TEXT else result.to_json()
     if output is None:
         typer.echo(rendered, nl=False)
     else:
