@@ -49,8 +49,8 @@ PostgreSQL and Dovecot on every change.
 **One address.** A name is tested at the address the engine connects to. Other servers
 behind the same name may differ.
 
-**The inventory packs have been tested against the lab only**, not yet against a range of
-real servers on the Internet.
+**The inventory packs have been compared with [61 servers](../research/inventory-servers.md)
+that we started ourselves**, not yet with servers on the Internet or with appliances.
 
 **Client offers age.** Browsers and languages change theirs. The versions covered are
 in `src/pqlatte/clients.py`.

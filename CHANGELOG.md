@@ -2,6 +2,27 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
+## Unreleased
+
+The inventory packs were compared with 61 servers, by a prober that uses neither OpenSSL nor
+ssh. See [The inventory packs against real servers](https://github.com/evkir/pqlatte/blob/main/docs/research/inventory-servers.md).
+
+- **Fixed: `tls-pq-negotiation` was `inconclusive` instead of `absent` for Java servers without
+  ML-KEM.** Java refuses with the alert `unexpected_message`, which did not count as a refusal.
+  Measured with Tomcat 9 on Java 17. For the same servers `tls-inventory` said that its list of
+  groups may be cut short.
+- Fixed: the same for servers that close the connection without an alert, such as lighttpd with
+  GnuTLS. It counts as a refusal if it happens twice in a row and the server still works.
+- Fixed: `ssh-inventory` called Dropbear's `kexguess2@matt.ucc.asn.au` an unknown key exchange,
+  and the SHA-2 algorithms with names in `@ssh.com` unknown.
+- `ssh-inventory` names the host keys that the installed `ssh` cannot ask for, such as
+  `ssh-dss` with OpenSSH 10. Before, it said that they were not received.
+- `tls-inventory` says in its evidence which kinds of suites it never offers. Static ECDH is one
+  of them, and `rabbitmq:4` accepts it by default.
+- The lab has a Java server without ML-KEM.
+- `tls-pq-negotiation` is 0.3.1, `tls-inventory` 0.2.1, `tls-server-library` 0.2.1 and
+  `ssh-inventory` 0.1.1.
+
 ## 0.8.0 - 2026-12-28
 
 The JSON files have published schemas. Four mistakes were found on the way, and two of them
