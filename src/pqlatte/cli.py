@@ -10,7 +10,7 @@ from typing import Annotated
 
 import typer
 
-from pqlatte import __version__, bench, packs, recheck, signing, targets
+from pqlatte import __version__, bench, packs, recheck, schemas, signing, targets
 from pqlatte.cbom import to_cbom
 from pqlatte.claim_checks import RULES, ClaimsReport, ClaimVerdict, check_claims
 from pqlatte.claims import ClaimsError, load_claims
@@ -765,6 +765,14 @@ def verify(
         typer.echo(_row(source, f"made by {made_by}, judged again by {__version__}"))
         raise typer.Exit(code=EXIT_UNASSESSED)
     raise typer.Exit(code=EXIT_BAD_SIGNATURE)
+
+
+@app.command("schema")
+def schema_(
+    name: Annotated[schemas.Name, typer.Argument(help="The command that wrote the JSON file.")],
+) -> None:
+    """Print the JSON Schema of the files that a command writes with --format json."""
+    typer.echo(schemas.text(name), nl=False)
 
 
 class BenchFormat(StrEnum):
