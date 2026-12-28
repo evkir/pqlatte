@@ -36,12 +36,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        # Docker 28 of ubuntu-24.04 refuses the git checksums of the wolfSSL targets.
+        runner: [ubuntu-26.04, ubuntu-26.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
       # A library built for musl is tested on x86-64 only.
-      MUSL: ${{ matrix.runner == 'ubuntu-24.04' && 'tls-library-musl tls-library-musl-broken' || '' }}
+      MUSL: ${{ matrix.runner == 'ubuntu-26.04' && 'tls-library-musl tls-library-musl-broken' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
