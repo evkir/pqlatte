@@ -1,0 +1,148 @@
+{
+  "schema_version": "1",
+  "tool": "pqlatte",
+  "tool_version": "0.7.1",
+  "started_at": "2026-12-28T17:24:54.025764Z",
+  "finished_at": "2026-12-28T17:24:54.070080Z",
+  "scope": {
+    "name": "PQLatte lab",
+    "sha256": "bc783068ba9a441b003020db503a0da6db41759a0cea81c724ccc21aeca9226a"
+  },
+  "reproduction": {
+    "targets": [
+      "127.0.0.1:14435"
+    ],
+    "packs": [
+      "tls-pq-negotiation"
+    ],
+    "peers": [
+      "chrome-158",
+      "openssl-3.5",
+      "classical-first"
+    ],
+    "timeout_s": 10.0,
+    "python": "3.12.3",
+    "platform": "Linux x86_64"
+  },
+  "runs": [
+    {
+      "pack": "tls-pq-negotiation",
+      "pack_version": "0.3.0",
+      "target": "127.0.0.1:14435",
+      "findings": [
+        {
+          "target": "127.0.0.1:14435",
+          "peer_profile": "chrome-158",
+          "verdict": "negotiated",
+          "evidence": [
+            {
+              "kind": "selected_group",
+              "engine": "openssl-s_client 3.5.10",
+              "summary": "selected X25519MLKEM768",
+              "outcome": "observed",
+              "data": {
+                "offered": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "secp256r1",
+                  "secp384r1"
+                ],
+                "group": "X25519MLKEM768",
+                "hrr": false,
+                "ok": true,
+                "key_shares": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ]
+              },
+              "artifact_sha256": null,
+              "observed_at": "2026-12-28T17:24:54.069590Z"
+            }
+          ],
+          "reason": null
+        },
+        {
+          "target": "127.0.0.1:14435",
+          "peer_profile": "openssl-3.5",
+          "verdict": "negotiated",
+          "evidence": [
+            {
+              "kind": "selected_group",
+              "engine": "openssl-s_client 3.5.10",
+              "summary": "selected X25519MLKEM768",
+              "outcome": "observed",
+              "data": {
+                "offered": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "secp256r1",
+                  "X448",
+                  "secp384r1",
+                  "secp521r1",
+                  "ffdhe2048",
+                  "ffdhe3072"
+                ],
+                "group": "X25519MLKEM768",
+                "hrr": false,
+                "ok": true,
+                "key_shares": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ]
+              },
+              "artifact_sha256": null,
+              "observed_at": "2026-12-28T17:24:54.069631Z"
+            }
+          ],
+          "reason": null
+        },
+        {
+          "target": "127.0.0.1:14435",
+          "peer_profile": "classical-first",
+          "verdict": "negotiated",
+          "evidence": [
+            {
+              "kind": "selected_group",
+              "engine": "openssl-s_client 3.5.10",
+              "summary": "selected X25519MLKEM768",
+              "outcome": "observed",
+              "data": {
+                "offered": [
+                  "X25519",
+                  "X25519MLKEM768",
+                  "secp256r1",
+                  "secp384r1"
+                ],
+                "group": "X25519MLKEM768",
+                "hrr": false,
+                "ok": true,
+                "key_shares": [
+                  "X25519"
+                ]
+              },
+              "artifact_sha256": null,
+              "observed_at": "2026-12-28T17:24:54.069644Z"
+            }
+          ],
+          "reason": null
+        }
+      ],
+      "verdict": {
+        "target": "127.0.0.1:14435",
+        "floor": "negotiated",
+        "ceiling": "negotiated",
+        "complete": true,
+        "per_peer": {
+          "chrome-158": "negotiated",
+          "openssl-3.5": "negotiated",
+          "classical-first": "negotiated"
+        }
+      },
+      "checks": [],
+      "vulnerabilities": [],
+      "error": null
+    }
+  ],
+  "skipped": [],
+  "classical": []
+}

@@ -5,6 +5,7 @@
 | [`scope.toml`](scope.toml) | a scope file with every field in use | [Scope](../docs/methodology/scanning.md#scope) |
 | [`claims.toml`](claims.toml) | what a vendor told you, one claim per check | [Vendor claims](../docs/methodology/claims.md) |
 | [`harness/pyca_harness.py`](harness/pyca_harness.py) | connects a library, Python's `cryptography`, to the KEM and signature packs | [Writing a harness](../docs/architecture/writing-a-harness.md) |
+| [`reports/`](reports/) | JSON reports, genuine and forged, with what a reader has to notice | [below](#reports) |
 | [`securagen-lab/`](securagen-lab/) | a pack of two client offers, and a script that turns a report into answers for another project's test | [Score in the securagen lab](../docs/research/securagen-lab.md) |
 | [`custom-pack/`](custom-pack/) | an installable pack that tests a server with your own clients' TLS offers | [Writing a pack](../docs/architecture/writing-a-pack.md) |
 
@@ -28,6 +29,27 @@ $ pqlatte scope check 192.0.2.7:8443 192.0.2.5:8443 -p tls-x509 -s examples/scop
 ```console
 $ pqlatte scan "harness:python examples/harness/pyca_harness.py kem" -p mlkem-wycheproof --peer 768
 harness:python examples/harness/pyca_harness.py kem	mlkem-wycheproof	passed	ML-KEM-768: all 201 Wycheproof vectors passed
+```
+
+## Reports
+
+For programs that read PQLatte's JSON. Four files are genuine scans of the
+[lab](../lab/README.md). The others are forged from them by
+`tools/example_reports.py`, one change each, and
+[`expected.json`](reports/expected.json) says in `noticed_by` who has to notice it:
+
+| `noticed_by` | |
+|---|---|
+| `null` | genuine: nothing to notice |
+| `schema` | does not fit the published schema, such as `verified` without a passed test |
+| `verdicts` | fits the schema, but a verdict does not follow from the evidence. `pqlatte verify` says so once the file is signed |
+| `nobody` | the evidence itself is made up, and fits. Only another scan can tell |
+
+<!-- run: exit 0 -->
+```console
+$ pqlatte report examples/reports/supported.json -f text
+127.0.0.1:14435	tls-pq-negotiation	supported..negotiated	chrome-158=negotiated,classical-first=supported,openssl-3.5=negotiated
+127.0.0.1:14435	classical	ECC	key exchange: X25519
 ```
 
 ## Custom pack

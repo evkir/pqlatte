@@ -1,0 +1,110 @@
+[
+  {
+    "file": "supported.json",
+    "noticed_by": null,
+    "made_from": null,
+    "about": "one of three clients gets no post-quantum key exchange"
+  },
+  {
+    "file": "verified.json",
+    "noticed_by": null,
+    "made_from": null,
+    "about": "the handshake is hybrid, and the server's own library passed its tests"
+  },
+  {
+    "file": "vulnerable.json",
+    "noticed_by": null,
+    "made_from": null,
+    "about": "a library with CVE-2026-10097"
+  },
+  {
+    "file": "claims.json",
+    "noticed_by": null,
+    "made_from": null,
+    "about": "one claim confirmed, one refuted, one that no test can decide"
+  },
+  {
+    "file": "forged-verified-without-a-test.json",
+    "noticed_by": "schema",
+    "made_from": "supported.json",
+    "about": "a client is called verified"
+  },
+  {
+    "file": "forged-verified-without-a-handshake.json",
+    "noticed_by": "schema",
+    "made_from": "verified.json",
+    "about": "the handshake is taken out"
+  },
+  {
+    "file": "forged-verified-with-a-failed-test.json",
+    "noticed_by": "schema",
+    "made_from": "verified.json",
+    "about": "a test behind verified has failed"
+  },
+  {
+    "file": "forged-vulnerability-without-a-failure.json",
+    "noticed_by": "schema",
+    "made_from": "vulnerable.json",
+    "about": "its evidence is called passed"
+  },
+  {
+    "file": "forged-result-and-error.json",
+    "noticed_by": "schema",
+    "made_from": "supported.json",
+    "about": "a run has a verdict and an error"
+  },
+  {
+    "file": "forged-unknown-version.json",
+    "noticed_by": "schema",
+    "made_from": "supported.json",
+    "about": "the format version is 2"
+  },
+  {
+    "file": "forged-unknown-field.json",
+    "noticed_by": "schema",
+    "made_from": "supported.json",
+    "about": "a score is added"
+  },
+  {
+    "file": "forged-raised-floor.json",
+    "noticed_by": "verdicts",
+    "made_from": "supported.json",
+    "about": "the range starts at negotiated"
+  },
+  {
+    "file": "forged-classical-called-negotiated.json",
+    "noticed_by": "verdicts",
+    "made_from": "supported.json",
+    "about": "a client with X25519 is negotiated"
+  },
+  {
+    "file": "forged-failed-test-called-passed.json",
+    "noticed_by": "verdicts",
+    "made_from": "vulnerable.json",
+    "about": "the outcome does not fit the numbers"
+  },
+  {
+    "file": "forged-vulnerability-left-out.json",
+    "noticed_by": "verdicts",
+    "made_from": "vulnerable.json",
+    "about": "only the failed test is left"
+  },
+  {
+    "file": "forged-classical-left-out.json",
+    "noticed_by": "verdicts",
+    "made_from": "supported.json",
+    "about": "the list of classical cryptography is empty"
+  },
+  {
+    "file": "forged-refuted-claim-confirmed.json",
+    "noticed_by": "verdicts",
+    "made_from": "claims.json",
+    "about": "a refuted claim is confirmed"
+  },
+  {
+    "file": "forged-made-up-handshake.json",
+    "noticed_by": "nobody",
+    "made_from": "supported.json",
+    "about": "a handshake that did not happen"
+  }
+]

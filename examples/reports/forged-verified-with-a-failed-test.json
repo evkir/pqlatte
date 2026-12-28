@@ -1,0 +1,202 @@
+{
+  "schema_version": "1",
+  "tool": "pqlatte",
+  "tool_version": "0.7.1",
+  "started_at": "2026-12-28T17:24:54.435961Z",
+  "finished_at": "2026-12-28T17:24:55.063998Z",
+  "scope": {
+    "name": "PQLatte lab",
+    "sha256": "bc783068ba9a441b003020db503a0da6db41759a0cea81c724ccc21aeca9226a"
+  },
+  "reproduction": {
+    "targets": [
+      "127.0.0.1:14461"
+    ],
+    "packs": [
+      "tls-server-library"
+    ],
+    "peers": [
+      "chrome-158"
+    ],
+    "timeout_s": 10.0,
+    "python": "3.12.3",
+    "platform": "Linux x86_64"
+  },
+  "runs": [
+    {
+      "pack": "tls-server-library",
+      "pack_version": "0.2.0",
+      "target": "127.0.0.1:14461",
+      "findings": [
+        {
+          "target": "127.0.0.1:14461",
+          "peer_profile": "chrome-158",
+          "verdict": "verified",
+          "evidence": [
+            {
+              "kind": "selected_group",
+              "engine": "openssl-s_client 3.5.10",
+              "summary": "selected X25519MLKEM768",
+              "outcome": "observed",
+              "data": {
+                "offered": [
+                  "X25519MLKEM768",
+                  "X25519",
+                  "secp256r1",
+                  "secp384r1"
+                ],
+                "group": "X25519MLKEM768",
+                "hrr": false,
+                "ok": true,
+                "key_shares": [
+                  "X25519MLKEM768",
+                  "X25519"
+                ]
+              },
+              "artifact_sha256": null,
+              "observed_at": "2026-12-28T17:24:54.520457Z"
+            },
+            {
+              "kind": "library",
+              "engine": "process-map",
+              "summary": "openssl (pid 20623) runs /opt/openssl/lib/libcrypto.so.3, openssl-3.5.10",
+              "outcome": "observed",
+              "data": {
+                "process": "openssl",
+                "pid": 20623,
+                "path": "/opt/openssl/lib/libcrypto.so.3"
+              },
+              "artifact_sha256": "e3fc66eca0eb7736128438f63f0ad32c87df11d56e65a570671abea2ece02b6f",
+              "observed_at": "2026-12-28T17:24:54.568661Z"
+            },
+            {
+              "kind": "kat",
+              "engine": "harness:openssl-3.5.10",
+              "summary": "ML-KEM-768: all 265 Wycheproof encapsulation vectors passed",
+              "outcome": "passed",
+              "data": {
+                "level": 768,
+                "total": 265,
+                "failed": [],
+                "rejection_failed": [],
+                "operation": "encapsulation"
+              },
+              "artifact_sha256": "e3fc66eca0eb7736128438f63f0ad32c87df11d56e65a570671abea2ece02b6f",
+              "observed_at": "2026-12-28T17:24:54.639811Z"
+            },
+            {
+              "kind": "kat",
+              "engine": "harness:openssl-3.5.10",
+              "summary": "ML-KEM-768: all 201 Wycheproof vectors passed",
+              "outcome": "passed",
+              "data": {
+                "level": 768,
+                "total": 201,
+                "failed": [],
+                "rejection_failed": [],
+                "operation": "decapsulation"
+              },
+              "artifact_sha256": "e3fc66eca0eb7736128438f63f0ad32c87df11d56e65a570671abea2ece02b6f",
+              "observed_at": "2026-12-28T17:24:54.740513Z"
+            },
+            {
+              "kind": "rejection",
+              "engine": "harness:openssl-3.5.10",
+              "summary": "ML-KEM-768: 1088 mutated ciphertexts, all implicitly rejected",
+              "outcome": "failed",
+              "data": {
+                "scheme": "ml-kem",
+                "level": 768,
+                "ciphertext_bytes": 1088,
+                "roundtrip": true,
+                "checked": 1088,
+                "accepted": [],
+                "wrong": [],
+                "refused": []
+              },
+              "artifact_sha256": "e3fc66eca0eb7736128438f63f0ad32c87df11d56e65a570671abea2ece02b6f",
+              "observed_at": "2026-12-28T17:24:54.987439Z"
+            }
+          ],
+          "reason": null
+        }
+      ],
+      "verdict": {
+        "target": "127.0.0.1:14461",
+        "floor": "verified",
+        "ceiling": "verified",
+        "complete": true,
+        "per_peer": {
+          "chrome-158": "verified"
+        }
+      },
+      "checks": [
+        {
+          "kind": "library",
+          "engine": "process-map",
+          "summary": "openssl (pid 20623) runs /opt/openssl/lib/libcrypto.so.3, openssl-3.5.10",
+          "outcome": "observed",
+          "data": {
+            "process": "openssl",
+            "pid": 20623,
+            "path": "/opt/openssl/lib/libcrypto.so.3"
+          },
+          "artifact_sha256": "e3fc66eca0eb7736128438f63f0ad32c87df11d56e65a570671abea2ece02b6f",
+          "observed_at": "2026-12-28T17:24:54.568661Z"
+        },
+        {
+          "kind": "kat",
+          "engine": "harness:openssl-3.5.10",
+          "summary": "ML-KEM-768: all 265 Wycheproof encapsulation vectors passed",
+          "outcome": "passed",
+          "data": {
+            "level": 768,
+            "total": 265,
+            "failed": [],
+            "rejection_failed": [],
+            "operation": "encapsulation"
+          },
+          "artifact_sha256": "e3fc66eca0eb7736128438f63f0ad32c87df11d56e65a570671abea2ece02b6f",
+          "observed_at": "2026-12-28T17:24:54.639811Z"
+        },
+        {
+          "kind": "kat",
+          "engine": "harness:openssl-3.5.10",
+          "summary": "ML-KEM-768: all 201 Wycheproof vectors passed",
+          "outcome": "passed",
+          "data": {
+            "level": 768,
+            "total": 201,
+            "failed": [],
+            "rejection_failed": [],
+            "operation": "decapsulation"
+          },
+          "artifact_sha256": "e3fc66eca0eb7736128438f63f0ad32c87df11d56e65a570671abea2ece02b6f",
+          "observed_at": "2026-12-28T17:24:54.740513Z"
+        },
+        {
+          "kind": "rejection",
+          "engine": "harness:openssl-3.5.10",
+          "summary": "ML-KEM-768: 1088 mutated ciphertexts, all implicitly rejected",
+          "outcome": "passed",
+          "data": {
+            "scheme": "ml-kem",
+            "level": 768,
+            "ciphertext_bytes": 1088,
+            "roundtrip": true,
+            "checked": 1088,
+            "accepted": [],
+            "wrong": [],
+            "refused": []
+          },
+          "artifact_sha256": "e3fc66eca0eb7736128438f63f0ad32c87df11d56e65a570671abea2ece02b6f",
+          "observed_at": "2026-12-28T17:24:54.987439Z"
+        }
+      ],
+      "vulnerabilities": [],
+      "error": null
+    }
+  ],
+  "skipped": [],
+  "classical": []
+}
