@@ -8,6 +8,7 @@ New here? Read [Scanning](methodology/scanning.md), then
 - [Scanning](methodology/scanning.md): authorize, run and read a scan; formats; exit codes
 - [Container image](methodology/container.md): scan without installing OpenSSL or OpenSSH
 - [Vendor claims](methodology/claims.md): test what a vendor says, claim by claim
+- [Report format](methodology/report-format.md): JSON schemas, what may change, evidence data
 - [Signed reports](methodology/signing.md): who stands behind a report, and do its verdicts follow
 - [Packs](methodology/packs.md): what each test asks, how, and what it leaves out
 - [Benchmarks](methodology/benchmarks.md): measuring libraries

@@ -208,7 +208,8 @@ pqlatte report scan.json -o report.html
 pqlatte report scan.json -f sarif -o pqlatte.sarif
 ```
 
-To hand a report to somebody else, [sign](signing.md) it.
+To hand a report to somebody else, [sign](signing.md) it. To read one with a program, see
+[Report format](report-format.md).
 
 ## Exit codes
 
