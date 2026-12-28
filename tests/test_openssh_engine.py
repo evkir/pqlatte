@@ -197,6 +197,8 @@ def test_host_key_offers_everything_and_reads_the_file(tmp_path: Path) -> None:
         assert opt in argv
     assert "PubkeyAuthentication=no" in argv
     assert engine.host_key("h", 22, ("ssh-new",), 5) is None
+    assert engine.can_ask_for(("ssh-ed25519", "ssh-new"))
+    assert not engine.can_ask_for(("ssh-new",))
 
 
 def test_no_host_key_without_a_key_exchange(tmp_path: Path) -> None:

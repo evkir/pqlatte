@@ -103,6 +103,8 @@ class HostKey:
 class SshInventoryEngine(NetworkEngine, Protocol):
     def algorithms(self, host: str, port: int, timeout_s: float) -> ServerAlgorithms | None: ...
 
+    def can_ask_for(self, algorithms: tuple[str, ...]) -> bool: ...
+
     def host_key(
         self, host: str, port: int, algorithms: tuple[str, ...], timeout_s: float
     ) -> HostKey | None: ...
@@ -259,6 +261,10 @@ class OpenSSHEngine:
 
     def algorithms(self, host: str, port: int, timeout_s: float) -> ServerAlgorithms | None:
         return parse_algorithms(self._connect(host, port, (), timeout_s))
+
+    def can_ask_for(self, algorithms: tuple[str, ...]) -> bool:
+        """This build knows one of the host key algorithms. OpenSSH 10 has no ssh-dss."""
+        return not self._host_key_algorithms.isdisjoint(algorithms)
 
     def host_key(
         self, host: str, port: int, algorithms: tuple[str, ...], timeout_s: float

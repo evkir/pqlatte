@@ -117,10 +117,12 @@ class TlsGroups(Shape):
 
 
 class HeldKey(Shape):
-    """A kind of host key that the server was asked for."""
+    """A kind of host key that the server lists."""
 
     name: str = Field(description="Kind and size.")
-    held: bool = Field(description="The server signed with it.")
+    held: bool = Field(
+        description="The server signed with it. False: not received, or not asked for."
+    )
     type: str = Field(default="", description="As SSH calls it.", json_schema_extra=_MAYBE)
     bits: int | None = Field(
         default=None, description="Null: the size follows from the type.", json_schema_extra=_MAYBE

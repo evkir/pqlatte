@@ -35,10 +35,14 @@ class Server:
     name: str = "fake"
     addresses: tuple[str, ...] = ()
     starttls: str | None = None
+    unknown: str = ""  # a host key algorithm the client does not have
     asked: list[tuple[str, ...]] = field(default_factory=list)
 
     def algorithms(self, host: str, port: int, timeout_s: float) -> ServerAlgorithms | None:
         return self.lists
+
+    def can_ask_for(self, algorithms: tuple[str, ...]) -> bool:
+        return algorithms != (self.unknown,)
 
     def host_key(
         self, host: str, port: int, algorithms: tuple[str, ...], timeout_s: float
@@ -82,6 +86,19 @@ def test_a_key_that_was_not_received_does_not_pass() -> None:
     assert vulns == {}
     assert checks["host-key"].outcome is Outcome.OBSERVED
     assert "key not received: RSA" in checks["host-key"].summary
+
+
+def test_a_key_the_client_cannot_ask_for_is_not_called_missing() -> None:
+    server = Server(LEGACY, {"ssh-rsa": HostKey("ssh-rsa", 2048)}, unknown="ssh-dss")
+    checks, _ = run(server, "host-key")
+    ev = checks["host-key"]
+    assert "key not checked, this ssh cannot ask for ssh-dss" in ev.summary
+    assert "not received" not in ev.summary
+    assert server.asked == [("ssh-rsa",)]
+    assert ev.data["host_keys"] == [
+        {"name": "RSA-2048", "type": "ssh-rsa", "bits": 2048, "held": True},
+        {"name": "ssh-dss (not checked)", "held": False},
+    ]
 
 
 def test_an_unknown_name_does_not_pass() -> None:

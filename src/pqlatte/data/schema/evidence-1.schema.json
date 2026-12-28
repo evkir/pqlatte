@@ -930,14 +930,14 @@
       "type": "object"
     },
     "HeldKey": {
-      "description": "A kind of host key that the server was asked for.",
+      "description": "A kind of host key that the server lists.",
       "properties": {
         "name": {
           "description": "Kind and size.",
           "type": "string"
         },
         "held": {
-          "description": "The server signed with it.",
+          "description": "The server signed with it. False: not received, or not asked for.",
           "type": "boolean"
         },
         "type": {
@@ -1790,7 +1790,7 @@
       ]
     },
     "ssh-inventory": {
-      "description": "ssh-inventory 0.1.0",
+      "description": "ssh-inventory 0.1.1",
       "anyOf": [
         {
           "$ref": "#/$defs/SshList"

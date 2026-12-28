@@ -124,9 +124,16 @@ def list_evidence(engine: str, category: str, names: tuple[str, ...]) -> Evidenc
 
 
 def host_key_evidence(
-    engine: str, names: tuple[str, ...], keys: list[tuple[str, HostKey | None]]
+    engine: str,
+    names: tuple[str, ...],
+    keys: list[tuple[str, HostKey | None]],
+    not_asked: list[str],
 ) -> Evidence:
-    """``keys``: for each kind of key asked for, the key the server proved it holds."""
+    """``keys``: for each kind of key asked for, the key the server proved it holds.
+
+    ``not_asked``: the kinds that this client cannot ask for, so the server may well
+    hold such a key.
+    """
     problems, notes = _judge("host-key", names)
     held = [k for _, k in keys if k is not None]
     problems += [
@@ -137,10 +144,13 @@ def host_key_evidence(
     missing = [asked for asked, k in keys if k is None]
     if missing:
         notes.append(f"key not received: {', '.join(missing)}")
+    if not_asked:
+        notes.append(f"key not checked, this ssh cannot ask for {', '.join(not_asked)}")
     shown: list[JsonValue] = [
         {"name": key_name(k), "type": k.type, "bits": k.bits, "held": True} for k in held
     ]
     shown += [{"name": f"{asked} (not received)", "held": False} for asked in missing]
+    shown += [{"name": f"{kind} (not checked)", "held": False} for kind in not_asked]
     ev = _evidence(engine, "host-key", names, (problems, notes), {"host_keys": shown})
     if not held:
         return ev
@@ -167,7 +177,7 @@ def digests(checks: tuple[Evidence, ...]) -> dict[str, str]:
 class SshInventoryPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="ssh-inventory",
-        version="0.1.0",
+        version="0.1.1",
         summary="SSH: which key exchanges, host keys, ciphers and MACs are offered",
         surfaces=frozenset({Surface.SSH}),
         references=(RFC_9142, SP_800_131A),
@@ -225,8 +235,12 @@ class SshInventoryPack(AttackPack):
             lists = {"kex": server.kex, "cipher": server.ciphers, "mac": server.macs}
             return list_evidence(engine.name, category, lists[category])
         keys = []
+        not_asked = []
         for kind in key_kinds(server.host_keys):
-            ctx.before_connection()
             name = "RSA" if classical.family(kind[0]) is classical.Family.RSA else kind[0]
+            if not engine.can_ask_for(kind):
+                not_asked.append(name)
+                continue
+            ctx.before_connection()
             keys.append((name, engine.host_key(*address, kind, ctx.timeout_s)))
-        return host_key_evidence(engine.name, server.host_keys, keys)
+        return host_key_evidence(engine.name, server.host_keys, keys, not_asked)
