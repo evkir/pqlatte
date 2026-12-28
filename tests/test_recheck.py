@@ -7,7 +7,11 @@ import pytest
 from typer.testing import CliRunner
 
 from pqlatte import recheck
+from pqlatte.bench import Benchmark
+from pqlatte.cbom import to_cbom
 from pqlatte.cli import app
+from pqlatte.discovery import Discovery
+from pqlatte.report import Report, ScopeRef, to_sarif
 from tests.test_claims_cli import BAD, GOOD, OPEN, claims, scope
 
 __all__ = ["scope"]  # the fixture replaces the packs behind the claims
@@ -77,6 +81,51 @@ def test_changes_are_found(
 ) -> None:
     change(checked)
     assert any(expected in p for p in problems(checked)), problems(checked)
+
+
+def claim_more_than_shown(raw: dict[str, Any]) -> None:
+    """Consistent in itself, but no test of an implementation is in the file."""
+    run = next(r for r in raw["runs"] if r["verdict"])
+    for finding in run["findings"]:
+        finding["verdict"] = "verified"
+        run["verdict"]["per_peer"][finding["peer_profile"]] = "verified"
+    run["verdict"].update(floor="verified", ceiling="verified")
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        (claim_more_than_shown, "verified needs"),
+        (lambda r: r.update(note="trust me"), "note: Extra inputs"),
+        (lambda r: r.pop("started_at"), "started_at: Field required"),
+        (lambda r: r.update(schema_version="2"), "format version '2'"),
+    ],
+)
+def test_a_report_that_breaks_the_rules_is_not_taken_for_another_format(
+    checked: dict[str, Any], change: Callable[[dict[str, Any]], object], expected: str
+) -> None:
+    scan = checked["scan"]
+    change(scan)
+    with pytest.raises(recheck.Unreadable, match=expected):
+        recheck.load(json.dumps(scan).encode())
+
+
+def test_files_without_verdicts(checked: dict[str, Any]) -> None:
+    report = Report.model_validate(checked["scan"])
+    found = Discovery(
+        started_at=report.started_at, scope=ScopeRef(name="s", sha256="0"), hosts=("192.0.2.1",)
+    )
+    speed = Benchmark(started_at=report.started_at, seconds=1, cpu="c", system="s", results=())
+    others = [
+        json.dumps(to_sarif(report)),
+        json.dumps(to_cbom(report, {})),
+        found.to_json(),
+        speed.to_json(),
+        "<html>",
+        "[]",
+        "[" * 100_000,
+    ]
+    assert [recheck.load(text.encode()) for text in others] == [None] * len(others)
 
 
 def test_evidence_that_a_rule_cannot_read(checked: dict[str, Any]) -> None:

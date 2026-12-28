@@ -728,7 +728,7 @@ def verify(
     from its evidence.
 
     Exit codes: 0 all of it is right, 2 a file cannot be read, 3 the signature is wrong or
-    a verdict does not follow, 5 a verdict does not follow, but another version of PQLatte
+    a verdict does not follow or lacks its evidence, 5 the same, but another version of PQLatte
     made it. HTML and other formats have no evidence to judge again: 0 says that the
     signature is right.
     """
@@ -747,18 +747,22 @@ def verify(
     when = signed.signed_at.strftime("%Y-%m-%d %H:%M UTC")
     typer.echo(_row(source, "signed", f"{who}{when} by the signer's clock", keys.fingerprint))
 
-    report = recheck.load(data)
-    if report is None:
-        typer.echo(_row(source, "not judged again", "only JSON reports have the evidence"))
-        return
-    wrong = recheck.problems(report)
+    try:
+        report = recheck.load(data)
+    except recheck.Unreadable as exc:
+        made_by, wrong = exc.tool_version, [f"not a valid report: {exc}"]
+    else:
+        if report is None:
+            typer.echo(_row(source, "not judged again", "only JSON reports have the evidence"))
+            return
+        made_by, wrong = report.tool_version, recheck.problems(report)
     if not wrong:
         typer.echo(_row(source, "consistent", "the verdicts follow from the evidence"))
         return
     for problem in wrong:
         typer.echo(_row(source, "INCONSISTENT", problem))
-    if report.tool_version != __version__:
-        typer.echo(_row(source, f"made by {report.tool_version}, judged again by {__version__}"))
+    if made_by != __version__:
+        typer.echo(_row(source, f"made by {made_by}, judged again by {__version__}"))
         raise typer.Exit(code=EXIT_UNASSESSED)
     raise typer.Exit(code=EXIT_BAD_SIGNATURE)
 

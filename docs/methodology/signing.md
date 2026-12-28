@@ -34,8 +34,8 @@ It prints one line for the signature and one for the verdicts, for example `sign
 |---|---|
 | 0 | the signature is right and every verdict follows from the evidence |
 | 2 | bad arguments, or a file cannot be read |
-| 3 | the signature is wrong, or a verdict does not follow |
-| 5 | a verdict does not follow, but another version of PQLatte made the report and may have had other rules |
+| 3 | the signature is wrong, a verdict does not follow, or the file is not a valid report: a `verified` without a passed test, for example |
+| 5 | as 3 for the report, but another version of PQLatte made the report and may have had other rules |
 
 Only JSON has the evidence. For HTML, SARIF, CBOM and text, exit code 0 means that the
 signature is right, and the line says `not judged again`. Sign the JSON file and let the
