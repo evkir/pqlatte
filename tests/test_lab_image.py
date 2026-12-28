@@ -15,7 +15,11 @@ from typing import Any
 import pytest
 
 from pqlatte import __version__
+from pqlatte.builtin_packs import tls_key_share
 from pqlatte.packs import load_packs
+from pqlatte.report import Report
+from tests.test_documents import pdf
+from tests.test_lab_key_share_pack import SUITE as KEY_SHARE
 from tests.test_lab_ssh_pack import PORTS as SSH_PORTS
 from tests.test_lab_ssh_pack import ssh_targets
 from tests.test_lab_tls_pack import PORTS as TLS_PORTS
@@ -119,3 +123,25 @@ def test_a_client_can_be_tested_through_a_published_port(tmp_path: Path) -> None
         docker("rm", "--force", name)
     # Written by the caller, not by root.
     assert (tmp_path / "pqlatte-audit.jsonl").stat().st_uid == os.getuid()
+
+
+# The others are servers that lab/scope.toml does not open to malformed input.
+@pytest.mark.parametrize("name", sorted(n for n in KEY_SHARE["targets"] if "wolfssl" in n))
+def test_key_share_checks_match_ground_truth(name: str) -> None:
+    spec = KEY_SHARE["targets"][name]
+    _, report = scan(f"127.0.0.1:{spec['port']}", "-p", KEY_SHARE["pack"])
+    (run,) = Report.model_validate(report).runs
+    assert run.error is None
+    assert tls_key_share.digests(run.checks) == spec["expect"]
+    assert [v.id for v in run.vulnerabilities] == spec["vulnerabilities"]
+
+
+def test_claims_are_drafted_from_a_pdf(tmp_path: Path) -> None:
+    (tmp_path / "answers.pdf").write_bytes(pdf("Hybrid key exchange with ML-KEM is on by default."))
+    command = ["claims", "draft", "answers.pdf", "--target", "example.com:443", "-o", "claims.toml"]
+    ran = docker("run", "--rm", *caller(tmp_path), *command)
+    assert ran.returncode == 0, ran.stderr
+    assert (
+        "Hybrid key exchange with ML-KEM is on by default."
+        in (tmp_path / "claims.toml").read_text()
+    )
