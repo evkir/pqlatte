@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 from packaging.requirements import Requirement
 
+from pqlatte import __version__
+
 ROOT = Path(__file__).parents[1]
 DOCKERFILE = (ROOT / "docker" / "Dockerfile").read_text()
 REQUIREMENTS = (ROOT / "docker" / "requirements.txt").read_text()
@@ -92,3 +94,11 @@ def test_entrypoint_passes_arguments_on(tmp_path: Path, known: bool) -> None:
     assert ran.stdout.splitlines() == ["<scan>", "<sig-harness:python x.py sig>", "<>"]
     added = passwd.read_text().splitlines()[1:]
     assert added == ([] if known else ["pqlatte:x:4242:4242::/work:/usr/sbin/nologin"])
+
+
+def test_documentation_names_this_version() -> None:
+    pages = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
+    tags = {
+        t for p in pages for t in re.findall(r"ghcr\.io/evkir/pqlatte:([\w.-]+)", p.read_text())
+    }
+    assert tags == {__version__}
