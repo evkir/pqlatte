@@ -147,8 +147,7 @@ verify them with OpenSSL and `jq` alone.
 - **Vendor documents**: quantum-vendor-check understands them and answers all 31 questions.
   PQLatte only picks sentences by fixed rules, see above.
 - **Installing**: pqprobe is one static program for Linux, macOS and Windows. PQLatte's network
-  packs need a recent OpenSSL and OpenSSH, or the [container image](../methodology/container.md),
-  which is for linux/amd64 only. pq-verify, pqc-readiness and the pqaudit on PyPI publish
+  packs need a recent OpenSSL and OpenSSH, or the [container image](../methodology/container.md). pq-verify, pqc-readiness and the pqaudit on PyPI publish
   images too.
 - **Maturity**: PQLatte is a beta at 0.x and new.
 
