@@ -13,6 +13,8 @@ test "$(run "$image" --version)" = "pqlatte $version"
 run "$image" packs list
 run --entrypoint sh "$image" -euc \
   'pqlatte-entrypoint --version >/dev/null; "$PQLATTE_OPENSSL" version; "$PQLATTE_SSH" -V'
+run --entrypoint pdftotext "$image" -v
+run --entrypoint sh "$image" -euc '$PQLATTE_TLSFUZZER --help' | grep -m 1 -- --no-fuzz
 run "$image" scan "harness:python -m pqlatte.adapters.openssl kem" -p mlkem-wycheproof
 test -z "$(run --entrypoint find "$image" / -xdev -type f -perm /6000 2>/dev/null)"
 echo "ok   $image"
