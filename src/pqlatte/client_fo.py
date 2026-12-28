@@ -33,6 +33,7 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field
 
 from pqlatte import fo
+from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 
 # Compression widths per level: (du, dv) of FIPS 203, Table 2. c1 is
 # 32*du*k bytes and c2 is 32*dv bytes, with k the module rank.
@@ -102,7 +103,9 @@ def probes(level: int, count: int) -> tuple[tuple[int, int], ...]:
 
 
 class Reaction(StrEnum):
-    """What the client did with the flight that carried the probe."""
+    """What the client did. finished: it derived the honest key. aborted: it gave up, as it
+    has to if the ciphertext was changed. no_pq_share: it sent no ML-KEM key.
+    """
 
     FINISHED = "finished"  # handshake completed: the honest key was derived
     ABORTED = "aborted"  # alert or close after our flight, as a correct client must
@@ -111,10 +114,12 @@ class Reaction(StrEnum):
 
 
 class Probe(BaseModel):
+    """One handshake with one changed byte in the ML-KEM ciphertext."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    position: int = Field(ge=0)
-    mask: int = Field(ge=1, le=0xFF)
+    position: int = Field(ge=0, description="Byte of the ciphertext that was changed.")
+    mask: int = Field(ge=1, le=0xFF, description="What the byte was XORed with.")
     reaction: Reaction
 
 
@@ -123,10 +128,12 @@ class ClientScan(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    group: str  # a TLS group, or the name of an SSH key exchange
-    level: int
-    control: Reaction
-    results: tuple[Probe, ...] = ()
+    group: str = Field(description="A TLS group, or the name of an SSH key exchange.")
+    level: int = Field(description="ML-KEM parameter set.")
+    control: Reaction = Field(description="What the client did in an honest handshake.")
+    results: tuple[Probe, ...] = Field(
+        default=(), description="Empty if the control did not finish."
+    )
 
     @property
     def usable(self) -> bool:
@@ -152,7 +159,15 @@ class ClientScan(BaseModel):
 
     @property
     def passed(self) -> bool:
-        return self.usable and self.checked > 0 and not self.accepted
+        """Every probe got a clear answer, and it was the right one."""
+        return self.usable and self.checked > 0 and not self.accepted and not self.unclear
+
+    @property
+    def outcome(self) -> Outcome:
+        """One accepted ciphertext is enough to fail. An open question is not a pass."""
+        if self.usable and self.accepted:
+            return Outcome.FAILED
+        return Outcome.PASSED if self.passed else Outcome.OBSERVED
 
     @property
     def name(self) -> str:
@@ -175,6 +190,33 @@ def digest(scan: ClientScan) -> str:
     """One stable line per scan, for ground truth: state, counts and spans."""
     if not scan.usable:
         return f"inconclusive control={scan.control}"
-    state = "passed" if scan.passed else "failed"
+    state = "unclear" if scan.outcome is Outcome.OBSERVED else scan.outcome.value
     line = f"{state} control={scan.control} checked={scan.checked} accepted={_span(scan.accepted)}"
     return line + (f" unclear={_span(scan.unclear)}" if scan.unclear else "")
+
+
+def to_evidence(scan: ClientScan, engine: str, control: str) -> Evidence:
+    """``control`` is what the protocol calls an honest exchange."""
+    if not scan.usable:
+        said = f"not checked, the control {control} did not finish ({scan.control})"
+    elif scan.accepted:
+        where = ", ".join(str(p) for p in scan.accepted)
+        said = (
+            f"the client accepted a changed ciphertext at byte {where}; implicit rejection broken"
+        )
+    elif scan.checked == 0:
+        said = f"not checked, no clear answer to {len(scan.results)} changed ciphertexts"
+    elif scan.unclear:
+        said = (
+            f"{scan.checked} of {len(scan.results)} changed ciphertexts rejected,"
+            f" no clear answer to {len(scan.unclear)}"
+        )
+    else:
+        said = f"{scan.checked} changed ciphertexts, all rejected"
+    return Evidence(
+        kind=EvidenceKind.REJECTION if scan.usable and scan.checked else EvidenceKind.ERROR,
+        engine=engine,
+        outcome=scan.outcome,
+        summary=f"{scan.group}: {said}",
+        data=scan.model_dump(mode="json"),
+    )

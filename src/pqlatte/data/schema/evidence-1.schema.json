@@ -1,0 +1,1896 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/evkir/pqlatte/main/src/pqlatte/data/schema/evidence-1.schema.json",
+  "title": "Evidence data of PQLatte's built-in packs",
+  "description": "Use it on a scan report, next to the schema of the report. It says what `data` holds for each built-in pack, in the version of the pack that is named.",
+  "type": "object",
+  "properties": {
+    "runs": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "mldsa-wycheproof"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/mldsa-wycheproof"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/mldsa-wycheproof"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/mldsa-wycheproof"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "mlkem-implicit-rejection"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/mlkem-implicit-rejection"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/mlkem-implicit-rejection"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/mlkem-implicit-rejection"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "mlkem-wycheproof"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/mlkem-wycheproof"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/mlkem-wycheproof"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/mlkem-wycheproof"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "slhdsa-checks"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/slhdsa-checks"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/slhdsa-checks"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/slhdsa-checks"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "ssh-client-rejection"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/ssh-client-rejection"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/ssh-client-rejection"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/ssh-client-rejection"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "ssh-inventory"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/ssh-inventory"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/ssh-inventory"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/ssh-inventory"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "ssh-pq-kex"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/ssh-pq-kex"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/ssh-pq-kex"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/ssh-pq-kex"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "tls-client-rejection"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-client-rejection"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/tls-client-rejection"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-client-rejection"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "tls-inventory"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-inventory"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/tls-inventory"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-inventory"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "tls-key-share-checks"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-key-share-checks"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/tls-key-share-checks"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-key-share-checks"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "tls-pq-negotiation"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-pq-negotiation"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/tls-pq-negotiation"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-pq-negotiation"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "tls-server-library"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-server-library"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/tls-server-library"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-server-library"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "pack": {
+                  "const": "tls-x509"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "findings": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-x509"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "data": {
+                        "$ref": "#/$defs/tls-x509"
+                      }
+                    }
+                  }
+                },
+                "vulnerabilities": {
+                  "items": {
+                    "properties": {
+                      "evidence": {
+                        "items": {
+                          "properties": {
+                            "data": {
+                              "$ref": "#/$defs/tls-x509"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "Certificate": {
+      "description": "The facts of one certificate that matter for a cryptographic inventory.",
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "serial": {
+          "description": "In hexadecimal.",
+          "type": "string"
+        },
+        "not_before": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "not_after": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "names": {
+          "description": "DNS names and addresses in subjectAltName.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key": {
+          "description": "Family, or post-quantum parameter set. unknown: see key_oid.",
+          "type": "string"
+        },
+        "key_oid": {
+          "type": "string"
+        },
+        "key_bits": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null: the key could not be read."
+        },
+        "curve": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signature": {
+          "type": "string"
+        },
+        "signature_oid": {
+          "type": "string"
+        },
+        "signature_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "description": "Of the certificate in DER.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "issuer",
+        "serial",
+        "not_before",
+        "not_after",
+        "names",
+        "key",
+        "key_oid",
+        "key_bits",
+        "curve",
+        "signature",
+        "signature_oid",
+        "signature_hash",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "Chain": {
+      "description": "The certificates that the server sent to this client.",
+      "properties": {
+        "profile": {
+          "description": "Which kinds of signature the client asked for.",
+          "type": "string"
+        },
+        "ok": {
+          "const": true,
+          "type": "boolean"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The TLS version of the handshake."
+        },
+        "signature_scheme": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the server signed the handshake with."
+        },
+        "chain": {
+          "description": "The server's own certificate first.",
+          "items": {
+            "$ref": "#/$defs/Certificate"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "$ref": "#/$defs/Problem"
+          },
+          "type": "array"
+        },
+        "remarks": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "profile",
+        "ok",
+        "version",
+        "signature_scheme",
+        "chain",
+        "problems",
+        "remarks"
+      ],
+      "type": "object"
+    },
+    "ClientHandshake": {
+      "description": "What one client offered and got. The first evidence of a finding.",
+      "properties": {
+        "offered": {
+          "description": "TLS groups or SSH key exchanges, in the client's order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The one that was selected. Null: none."
+        },
+        "hrr": {
+          "description": "The TLS server asked for another key share first.",
+          "type": "boolean"
+        },
+        "ok": {
+          "description": "The handshake was completed.",
+          "type": "boolean"
+        },
+        "key_shares": {
+          "description": "Groups the client sent a key for. TLS only.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "alert": {
+          "description": "The server's fatal alert, if it sent one.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "offered",
+        "group",
+        "hrr",
+        "ok"
+      ],
+      "type": "object"
+    },
+    "ClientScan": {
+      "description": "One client, one group: the control handshake and every probe.",
+      "properties": {
+        "group": {
+          "description": "A TLS group, or the name of an SSH key exchange.",
+          "type": "string"
+        },
+        "level": {
+          "description": "ML-KEM parameter set.",
+          "type": "integer"
+        },
+        "control": {
+          "$ref": "#/$defs/pqlatte__client_fo__Reaction",
+          "description": "What the client did in an honest handshake."
+        },
+        "results": {
+          "description": "Empty if the control did not finish.",
+          "items": {
+            "$ref": "#/$defs/Probe"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "group",
+        "level",
+        "control",
+        "results"
+      ],
+      "type": "object"
+    },
+    "HeldKey": {
+      "description": "A kind of host key that the server was asked for.",
+      "properties": {
+        "name": {
+          "description": "Kind and size.",
+          "type": "string"
+        },
+        "held": {
+          "description": "The server signed with it.",
+          "type": "boolean"
+        },
+        "type": {
+          "description": "As SSH calls it.",
+          "type": "string"
+        },
+        "bits": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null: the size follows from the type."
+        }
+      },
+      "required": [
+        "name",
+        "held"
+      ],
+      "type": "object"
+    },
+    "KatResult": {
+      "description": "Wycheproof vectors of one ML-KEM parameter set.",
+      "properties": {
+        "level": {
+          "type": "integer"
+        },
+        "total": {
+          "description": "Vectors run.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "description": "tcId of vectors with a wrong result.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "rejection_failed": {
+          "description": "Those of them that test implicit rejection.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "operation": {
+          "enum": [
+            "decapsulation",
+            "encapsulation"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "total",
+        "failed",
+        "rejection_failed",
+        "operation"
+      ],
+      "type": "object"
+    },
+    "KeyShares": {
+      "description": "Malformed hybrid key shares for one group, and what the server did.",
+      "properties": {
+        "group": {
+          "type": "string"
+        },
+        "reactions": {
+          "additionalProperties": {
+            "$ref": "#/$defs/pqlatte__keyshare__Reaction"
+          },
+          "description": "Probe to what the server did. accepted: it used the malformed share.",
+          "type": "object"
+        },
+        "details": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Probe to the alert or error, where the reaction does not say it.",
+          "type": "object"
+        },
+        "alive_after": {
+          "description": "A normal handshake worked after the probes too.",
+          "type": "boolean"
+        },
+        "ok": {
+          "const": true,
+          "description": "A normal handshake worked before the probes.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "group",
+        "reactions",
+        "details",
+        "alive_after",
+        "ok"
+      ],
+      "type": "object"
+    },
+    "NoAnswer": {
+      "description": "Nothing to list: refused, or not checked. The kind `error` says not checked.",
+      "properties": {
+        "profile": {
+          "description": "The peer profile that was tried.",
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "profile",
+        "ok"
+      ],
+      "type": "object"
+    },
+    "NoCertificate": {
+      "description": "The server sent no certificate to this client.",
+      "properties": {
+        "profile": {
+          "type": "string"
+        },
+        "ok": {
+          "const": false,
+          "type": "boolean"
+        },
+        "alert": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The server's fatal alert, if it sent one."
+        }
+      },
+      "required": [
+        "profile",
+        "ok",
+        "alert"
+      ],
+      "type": "object"
+    },
+    "NoKeyShares": {
+      "description": "A normal handshake with this group did not work, so it was not tested.",
+      "properties": {
+        "group": {
+          "type": "string"
+        },
+        "ok": {
+          "const": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "group",
+        "ok"
+      ],
+      "type": "object"
+    },
+    "NotTested": {
+      "description": "A parameter set that the library does not have, or that could not be tested.",
+      "properties": {
+        "scheme": {
+          "type": "string"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The parameter set."
+        }
+      },
+      "required": [
+        "scheme",
+        "level"
+      ],
+      "type": "object"
+    },
+    "Nothing": {
+      "description": "The summary says why the library was not tested.",
+      "maxProperties": 0,
+      "properties": {},
+      "type": "object",
+      "required": []
+    },
+    "Probe": {
+      "description": "One handshake with one changed byte in the ML-KEM ciphertext.",
+      "properties": {
+        "position": {
+          "description": "Byte of the ciphertext that was changed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mask": {
+          "description": "What the byte was XORed with.",
+          "maximum": 255,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "reaction": {
+          "$ref": "#/$defs/pqlatte__client_fo__Reaction"
+        }
+      },
+      "required": [
+        "position",
+        "mask",
+        "reaction"
+      ],
+      "type": "object"
+    },
+    "Problem": {
+      "description": "A weakness of one certificate of a chain.",
+      "properties": {
+        "weakness": {
+          "$ref": "#/$defs/Weakness"
+        },
+        "position": {
+          "description": "In the chain. 0 is the certificate of the server.",
+          "type": "integer"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "weakness",
+        "position",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "RejectionScan": {
+      "description": "One bit changed at each position of a ciphertext, and what decapsulation gave.",
+      "properties": {
+        "scheme": {
+          "$ref": "#/$defs/Scheme"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "ciphertext_bytes": {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "roundtrip": {
+          "description": "The honest ciphertext gave the honest key.",
+          "type": "boolean"
+        },
+        "checked": {
+          "description": "Positions that were changed in turn.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "accepted": {
+          "description": "Positions whose change was not noticed: the honest key came back.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "wrong": {
+          "description": "Positions that gave a key other than the rejection key.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "refused": {
+          "description": "Positions that gave an error, which FIPS 203 does not allow.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "scheme",
+        "level",
+        "ciphertext_bytes",
+        "roundtrip",
+        "checked",
+        "accepted",
+        "wrong",
+        "refused"
+      ],
+      "type": "object"
+    },
+    "Scheme": {
+      "enum": [
+        "ml-kem",
+        "kyber-r3"
+      ],
+      "type": "string"
+    },
+    "ServerLibrary": {
+      "description": "The file that the server's process has loaded. Its hash is in artifact_sha256.",
+      "properties": {
+        "process": {
+          "type": "string"
+        },
+        "pid": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "built_for": {
+          "description": "The C library it was built for, if it was tested on another.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "process",
+        "pid",
+        "path"
+      ],
+      "type": "object"
+    },
+    "SigResult": {
+      "description": "Wycheproof vectors of one ML-DSA parameter set.",
+      "properties": {
+        "scheme": {
+          "const": "ml-dsa",
+          "type": "string"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "verified": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Verification vectors run, not passed. Null: not supported."
+        },
+        "accepted": {
+          "description": "tcId of invalid signatures that the library took.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "refused": {
+          "description": "tcId of valid signatures that the library refused.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "only_malleable": {
+          "description": "Each one taken is a second encoding of a signature that the signer made.",
+          "type": "boolean"
+        },
+        "signed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Signing vectors run, not passed. Null: not supported."
+        },
+        "sign_failed": {
+          "description": "tcId of signing vectors with a wrong result.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "scheme",
+        "level",
+        "verified",
+        "accepted",
+        "refused",
+        "only_malleable",
+        "signed",
+        "sign_failed"
+      ],
+      "type": "object"
+    },
+    "SlhResult": {
+      "description": "ACVP vectors of one SLH-DSA parameter set, and changed signatures.",
+      "properties": {
+        "scheme": {
+          "const": "slh-dsa",
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "verified": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Verification vectors run, not passed. Null: not supported."
+        },
+        "accepted": {
+          "description": "tcId of invalid signatures that the library took.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "refused": {
+          "description": "tcId of valid signatures that the library refused.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "only_trailing": {
+          "description": "The one taken has bytes after its end.",
+          "type": "boolean"
+        },
+        "tampered": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Hash values of a signature that were changed in turn."
+        },
+        "unbound": {
+          "description": "Numbers of the hash values whose change was not noticed.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "signed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Signing vectors run, not passed. Null: not supported."
+        },
+        "sign_failed": {
+          "description": "tcId of signing vectors with a wrong result.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "scheme",
+        "level",
+        "verified",
+        "accepted",
+        "refused",
+        "only_trailing",
+        "tampered",
+        "unbound",
+        "signed",
+        "sign_failed"
+      ],
+      "type": "object"
+    },
+    "SshForcedProbe": {
+      "description": "A client that offers nothing but post-quantum key exchanges.",
+      "properties": {
+        "offered": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kex": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The one that was selected. Null: none."
+        },
+        "ok": {
+          "description": "The key exchange was completed.",
+          "type": "boolean"
+        },
+        "server_kex": {
+          "description": "All that the server lists.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "offered",
+        "kex",
+        "ok",
+        "server_kex"
+      ],
+      "type": "object"
+    },
+    "SshList": {
+      "description": "One list of algorithms that the server sends.",
+      "properties": {
+        "profile": {
+          "description": "Which list: kex, host-key, cipher or mac.",
+          "type": "string"
+        },
+        "ok": {
+          "const": true,
+          "type": "boolean"
+        },
+        "listed": {
+          "description": "In the server's order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "remarks": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "listed_kex": {
+          "description": "The same list, for kex only.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "host_keys": {
+          "description": "For host-key only.",
+          "items": {
+            "$ref": "#/$defs/HeldKey"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "profile",
+        "ok",
+        "listed",
+        "problems",
+        "remarks"
+      ],
+      "type": "object"
+    },
+    "Suite": {
+      "description": "One cipher suite, in the words of `openssl ciphers -V`.",
+      "properties": {
+        "id": {
+          "description": "Such as 0xC0,0x30.",
+          "type": "string"
+        },
+        "name": {
+          "description": "OpenSSL's name.",
+          "type": "string"
+        },
+        "key_exchange": {
+          "description": "ECDH, DH or RSA; any in TLS 1.3.",
+          "type": "string"
+        },
+        "authentication": {
+          "description": "RSA, ECDSA, DSS or None; any in TLS 1.3.",
+          "type": "string"
+        },
+        "encryption": {
+          "description": "Such as AESGCM(256), or None.",
+          "type": "string"
+        },
+        "mac": {
+          "description": "AEAD, or a hash.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "key_exchange",
+        "authentication",
+        "encryption",
+        "mac"
+      ],
+      "type": "object"
+    },
+    "TlsForcedProbe": {
+      "description": "A client that offers nothing but post-quantum groups: can the server do it at all?",
+      "properties": {
+        "offered": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The one that was selected. Null: none."
+        },
+        "ok": {
+          "description": "The handshake was completed.",
+          "type": "boolean"
+        },
+        "alert": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The server's fatal alert, if it sent one."
+        }
+      },
+      "required": [
+        "offered",
+        "group",
+        "ok",
+        "alert"
+      ],
+      "type": "object"
+    },
+    "TlsGroups": {
+      "description": "The TLS 1.3 groups that the server accepts.",
+      "properties": {
+        "profile": {
+          "const": "tls1.3-groups",
+          "type": "string"
+        },
+        "ok": {
+          "const": true,
+          "type": "boolean"
+        },
+        "complete": {
+          "description": "False: the list was cut short.",
+          "type": "boolean"
+        },
+        "offered": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "description": "Those that the server accepts, best first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "profile",
+        "ok",
+        "complete",
+        "offered",
+        "groups"
+      ],
+      "type": "object"
+    },
+    "TlsVersion": {
+      "description": "One TLS version that the server accepts.",
+      "properties": {
+        "profile": {
+          "description": "The peer profile, such as tls1.2.",
+          "type": "string"
+        },
+        "ok": {
+          "const": true,
+          "type": "boolean"
+        },
+        "version": {
+          "description": "Such as TLS 1.2.",
+          "type": "string"
+        },
+        "complete": {
+          "description": "False: the list of suites was cut short.",
+          "type": "boolean"
+        },
+        "offered": {
+          "description": "How many suites were offered.",
+          "type": "integer"
+        },
+        "suites": {
+          "description": "Those that the server accepts, best first.",
+          "items": {
+            "$ref": "#/$defs/Suite"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "Weakness to what has it.",
+          "type": "object"
+        },
+        "remarks": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "profile",
+        "ok",
+        "version",
+        "complete",
+        "offered",
+        "suites",
+        "problems",
+        "remarks"
+      ],
+      "type": "object"
+    },
+    "Weakness": {
+      "enum": [
+        "key",
+        "signature",
+        "validity"
+      ],
+      "type": "string"
+    },
+    "pqlatte__client_fo__Reaction": {
+      "description": "What the client did. finished: it derived the honest key. aborted: it gave up, as it\nhas to if the ciphertext was changed. no_pq_share: it sent no ML-KEM key.",
+      "enum": [
+        "finished",
+        "aborted",
+        "no_pq_share",
+        "unclear"
+      ],
+      "type": "string"
+    },
+    "pqlatte__keyshare__Reaction": {
+      "enum": [
+        "rejected",
+        "other_alert",
+        "closed",
+        "retried",
+        "accepted",
+        "unclear"
+      ],
+      "type": "string"
+    },
+    "mldsa-wycheproof": {
+      "description": "mldsa-wycheproof 0.1.0",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SigResult"
+        },
+        {
+          "$ref": "#/$defs/NotTested"
+        }
+      ]
+    },
+    "mlkem-implicit-rejection": {
+      "description": "mlkem-implicit-rejection 0.2.0",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RejectionScan"
+        },
+        {
+          "$ref": "#/$defs/NotTested"
+        }
+      ]
+    },
+    "mlkem-wycheproof": {
+      "description": "mlkem-wycheproof 0.1.1",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/KatResult"
+        },
+        {
+          "$ref": "#/$defs/NotTested"
+        }
+      ]
+    },
+    "slhdsa-checks": {
+      "description": "slhdsa-checks 0.1.0",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SlhResult"
+        },
+        {
+          "$ref": "#/$defs/NotTested"
+        }
+      ]
+    },
+    "ssh-client-rejection": {
+      "description": "ssh-client-rejection 0.1.1",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClientScan"
+        }
+      ]
+    },
+    "ssh-inventory": {
+      "description": "ssh-inventory 0.1.0",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SshList"
+        },
+        {
+          "$ref": "#/$defs/NoAnswer"
+        }
+      ]
+    },
+    "ssh-pq-kex": {
+      "description": "ssh-pq-kex 0.2.0",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClientHandshake"
+        },
+        {
+          "$ref": "#/$defs/SshForcedProbe"
+        }
+      ]
+    },
+    "tls-client-rejection": {
+      "description": "tls-client-rejection 0.1.1",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClientScan"
+        }
+      ]
+    },
+    "tls-inventory": {
+      "description": "tls-inventory 0.2.0",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TlsVersion"
+        },
+        {
+          "$ref": "#/$defs/TlsGroups"
+        },
+        {
+          "$ref": "#/$defs/NoAnswer"
+        }
+      ]
+    },
+    "tls-key-share-checks": {
+      "description": "tls-key-share-checks 0.1.0",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/KeyShares"
+        },
+        {
+          "$ref": "#/$defs/NoKeyShares"
+        }
+      ]
+    },
+    "tls-pq-negotiation": {
+      "description": "tls-pq-negotiation 0.3.0",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClientHandshake"
+        },
+        {
+          "$ref": "#/$defs/TlsForcedProbe"
+        }
+      ]
+    },
+    "tls-server-library": {
+      "description": "tls-server-library 0.2.0",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClientHandshake"
+        },
+        {
+          "$ref": "#/$defs/TlsForcedProbe"
+        },
+        {
+          "$ref": "#/$defs/ServerLibrary"
+        },
+        {
+          "$ref": "#/$defs/KatResult"
+        },
+        {
+          "$ref": "#/$defs/RejectionScan"
+        },
+        {
+          "$ref": "#/$defs/Nothing"
+        }
+      ]
+    },
+    "tls-x509": {
+      "description": "tls-x509 0.1.1",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Chain"
+        },
+        {
+          "$ref": "#/$defs/NoCertificate"
+        },
+        {
+          "$ref": "#/$defs/NoAnswer"
+        }
+      ]
+    }
+  }
+}

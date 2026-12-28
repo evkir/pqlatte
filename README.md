@@ -86,6 +86,7 @@ pqlatte scan smtp://mail.example.com             # STARTTLS: also imap, pop3, ft
 pqlatte report scan.json -o report.html          # or -f sarif, cbom, text
 pqlatte sign scan.json --key my.key              # my.key: from pqlatte keygen my.key
 pqlatte verify scan.json --key my.key.pub
+pqlatte schema scan                              # the JSON Schema of scan.json
 ```
 
 A signature is Ed25519 and ML-DSA-65 together. `verify` also derives the verdicts again from

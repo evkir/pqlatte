@@ -1,0 +1,1004 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/evkir/pqlatte/main/src/pqlatte/data/schema/claims-1.schema.json",
+  "title": "PQLatte claims report",
+  "description": "What `pqlatte claims check --format json` writes.",
+  "$defs": {
+    "Check": {
+      "enum": [
+        "pq-by-default",
+        "pq-only",
+        "accepts",
+        "min-version",
+        "pq-certificate",
+        "library-correct"
+      ],
+      "type": "string"
+    },
+    "Claim": {
+      "additionalProperties": false,
+      "description": "One statement of a vendor, and the check that could show it wrong.",
+      "properties": {
+        "id": {
+          "description": "Lower-case letters, digits and hyphens.",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "type": "string"
+        },
+        "says": {
+          "description": "The vendor's words.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where it was said, such as a question number or a page."
+        },
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Check"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null: nothing here can test it."
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The server that the claim is about."
+        },
+        "protocol": {
+          "enum": [
+            "tls",
+            "ssh"
+          ],
+          "type": "string"
+        },
+        "clients": {
+          "description": "For pq-by-default. Empty: the default offers of real clients.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "algorithms": {
+          "description": "For accepts.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For min-version."
+        }
+      },
+      "required": [
+        "id",
+        "says",
+        "source",
+        "check",
+        "target",
+        "protocol",
+        "clients",
+        "algorithms",
+        "minimum"
+      ],
+      "type": "object"
+    },
+    "ClaimResult": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "enum": [
+                  "confirmed",
+                  "refuted"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "claim": {
+                "properties": {
+                  "check": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "not-testable"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "claim": {
+                "properties": {
+                  "check": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "One claim and what the evidence says about it.",
+      "properties": {
+        "claim": {
+          "$ref": "#/$defs/Claim"
+        },
+        "verdict": {
+          "$ref": "#/$defs/ClaimVerdict"
+        },
+        "reason": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "evidence": {
+          "description": "Needed for confirmed and refuted.",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "type": "array"
+        },
+        "limits": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a confirmation does not cover."
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The scan behind the verdict, as a shell command."
+        }
+      },
+      "required": [
+        "claim",
+        "verdict",
+        "reason",
+        "evidence",
+        "limits",
+        "repeat"
+      ],
+      "type": "object"
+    },
+    "ClaimVerdict": {
+      "description": "confirmed: all that the claim says was seen. refuted: a counterexample was seen.\ninconclusive: neither, see the reason. not-testable: the claim names no check.",
+      "enum": [
+        "confirmed",
+        "refuted",
+        "inconclusive",
+        "not-testable"
+      ],
+      "type": "string"
+    },
+    "ClassicalUse": {
+      "additionalProperties": false,
+      "description": "One dependency of one target, once however many packs saw it.",
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "family": {
+          "$ref": "#/$defs/Family"
+        },
+        "role": {
+          "$ref": "#/$defs/Role",
+          "description": "What the target uses it for."
+        },
+        "algorithm": {
+          "description": "Name of the group, key exchange or key.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "family",
+        "role",
+        "algorithm"
+      ],
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "One thing that was seen, or one test with its outcome.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/EvidenceKind"
+        },
+        "engine": {
+          "description": "Engine that produced it, e.g. openssl-3.5",
+          "minLength": 1,
+          "type": "string"
+        },
+        "summary": {
+          "description": "For people. The wording can change in any release.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome",
+          "description": "observed: a fact, not a test that can fail."
+        },
+        "data": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "description": "For programs. The pack decides what is in it.",
+          "type": "object"
+        },
+        "artifact_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Of the file that was tested, if any."
+        },
+        "observed_at": {
+          "description": "With a time zone.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "engine",
+        "summary",
+        "outcome",
+        "data",
+        "artifact_sha256",
+        "observed_at"
+      ],
+      "type": "object"
+    },
+    "EvidenceKind": {
+      "description": "What sort of observation or test this is.",
+      "enum": [
+        "handshake_transcript",
+        "selected_group",
+        "hello_retry",
+        "kat",
+        "differential",
+        "rejection",
+        "input_validation",
+        "certificate",
+        "inventory",
+        "library",
+        "timing",
+        "engine_log",
+        "error"
+      ],
+      "type": "string"
+    },
+    "Family": {
+      "enum": [
+        "RSA",
+        "ECC",
+        "FFDH",
+        "DSA"
+      ],
+      "type": "string"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "inconclusive"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "enum": [
+                  "negotiated",
+                  "verified"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "contains": {
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "handshake_transcript",
+                        "selected_group"
+                      ]
+                    },
+                    "outcome": {
+                      "enum": [
+                        "observed",
+                        "passed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "verified"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "contains": {
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "differential",
+                        "kat",
+                        "rejection"
+                      ]
+                    },
+                    "outcome": {
+                      "const": "passed"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "outcome"
+                  ]
+                },
+                "not": {
+                  "contains": {
+                    "properties": {
+                      "outcome": {
+                        "const": "failed"
+                      }
+                    },
+                    "required": [
+                      "outcome"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "One verdict for one target, as seen by one peer profile.",
+      "properties": {
+        "target": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "peer_profile": {
+          "description": "The client that was imitated.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "evidence": {
+          "description": "What the verdict rests on. Each verdict needs its own kinds.",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the verdict is not better. Needed if it is inconclusive."
+        }
+      },
+      "required": [
+        "target",
+        "peer_profile",
+        "verdict",
+        "evidence",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "JsonValue": {},
+    "Outcome": {
+      "description": "What a piece of evidence says about the check that produced it.",
+      "enum": [
+        "observed",
+        "passed",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "PackRun": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "error": {
+                "type": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "verdict": {
+                "type": "null"
+              },
+              "checks": {
+                "maxItems": 0
+              },
+              "vulnerabilities": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "properties": {
+                "verdict": {
+                  "type": "object"
+                }
+              }
+            },
+            {
+              "properties": {
+                "checks": {
+                  "minItems": 1
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "description": "One pack on one target: findings and checks, or an error.",
+      "properties": {
+        "pack": {
+          "description": "Name of the pack.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "pack_version": {
+          "description": "With the name, it says what the evidence data means.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "target": {
+          "description": "As given to the scan.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "findings": {
+          "description": "At most one per peer profile.",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TargetVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The range over the findings; null if there are none."
+        },
+        "checks": {
+          "description": "Tests of the target that are not about one client.",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "type": "array"
+        },
+        "vulnerabilities": {
+          "description": "What the failed checks mean.",
+          "items": {
+            "$ref": "#/$defs/Vulnerability"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the pack has no result. It then says nothing about the target."
+        }
+      },
+      "required": [
+        "pack",
+        "pack_version",
+        "target",
+        "findings",
+        "verdict",
+        "checks",
+        "vulnerabilities",
+        "error"
+      ],
+      "type": "object"
+    },
+    "Report": {
+      "additionalProperties": false,
+      "description": "What `pqlatte scan --format json` writes.",
+      "properties": {
+        "schema_version": {
+          "const": "1",
+          "description": "Version of this format. Do not read a file whose version you do not know.",
+          "type": "string"
+        },
+        "tool": {
+          "description": "Always pqlatte.",
+          "type": "string"
+        },
+        "tool_version": {
+          "description": "Release that wrote the file.",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScopeRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The authorization. Null: only libraries on this machine."
+        },
+        "reproduction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reproduction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How to run the scan again. Null: not recorded."
+        },
+        "runs": {
+          "description": "One pack on one target each.",
+          "items": {
+            "$ref": "#/$defs/PackRun"
+          },
+          "type": "array"
+        },
+        "skipped": {
+          "description": "Packs that the scope does not allow on a target.",
+          "items": {
+            "$ref": "#/$defs/Skipped"
+          },
+          "type": "array"
+        },
+        "classical": {
+          "description": "RSA, ECC and finite-field cryptography that the targets used, accepted or listed. Follows from the evidence in `runs`.",
+          "items": {
+            "$ref": "#/$defs/ClassicalUse"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "tool",
+        "tool_version",
+        "started_at",
+        "finished_at",
+        "scope",
+        "reproduction",
+        "runs",
+        "skipped",
+        "classical"
+      ],
+      "type": "object"
+    },
+    "Reproduction": {
+      "additionalProperties": false,
+      "description": "What it takes to run the scan again, besides the scope file.",
+      "properties": {
+        "targets": {
+          "description": "Every target that was asked for.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "packs": {
+          "description": "As named by the caller. Empty: every default pack.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "peers": {
+          "description": "Peer profiles named by the caller. Empty: each pack's own set.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "timeout_s": {
+          "description": "Seconds to wait for one answer.",
+          "type": "number"
+        },
+        "python": {
+          "description": "Python version.",
+          "type": "string"
+        },
+        "platform": {
+          "description": "Operating system and machine that ran the scan.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "targets",
+        "packs",
+        "peers",
+        "timeout_s",
+        "python",
+        "platform"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "enum": [
+        "key exchange",
+        "certificate key",
+        "issuer key",
+        "host key"
+      ],
+      "type": "string"
+    },
+    "ScopeRef": {
+      "additionalProperties": false,
+      "description": "The authorization a scan ran under.",
+      "properties": {
+        "name": {
+          "description": "The name in the scope file.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "Of the scope file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "Severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "type": "string"
+    },
+    "Skipped": {
+      "additionalProperties": false,
+      "description": "A pack the scope does not allow on a target the scope does list.",
+      "properties": {
+        "pack": {
+          "description": "Name of the pack.",
+          "type": "string"
+        },
+        "target": {
+          "description": "As given to the scan.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "What the scope does not allow.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pack",
+        "target",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "TargetVerdict": {
+      "additionalProperties": false,
+      "description": "What the observed clients got from one target, as a range.",
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "floor": {
+          "$ref": "#/$defs/Verdict",
+          "description": "The weakest conclusive verdict of any client."
+        },
+        "ceiling": {
+          "$ref": "#/$defs/Verdict",
+          "description": "The strongest conclusive verdict of any client."
+        },
+        "complete": {
+          "description": "False if a client was inconclusive: the range may be wider in reality.",
+          "type": "boolean"
+        },
+        "per_peer": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Verdict"
+          },
+          "description": "Peer profile to its verdict.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "target",
+        "floor",
+        "ceiling",
+        "complete",
+        "per_peer"
+      ],
+      "type": "object"
+    },
+    "Verdict": {
+      "description": "absent: post-quantum was offered and never accepted. supported: accepted if it is the\nonly offer. negotiated: selected for a realistic client. verified: negotiated, and the\nimplementation passed its tests. inconclusive: no claim is possible.",
+      "enum": [
+        "absent",
+        "supported",
+        "negotiated",
+        "verified",
+        "inconclusive"
+      ],
+      "type": "string"
+    },
+    "Version": {
+      "enum": [
+        "ssl3",
+        "tls1.0",
+        "tls1.1",
+        "tls1.2",
+        "tls1.3"
+      ],
+      "type": "string"
+    },
+    "Vulnerability": {
+      "additionalProperties": false,
+      "description": "A weakness that at least one failed check proves.",
+      "properties": {
+        "id": {
+          "description": "Stable slug for the weakness class, e.g. mlkem-implicit-rejection",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "target": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "evidence": {
+          "contains": {
+            "properties": {
+              "outcome": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "description": "At least one failed check.",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "cves": {
+          "description": "CVE ids, if the weakness has any.",
+          "items": {
+            "pattern": "^CVE-\\d{4}-\\d{4,}$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "references": {
+          "description": "Links to read more.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "target",
+        "severity",
+        "evidence",
+        "cves",
+        "references"
+      ],
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1",
+      "description": "Version of this format. Do not read a file whose version you do not know.",
+      "type": "string"
+    },
+    "tool": {
+      "description": "Always pqlatte.",
+      "type": "string"
+    },
+    "tool_version": {
+      "description": "Release that wrote the file.",
+      "type": "string"
+    },
+    "name": {
+      "description": "The name in the claims file.",
+      "type": "string"
+    },
+    "claims_sha256": {
+      "description": "Of the claims file.",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "finished_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/ClaimResult"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "scan": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Report"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Everything the packs saw. Null: no claim could be tested."
+    }
+  },
+  "required": [
+    "schema_version",
+    "tool",
+    "tool_version",
+    "name",
+    "claims_sha256",
+    "started_at",
+    "finished_at",
+    "results",
+    "scan"
+  ],
+  "type": "object"
+}

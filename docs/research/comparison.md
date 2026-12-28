@@ -2,7 +2,9 @@
 
 **As of 2026-12-27 for pqassay, 2026-12-26 for pqprobe, KEMtrail, kemprobe, pqscan, kvant,
 pqc-readiness, pq-doctor, qryx, Qertain and quantum-vendor-check. The others were read on
-2026-12-23 or 2026-12-24 and had no newer release on 2026-12-26.**
+2026-12-23 or 2026-12-24 and had no newer release on 2026-12-26.** For the section
+[Report files](#report-files), pq-doctor 0.62.1, QU.I.R.K. 5.34.1 and the pages linked there
+were read on 2026-12-28.
 Read from each project's own pages, linked below, and for the tools marked with ¹ from
 parts of their published source code as well. We did not run the other tools. "Not mentioned" and "not seen" mean just that: what we read does not say so.
 Corrections are welcome as [issues](https://github.com/evkir/pqlatte/issues).
@@ -113,6 +115,27 @@ request, looks at every port of the scope and refuses what the scope does not co
 We did not look for signatures in the other tools' code. PQLatte uses an existing format,
 in-toto statements in DSSE envelopes, and [says](../methodology/signing.md#the-format) how to
 verify them with OpenSSL and `jq` alone.
+
+## Report files
+
+Other programs read these reports, so it matters whether their format is written down.
+CBOM and SARIF have schemas of their own standards and are not compared here.
+
+| | Schema of its own JSON | When the format changes |
+|---|---|---|
+| **PQLatte** | published, one per command, also for the evidence of each built-in pack | [written rule](../methodology/report-format.md#when-the-version-changes); files of an unknown version are refused |
+| [pqassay](https://github.com/roei10101/pqproof) 0.4.0 | published | not read |
+| [Qertain](https://github.com/kbpranay/qertain) | published | the version is in the name of the schema |
+| [pqaudit](https://github.com/techwithshadab/pqaudit/blob/main/docs/API.md) on PyPI, 1.1.0 | its page says "versioned JSON schemas"; we did not look for the file | promises semantic versioning for the required fields |
+| [pq-doctor](https://crates.io/crates/pq-doctor)¹ 0.62.1 | no schema file in the published crate | reports carry a version; other than 1.x is refused |
+| [pqc-readiness](https://github.com/aclater/pqc-readiness) 2.6.0 | reports carry a schema version; we did not look for a file | reports of different versions are not merged |
+| [pq-verify](https://pypi.org/project/pq-verify/) 2.24.0 | the report names its schema and version; we did not look for a file | not read |
+| [QU.I.R.K.](https://github.com/0xD1g5/QU.I.R.K/blob/v5.34.1/docs/intelligence-schema.md) 5.34.1 | described in words | the file has the version of the program |
+
+A published schema is nothing special, and PQLatte was late with it. The schemas of pqassay
+and Qertain describe names, types and lists of values. Ours also holds the rules on verdicts, so a
+`verified` without a passed test does not fit it. We did not look for sets of
+[forged reports](../../examples/README.md#reports) in other projects.
 
 ## Where PQLatte is behind
 

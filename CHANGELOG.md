@@ -2,6 +2,31 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
+## Unreleased
+
+The JSON files have published schemas. Four mistakes were found on the way, and two of them
+could call something good that was not.
+
+- **Fixed: `tls-client-rejection` and `ssh-client-rejection` said `passed` when the client
+  finished the control handshake and then stopped answering**, in 0.6.0 to 0.7.1. Such a
+  check is unclear now, as the documentation always said. If you have a `passed` from these
+  packs, look at its `results`: a byte marked `unclear` was not tested. Both packs are
+  0.1.1.
+- **Fixed: `pqlatte verify` ended with exit code 0 and `not judged again` for a signed report
+  that breaks the rules**, such as a `verified` without a passed test. It ends with 3 now.
+- `pqlatte verify` also derives the verdict on each client from its handshake and the outcome
+  of each test from its numbers. A client with X25519 that is called `negotiated` is found.
+- A file with an unknown `schema_version` is refused with a message that says so. Until now
+  nothing compared the version.
+- New command `pqlatte schema` prints the JSON Schema of the files that `scan`,
+  `claims check`, `discover` and `bench` write, and of the evidence of the built-in packs. See
+  [Report format](https://github.com/evkir/pqlatte/blob/main/docs/methodology/report-format.md),
+  which also says when the version changes.
+- New [genuine and forged reports](https://github.com/evkir/pqlatte/blob/main/examples/README.md#reports)
+  to test programs that read them.
+
+Files of all earlier releases can still be read.
+
 ## 0.7.1 - 2026-12-28
 
 The container image now runs every pack. The code of the package is that of 0.7.0.

@@ -24,7 +24,7 @@ from typing import ClassVar
 from pqlatte import client_fo, client_probe, targets
 from pqlatte.client_fo import ClientScan, Reaction
 from pqlatte.engines import ssh_server
-from pqlatte.evidence import Evidence, EvidenceKind, Outcome
+from pqlatte.evidence import Evidence, Outcome
 from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
 from pqlatte.scope import Activity
 from pqlatte.vuln import Severity, Vulnerability
@@ -50,7 +50,7 @@ def digests(checks: Iterable[Evidence]) -> dict[str, str]:
 class SshClientRejectionPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="ssh-client-rejection",
-        version="0.1.0",
+        version="0.1.1",
         summary="SSH client: a changed ML-KEM ciphertext must break the key exchange",
         surfaces=frozenset({Surface.SSH_CLIENT}),
         references=(
@@ -101,31 +101,7 @@ def _answer(
 
 
 def _evidence(scan: ClientScan) -> Evidence:
-    if not scan.usable:
-        return Evidence(
-            kind=EvidenceKind.ERROR,
-            engine=ENGINE,
-            outcome=Outcome.OBSERVED,
-            summary=(
-                f"{scan.group}: not checked, the control exchange did not finish ({scan.control})"
-            ),
-            data=scan.model_dump(mode="json"),
-        )
-    if scan.accepted:
-        where = ", ".join(str(p) for p in scan.accepted)
-        summary = (
-            f"{scan.group}: the client accepted a changed ciphertext"
-            f" at byte {where}; implicit rejection broken"
-        )
-    else:
-        summary = f"{scan.group}: {scan.checked} changed ciphertexts, all rejected"
-    return Evidence(
-        kind=EvidenceKind.REJECTION,
-        engine=ENGINE,
-        outcome=Outcome.FAILED if scan.accepted else Outcome.PASSED,
-        summary=summary,
-        data=scan.model_dump(mode="json"),
-    )
+    return client_fo.to_evidence(scan, ENGINE, "exchange")
 
 
 def _vulnerability(target: str, failed: list[Evidence]) -> Vulnerability:

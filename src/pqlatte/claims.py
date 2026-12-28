@@ -76,18 +76,26 @@ def _algorithm(name: str, protocol: str) -> str:
 
 
 class Claim(BaseModel):
+    """One statement of a vendor, and the check that could show it wrong."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    id: str
-    says: str = Field(min_length=1)  # the vendor's words
-    # Where it was asked or said, e.g. a question number or a page.
-    source: str | None = None
-    check: Check | None = None  # None: nothing here can test it
-    target: str | None = None
+    id: str = Field(
+        description="Lower-case letters, digits and hyphens.",
+        json_schema_extra={"pattern": _SLUG.pattern},
+    )
+    says: str = Field(min_length=1, description="The vendor's words.")
+    source: str | None = Field(
+        default=None, description="Where it was said, such as a question number or a page."
+    )
+    check: Check | None = Field(default=None, description="Null: nothing here can test it.")
+    target: str | None = Field(default=None, description="The server that the claim is about.")
     protocol: Literal["tls", "ssh"] = "tls"
-    clients: tuple[str, ...] = ()  # empty: the default offers of real clients
-    algorithms: tuple[str, ...] = ()
-    minimum: Version | None = None
+    clients: tuple[str, ...] = Field(
+        default=(), description="For pq-by-default. Empty: the default offers of real clients."
+    )
+    algorithms: tuple[str, ...] = Field(default=(), description="For accepts.")
+    minimum: Version | None = Field(default=None, description="For min-version.")
 
     @field_validator("id")
     @classmethod

@@ -14,7 +14,7 @@ import re
 from collections.abc import Iterable, Mapping
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 # IANA group name -> name of the same group in tlsfuzzer probes.
 GROUPS: dict[str, str] = {
@@ -116,10 +116,13 @@ class KeyShareScan(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     group: str
-    reactions: dict[str, Reaction]
-    details: dict[str, str]
-    # The same group completed a normal handshake after the probes too.
-    alive_after: bool
+    reactions: dict[str, Reaction] = Field(
+        description="Probe to what the server did. accepted: it used the malformed share."
+    )
+    details: dict[str, str] = Field(
+        description="Probe to the alert or error, where the reaction does not say it."
+    )
+    alive_after: bool = Field(description="A normal handshake worked after the probes too.")
 
     @classmethod
     def build(

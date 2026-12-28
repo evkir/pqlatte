@@ -32,6 +32,7 @@ from pqlatte.engines import EngineUnavailable
 from pqlatte.engines.harness import MAX_BATCH, HarnessError, HarnessRefused, LineHarness, Timing
 from pqlatte.engines.kem_harness import KemHarness
 from pqlatte.engines.sig_harness import SigHarness
+from pqlatte.formats import Document
 from pqlatte.text import visible
 
 KEM_SETS = ("512", "768", "1024")
@@ -49,37 +50,44 @@ class _Model(BaseModel):
 class Stats(_Model):
     """Nanoseconds per operation."""
 
-    mean: float  # of every single operation
+    mean: float = Field(description="Of every single operation.")
     median: float
-    low: float | None  # 95% confidence interval of the median
-    high: float | None
+    low: float | None = Field(description="Lower end of the median's 95% confidence interval.")
+    high: float | None = Field(description="Upper end of it. Null: too few batches.")
     p95: float
     minimum: int
 
 
 class Operation(_Model):
+    """One operation of one parameter set."""
+
     name: str
     stats: Stats
     batches: int
     batch_size: int
-    cpu_percent: float | None  # None: too short to tell
+    cpu_percent: float | None = Field(description="Null: too short to tell.")
 
 
 class SetResult(_Model):
+    """One parameter set of one library."""
+
     target: str
-    impl: str
-    name: str  # e.g. ML-KEM-768
+    impl: str = Field(description="What the harness calls its library.")
+    name: str = Field(description="The parameter set, such as ML-KEM-768.")
     operations: tuple[Operation, ...] = ()
-    sizes: dict[str, int] = Field(default_factory=dict)  # bytes
-    peak_kib: int | None = None  # resident memory of the whole harness process
-    note: str | None = None  # why something was not measured
+    sizes: dict[str, int] = Field(default_factory=dict, description="In bytes.")
+    peak_kib: int | None = Field(
+        default=None, description="Resident memory of the whole harness process."
+    )
+    note: str | None = Field(default=None, description="Why something was not measured.")
 
 
-class Benchmark(_Model):
-    schema_version: str = "1"
-    tool_version: str = __version__
+class Benchmark(Document):
+    """What `pqlatte bench --format json` writes."""
+
+    tool_version: str = Field(default=__version__, description="Release that wrote the file.")
     started_at: datetime
-    seconds: float  # per operation
+    seconds: float = Field(description="Spent on each operation.")
     cpu: str
     system: str
     results: tuple[SetResult, ...]

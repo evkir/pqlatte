@@ -10,7 +10,7 @@ from typing import Annotated
 
 import typer
 
-from pqlatte import __version__, bench, packs, recheck, signing, targets
+from pqlatte import __version__, bench, packs, recheck, schemas, signing, targets
 from pqlatte.cbom import to_cbom
 from pqlatte.claim_checks import RULES, ClaimsReport, ClaimVerdict, check_claims
 from pqlatte.claims import ClaimsError, load_claims
@@ -20,6 +20,7 @@ from pqlatte.documents import read as read_document
 from pqlatte.drafts import draft as draft_claims
 from pqlatte.drafts import to_toml as drafts_to_toml
 from pqlatte.engines import EngineUnavailable
+from pqlatte.formats import explain
 from pqlatte.html_report import claims_to_html, to_html
 from pqlatte.report import Report, to_sarif
 from pqlatte.scan import plan_scan, run_scan
@@ -303,7 +304,7 @@ def _found(path: Path) -> dict[str, packs.Surface]:
         found = Discovery.model_validate_json(path.read_bytes())
     except (OSError, ValueError) as exc:
         raise typer.BadParameter(
-            f"not from pqlatte discover: {exc}", param_hint="--found"
+            f"not from pqlatte discover: {explain(exc)}", param_hint="--found"
         ) from None
     surfaces = {Kind.TLS: packs.Surface.TLS, Kind.SSH: packs.Surface.SSH}
     return {s.target: surfaces[s.kind] for s in found.services if s.kind in surfaces}
@@ -467,7 +468,9 @@ def report_(
     try:
         report = Report.model_validate_json(source.read_bytes())
     except (OSError, ValueError) as exc:
-        raise typer.BadParameter(f"not a PQLatte JSON report: {exc}", param_hint="FILE") from None
+        raise typer.BadParameter(
+            f"not a PQLatte JSON report: {explain(exc)}", param_hint="FILE"
+        ) from None
     _write(report, fmt, output, {n: c.info for n, c in packs.load_packs().packs.items()})
 
 
@@ -622,7 +625,9 @@ def claims_report(
     try:
         report = ClaimsReport.model_validate_json(source.read_bytes())
     except (OSError, ValueError) as exc:
-        raise typer.BadParameter(f"not a claims report: {exc}", param_hint="FILE") from None
+        raise typer.BadParameter(
+            f"not a claims report: {explain(exc)}", param_hint="FILE"
+        ) from None
     _write_claims(report, fmt, output)
 
 
@@ -723,7 +728,7 @@ def verify(
     from its evidence.
 
     Exit codes: 0 all of it is right, 2 a file cannot be read, 3 the signature is wrong or
-    a verdict does not follow, 5 a verdict does not follow, but another version of PQLatte
+    a verdict does not follow or lacks its evidence, 5 the same, but another version of PQLatte
     made it. HTML and other formats have no evidence to judge again: 0 says that the
     signature is right.
     """
@@ -742,20 +747,38 @@ def verify(
     when = signed.signed_at.strftime("%Y-%m-%d %H:%M UTC")
     typer.echo(_row(source, "signed", f"{who}{when} by the signer's clock", keys.fingerprint))
 
-    report = recheck.load(data)
-    if report is None:
-        typer.echo(_row(source, "not judged again", "only JSON reports have the evidence"))
-        return
-    wrong = recheck.problems(report)
+    try:
+        report = recheck.load(data)
+    except recheck.Unreadable as exc:
+        made_by, wrong = exc.tool_version, [f"not a valid report: {exc}"]
+    else:
+        if report is None:
+            typer.echo(_row(source, "not judged again", "only JSON reports have the evidence"))
+            return
+        made_by, wrong = report.tool_version, recheck.problems(report)
     if not wrong:
         typer.echo(_row(source, "consistent", "the verdicts follow from the evidence"))
         return
     for problem in wrong:
         typer.echo(_row(source, "INCONSISTENT", problem))
-    if report.tool_version != __version__:
-        typer.echo(_row(source, f"made by {report.tool_version}, judged again by {__version__}"))
+    if made_by != __version__:
+        typer.echo(_row(source, f"made by {made_by}, judged again by {__version__}"))
         raise typer.Exit(code=EXIT_UNASSESSED)
     raise typer.Exit(code=EXIT_BAD_SIGNATURE)
+
+
+@app.command("schema")
+def schema_(
+    name: Annotated[
+        schemas.Name,
+        typer.Argument(
+            help="The command that wrote the JSON file, or evidence: what the built-in packs put"
+            " into the data of a scan's evidence."
+        ),
+    ],
+) -> None:
+    """Print the JSON Schema of the files that a command writes with --format json."""
+    typer.echo(schemas.text(name), nl=False)
 
 
 class BenchFormat(StrEnum):
@@ -788,7 +811,7 @@ def bench_(  # noqa: PLR0913, PLR0917 - typer maps each option to a parameter
     except (bench.EngineUnavailable, bench.HarnessError, ValueError) as exc:
         raise typer.BadParameter(str(exc), param_hint="TARGETS") from None
     text = bench.to_text(result)
-    rendered = text if fmt is BenchFormat.TEXT else result.model_dump_json(indent=2) + "\n"
+    rendered = text if fmt is BenchFormat.TEXT else result.to_json()
     if output is None:
         typer.echo(rendered, nl=False)
     else:

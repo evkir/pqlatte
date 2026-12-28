@@ -1,0 +1,827 @@
+{
+  "schema_version": "1",
+  "tool": "pqlatte",
+  "tool_version": "0.7.1",
+  "name": "PQLatte lab, three claims",
+  "claims_sha256": "c0b26aa90163490aa33faf168251b262fc32cebda2c2b9f5dc1352c1284e41d0",
+  "started_at": "2026-12-28T17:24:23.037591Z",
+  "finished_at": "2026-12-28T17:24:23.275163Z",
+  "results": [
+    {
+      "claim": {
+        "id": "hybrid-by-default",
+        "says": "Hybrid post-quantum key exchange is on by default.",
+        "source": null,
+        "check": "pq-by-default",
+        "target": "127.0.0.1:14433",
+        "protocol": "tls",
+        "clients": [],
+        "algorithms": [],
+        "minimum": null
+      },
+      "verdict": "confirmed",
+      "reason": "7 of 7 clients got a post-quantum key exchange (X25519MLKEM768: chrome-158, firefox-162, go-1.24, go-1.26, go-1.26.12, openssl-3.5, java-25.0.5)",
+      "evidence": [
+        {
+          "kind": "selected_group",
+          "engine": "openssl-s_client 3.5.10",
+          "summary": "chrome-158: selected X25519MLKEM768",
+          "outcome": "observed",
+          "data": {
+            "offered": [
+              "X25519MLKEM768",
+              "X25519",
+              "secp256r1",
+              "secp384r1"
+            ],
+            "group": "X25519MLKEM768",
+            "hrr": false,
+            "ok": true,
+            "key_shares": [
+              "X25519MLKEM768",
+              "X25519"
+            ]
+          },
+          "artifact_sha256": null,
+          "observed_at": "2026-12-28T17:24:23.274481Z"
+        },
+        {
+          "kind": "selected_group",
+          "engine": "openssl-s_client 3.5.10",
+          "summary": "firefox-162: selected X25519MLKEM768",
+          "outcome": "observed",
+          "data": {
+            "offered": [
+              "X25519MLKEM768",
+              "X25519",
+              "secp256r1",
+              "secp384r1",
+              "secp521r1"
+            ],
+            "group": "X25519MLKEM768",
+            "hrr": false,
+            "ok": true,
+            "key_shares": [
+              "X25519MLKEM768",
+              "X25519",
+              "secp256r1"
+            ]
+          },
+          "artifact_sha256": null,
+          "observed_at": "2026-12-28T17:24:23.274490Z"
+        },
+        {
+          "kind": "selected_group",
+          "engine": "openssl-s_client 3.5.10",
+          "summary": "go-1.24: selected X25519MLKEM768",
+          "outcome": "observed",
+          "data": {
+            "offered": [
+              "X25519MLKEM768",
+              "X25519",
+              "secp256r1",
+              "secp384r1",
+              "secp521r1"
+            ],
+            "group": "X25519MLKEM768",
+            "hrr": false,
+            "ok": true,
+            "key_shares": [
+              "X25519MLKEM768",
+              "X25519"
+            ]
+          },
+          "artifact_sha256": null,
+          "observed_at": "2026-12-28T17:24:23.274498Z"
+        },
+        {
+          "kind": "selected_group",
+          "engine": "openssl-s_client 3.5.10",
+          "summary": "go-1.26: selected X25519MLKEM768",
+          "outcome": "observed",
+          "data": {
+            "offered": [
+              "X25519MLKEM768",
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "X25519",
+              "secp256r1",
+              "secp384r1",
+              "secp521r1"
+            ],
+            "group": "X25519MLKEM768",
+            "hrr": false,
+            "ok": true,
+            "key_shares": [
+              "X25519MLKEM768",
+              "X25519"
+            ]
+          },
+          "artifact_sha256": null,
+          "observed_at": "2026-12-28T17:24:23.274507Z"
+        },
+        {
+          "kind": "selected_group",
+          "engine": "openssl-s_client 3.5.10",
+          "summary": "go-1.26.12: selected X25519MLKEM768",
+          "outcome": "observed",
+          "data": {
+            "offered": [
+              "X25519MLKEM768",
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "secp384r1",
+              "secp521r1",
+              "X25519",
+              "secp256r1"
+            ],
+            "group": "X25519MLKEM768",
+            "hrr": false,
+            "ok": true,
+            "key_shares": [
+              "X25519MLKEM768",
+              "secp384r1"
+            ]
+          },
+          "artifact_sha256": null,
+          "observed_at": "2026-12-28T17:24:23.274514Z"
+        },
+        {
+          "kind": "selected_group",
+          "engine": "openssl-s_client 3.5.10",
+          "summary": "openssl-3.5: selected X25519MLKEM768",
+          "outcome": "observed",
+          "data": {
+            "offered": [
+              "X25519MLKEM768",
+              "X25519",
+              "secp256r1",
+              "X448",
+              "secp384r1",
+              "secp521r1",
+              "ffdhe2048",
+              "ffdhe3072"
+            ],
+            "group": "X25519MLKEM768",
+            "hrr": false,
+            "ok": true,
+            "key_shares": [
+              "X25519MLKEM768",
+              "X25519"
+            ]
+          },
+          "artifact_sha256": null,
+          "observed_at": "2026-12-28T17:24:23.274522Z"
+        },
+        {
+          "kind": "selected_group",
+          "engine": "openssl-s_client 3.5.10",
+          "summary": "java-25.0.5: selected X25519MLKEM768",
+          "outcome": "observed",
+          "data": {
+            "offered": [
+              "X25519MLKEM768",
+              "X25519",
+              "secp256r1",
+              "secp384r1",
+              "secp521r1",
+              "X448",
+              "ffdhe2048",
+              "ffdhe3072",
+              "ffdhe4096",
+              "ffdhe6144",
+              "ffdhe8192"
+            ],
+            "group": "X25519MLKEM768",
+            "hrr": false,
+            "ok": true,
+            "key_shares": [
+              "X25519MLKEM768",
+              "X25519"
+            ]
+          },
+          "artifact_sha256": null,
+          "observed_at": "2026-12-28T17:24:23.274530Z"
+        }
+      ],
+      "limits": "The replayed offers only: other clients, and other settings of these, can get another answer. Clients without post-quantum still connect classically.",
+      "repeat": "pqlatte scan 127.0.0.1:14433 --scope scope.toml --pack tls-pq-negotiation --timeout 10"
+    },
+    {
+      "claim": {
+        "id": "no-classical-fallback",
+        "says": "Classical key exchange is switched off.",
+        "source": null,
+        "check": "pq-only",
+        "target": "127.0.0.1:14433",
+        "protocol": "tls",
+        "clients": [],
+        "algorithms": [],
+        "minimum": null
+      },
+      "verdict": "refuted",
+      "reason": "TLS 1.3 accepts X25519",
+      "evidence": [
+        {
+          "kind": "inventory",
+          "engine": "openssl-s_client 3.5.10",
+          "summary": "TLS 1.3 groups: post-quantum X25519MLKEM768; classical X25519",
+          "outcome": "passed",
+          "data": {
+            "profile": "tls1.3-groups",
+            "ok": true,
+            "complete": true,
+            "offered": [
+              "X25519MLKEM768",
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "MLKEM768",
+              "MLKEM1024",
+              "MLKEM512",
+              "X25519",
+              "secp256r1",
+              "X448",
+              "secp384r1",
+              "secp521r1",
+              "brainpoolP256r1tls13",
+              "brainpoolP384r1tls13",
+              "brainpoolP512r1tls13",
+              "ffdhe2048",
+              "ffdhe3072",
+              "ffdhe4096",
+              "ffdhe6144",
+              "ffdhe8192"
+            ],
+            "groups": [
+              "X25519MLKEM768",
+              "X25519"
+            ]
+          },
+          "artifact_sha256": null,
+          "observed_at": "2026-12-28T17:24:23.161823Z"
+        }
+      ],
+      "limits": "What this OpenSSL can offer (TLS) or what the server lists (SSH). Logging of refused clients is not visible from outside.",
+      "repeat": "pqlatte scan 127.0.0.1:14433 --scope scope.toml --pack tls-inventory --timeout 10"
+    },
+    {
+      "claim": {
+        "id": "trained-staff",
+        "says": "Our staff is trained.",
+        "source": null,
+        "check": null,
+        "target": null,
+        "protocol": "tls",
+        "clients": [],
+        "algorithms": [],
+        "minimum": null
+      },
+      "verdict": "not-testable",
+      "reason": "no check named: ask for documents",
+      "evidence": [],
+      "limits": null,
+      "repeat": null
+    }
+  ],
+  "scan": {
+    "schema_version": "1",
+    "tool": "pqlatte",
+    "tool_version": "0.7.1",
+    "started_at": "2026-12-28T17:24:23.037619Z",
+    "finished_at": "2026-12-28T17:24:23.274745Z",
+    "scope": {
+      "name": "PQLatte lab",
+      "sha256": "bc783068ba9a441b003020db503a0da6db41759a0cea81c724ccc21aeca9226a"
+    },
+    "reproduction": null,
+    "runs": [
+      {
+        "pack": "tls-inventory",
+        "pack_version": "0.2.0",
+        "target": "127.0.0.1:14433",
+        "findings": [],
+        "verdict": null,
+        "checks": [
+          {
+            "kind": "inventory",
+            "engine": "openssl-s_client 3.5.10",
+            "summary": "SSL 3.0: refused (handshake_failure)",
+            "outcome": "passed",
+            "data": {
+              "profile": "ssl3",
+              "ok": false
+            },
+            "artifact_sha256": null,
+            "observed_at": "2026-12-28T17:24:23.055636Z"
+          },
+          {
+            "kind": "inventory",
+            "engine": "openssl-s_client 3.5.10",
+            "summary": "TLS 1.0: refused (protocol_version)",
+            "outcome": "passed",
+            "data": {
+              "profile": "tls1.0",
+              "ok": false
+            },
+            "artifact_sha256": null,
+            "observed_at": "2026-12-28T17:24:23.067406Z"
+          },
+          {
+            "kind": "inventory",
+            "engine": "openssl-s_client 3.5.10",
+            "summary": "TLS 1.1: refused (protocol_version)",
+            "outcome": "passed",
+            "data": {
+              "profile": "tls1.1",
+              "ok": false
+            },
+            "artifact_sha256": null,
+            "observed_at": "2026-12-28T17:24:23.079011Z"
+          },
+          {
+            "kind": "inventory",
+            "engine": "openssl-s_client 3.5.10",
+            "summary": "TLS 1.2: refused (protocol_version)",
+            "outcome": "observed",
+            "data": {
+              "profile": "tls1.2",
+              "ok": false
+            },
+            "artifact_sha256": null,
+            "observed_at": "2026-12-28T17:24:23.090721Z"
+          },
+          {
+            "kind": "inventory",
+            "engine": "openssl-s_client 3.5.10",
+            "summary": "TLS 1.3: 3 suites",
+            "outcome": "passed",
+            "data": {
+              "profile": "tls1.3",
+              "ok": true,
+              "version": "TLS 1.3",
+              "complete": true,
+              "offered": 5,
+              "suites": [
+                {
+                  "id": "0x13,0x02",
+                  "name": "TLS_AES_256_GCM_SHA384",
+                  "key_exchange": "any",
+                  "authentication": "any",
+                  "encryption": "AESGCM(256)",
+                  "mac": "AEAD"
+                },
+                {
+                  "id": "0x13,0x03",
+                  "name": "TLS_CHACHA20_POLY1305_SHA256",
+                  "key_exchange": "any",
+                  "authentication": "any",
+                  "encryption": "CHACHA20/POLY1305(256)",
+                  "mac": "AEAD"
+                },
+                {
+                  "id": "0x13,0x01",
+                  "name": "TLS_AES_128_GCM_SHA256",
+                  "key_exchange": "any",
+                  "authentication": "any",
+                  "encryption": "AESGCM(128)",
+                  "mac": "AEAD"
+                }
+              ],
+              "problems": {},
+              "remarks": []
+            },
+            "artifact_sha256": null,
+            "observed_at": "2026-12-28T17:24:23.130803Z"
+          },
+          {
+            "kind": "inventory",
+            "engine": "openssl-s_client 3.5.10",
+            "summary": "TLS 1.3 groups: post-quantum X25519MLKEM768; classical X25519",
+            "outcome": "passed",
+            "data": {
+              "profile": "tls1.3-groups",
+              "ok": true,
+              "complete": true,
+              "offered": [
+                "X25519MLKEM768",
+                "SecP256r1MLKEM768",
+                "SecP384r1MLKEM1024",
+                "MLKEM768",
+                "MLKEM1024",
+                "MLKEM512",
+                "X25519",
+                "secp256r1",
+                "X448",
+                "secp384r1",
+                "secp521r1",
+                "brainpoolP256r1tls13",
+                "brainpoolP384r1tls13",
+                "brainpoolP512r1tls13",
+                "ffdhe2048",
+                "ffdhe3072",
+                "ffdhe4096",
+                "ffdhe6144",
+                "ffdhe8192"
+              ],
+              "groups": [
+                "X25519MLKEM768",
+                "X25519"
+              ]
+            },
+            "artifact_sha256": null,
+            "observed_at": "2026-12-28T17:24:23.161823Z"
+          }
+        ],
+        "vulnerabilities": [],
+        "error": null
+      },
+      {
+        "pack": "tls-pq-negotiation",
+        "pack_version": "0.3.0",
+        "target": "127.0.0.1:14433",
+        "findings": [
+          {
+            "target": "127.0.0.1:14433",
+            "peer_profile": "pq-first",
+            "verdict": "negotiated",
+            "evidence": [
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "selected X25519MLKEM768",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "secp256r1",
+                    "secp384r1"
+                  ],
+                  "group": "X25519MLKEM768",
+                  "hrr": false,
+                  "ok": true,
+                  "key_shares": [
+                    "X25519MLKEM768"
+                  ]
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274423Z"
+              }
+            ],
+            "reason": null
+          },
+          {
+            "target": "127.0.0.1:14433",
+            "peer_profile": "classical-first",
+            "verdict": "supported",
+            "evidence": [
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "selected X25519",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "X25519",
+                    "X25519MLKEM768",
+                    "secp256r1",
+                    "secp384r1"
+                  ],
+                  "group": "X25519",
+                  "hrr": false,
+                  "ok": true,
+                  "key_shares": [
+                    "X25519"
+                  ]
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274457Z"
+              },
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "forced probe (all PQ groups): selected X25519MLKEM768",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "X25519MLKEM768",
+                    "SecP256r1MLKEM768",
+                    "SecP384r1MLKEM1024",
+                    "MLKEM768",
+                    "MLKEM1024",
+                    "MLKEM512"
+                  ],
+                  "group": "X25519MLKEM768",
+                  "ok": true,
+                  "alert": null
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274404Z"
+              }
+            ],
+            "reason": null
+          },
+          {
+            "target": "127.0.0.1:14433",
+            "peer_profile": "nist-pq-first",
+            "verdict": "negotiated",
+            "evidence": [
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "selected X25519MLKEM768 after HRR",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "SecP256r1MLKEM768",
+                    "SecP384r1MLKEM1024",
+                    "X25519MLKEM768",
+                    "secp256r1",
+                    "secp384r1",
+                    "X25519"
+                  ],
+                  "group": "X25519MLKEM768",
+                  "hrr": true,
+                  "ok": true,
+                  "key_shares": [
+                    "SecP256r1MLKEM768"
+                  ]
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274471Z"
+              }
+            ],
+            "reason": null
+          },
+          {
+            "target": "127.0.0.1:14433",
+            "peer_profile": "chrome-158",
+            "verdict": "negotiated",
+            "evidence": [
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "selected X25519MLKEM768",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "secp256r1",
+                    "secp384r1"
+                  ],
+                  "group": "X25519MLKEM768",
+                  "hrr": false,
+                  "ok": true,
+                  "key_shares": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ]
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274481Z"
+              }
+            ],
+            "reason": null
+          },
+          {
+            "target": "127.0.0.1:14433",
+            "peer_profile": "firefox-162",
+            "verdict": "negotiated",
+            "evidence": [
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "selected X25519MLKEM768",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "secp256r1",
+                    "secp384r1",
+                    "secp521r1"
+                  ],
+                  "group": "X25519MLKEM768",
+                  "hrr": false,
+                  "ok": true,
+                  "key_shares": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "secp256r1"
+                  ]
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274490Z"
+              }
+            ],
+            "reason": null
+          },
+          {
+            "target": "127.0.0.1:14433",
+            "peer_profile": "go-1.24",
+            "verdict": "negotiated",
+            "evidence": [
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "selected X25519MLKEM768",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "secp256r1",
+                    "secp384r1",
+                    "secp521r1"
+                  ],
+                  "group": "X25519MLKEM768",
+                  "hrr": false,
+                  "ok": true,
+                  "key_shares": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ]
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274498Z"
+              }
+            ],
+            "reason": null
+          },
+          {
+            "target": "127.0.0.1:14433",
+            "peer_profile": "go-1.26",
+            "verdict": "negotiated",
+            "evidence": [
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "selected X25519MLKEM768",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "X25519MLKEM768",
+                    "SecP256r1MLKEM768",
+                    "SecP384r1MLKEM1024",
+                    "X25519",
+                    "secp256r1",
+                    "secp384r1",
+                    "secp521r1"
+                  ],
+                  "group": "X25519MLKEM768",
+                  "hrr": false,
+                  "ok": true,
+                  "key_shares": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ]
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274507Z"
+              }
+            ],
+            "reason": null
+          },
+          {
+            "target": "127.0.0.1:14433",
+            "peer_profile": "go-1.26.12",
+            "verdict": "negotiated",
+            "evidence": [
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "selected X25519MLKEM768",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "X25519MLKEM768",
+                    "SecP256r1MLKEM768",
+                    "SecP384r1MLKEM1024",
+                    "secp384r1",
+                    "secp521r1",
+                    "X25519",
+                    "secp256r1"
+                  ],
+                  "group": "X25519MLKEM768",
+                  "hrr": false,
+                  "ok": true,
+                  "key_shares": [
+                    "X25519MLKEM768",
+                    "secp384r1"
+                  ]
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274514Z"
+              }
+            ],
+            "reason": null
+          },
+          {
+            "target": "127.0.0.1:14433",
+            "peer_profile": "openssl-3.5",
+            "verdict": "negotiated",
+            "evidence": [
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "selected X25519MLKEM768",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "secp256r1",
+                    "X448",
+                    "secp384r1",
+                    "secp521r1",
+                    "ffdhe2048",
+                    "ffdhe3072"
+                  ],
+                  "group": "X25519MLKEM768",
+                  "hrr": false,
+                  "ok": true,
+                  "key_shares": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ]
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274522Z"
+              }
+            ],
+            "reason": null
+          },
+          {
+            "target": "127.0.0.1:14433",
+            "peer_profile": "java-25.0.5",
+            "verdict": "negotiated",
+            "evidence": [
+              {
+                "kind": "selected_group",
+                "engine": "openssl-s_client 3.5.10",
+                "summary": "selected X25519MLKEM768",
+                "outcome": "observed",
+                "data": {
+                  "offered": [
+                    "X25519MLKEM768",
+                    "X25519",
+                    "secp256r1",
+                    "secp384r1",
+                    "secp521r1",
+                    "X448",
+                    "ffdhe2048",
+                    "ffdhe3072",
+                    "ffdhe4096",
+                    "ffdhe6144",
+                    "ffdhe8192"
+                  ],
+                  "group": "X25519MLKEM768",
+                  "hrr": false,
+                  "ok": true,
+                  "key_shares": [
+                    "X25519MLKEM768",
+                    "X25519"
+                  ]
+                },
+                "artifact_sha256": null,
+                "observed_at": "2026-12-28T17:24:23.274530Z"
+              }
+            ],
+            "reason": null
+          }
+        ],
+        "verdict": {
+          "target": "127.0.0.1:14433",
+          "floor": "supported",
+          "ceiling": "negotiated",
+          "complete": true,
+          "per_peer": {
+            "pq-first": "negotiated",
+            "classical-first": "supported",
+            "nist-pq-first": "negotiated",
+            "chrome-158": "negotiated",
+            "firefox-162": "negotiated",
+            "go-1.24": "negotiated",
+            "go-1.26": "negotiated",
+            "go-1.26.12": "negotiated",
+            "openssl-3.5": "negotiated",
+            "java-25.0.5": "negotiated"
+          }
+        },
+        "checks": [],
+        "vulnerabilities": [],
+        "error": null
+      }
+    ],
+    "skipped": [],
+    "classical": [
+      {
+        "target": "127.0.0.1:14433",
+        "family": "ECC",
+        "role": "key exchange",
+        "algorithm": "X25519"
+      }
+    ]
+  }
+}

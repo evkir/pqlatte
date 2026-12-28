@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/evkir/pqlatte/main/src/pqlatte/data/schema/discover-1.schema.json",
+  "title": "PQLatte discovery",
+  "description": "What `pqlatte discover --format json` writes.",
+  "$defs": {
+    "Kind": {
+      "enum": [
+        "tls",
+        "ssh",
+        "plain",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "ScopeRef": {
+      "additionalProperties": false,
+      "description": "The authorization a scan ran under.",
+      "properties": {
+        "name": {
+          "description": "The name in the scope file.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "Of the scope file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "Service": {
+      "additionalProperties": false,
+      "description": "Something that accepts connections.",
+      "properties": {
+        "target": {
+          "description": "As `pqlatte scan` takes it.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind",
+          "description": "plain: a known protocol that does not offer TLS."
+        },
+        "source": {
+          "description": "Where the name came from.",
+          "type": "string"
+        },
+        "detail": {
+          "description": "What the service said about itself.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "kind",
+        "source",
+        "detail"
+      ],
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1",
+      "description": "Version of this format. Do not read a file whose version you do not know.",
+      "type": "string"
+    },
+    "tool": {
+      "description": "Always pqlatte.",
+      "type": "string"
+    },
+    "tool_version": {
+      "description": "Release that wrote the file.",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "finished_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "scope": {
+      "$ref": "#/$defs/ScopeRef"
+    },
+    "hosts": {
+      "description": "Those that were connected to, or tried.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "services": {
+      "items": {
+        "$ref": "#/$defs/Service"
+      },
+      "type": "array"
+    },
+    "not_covered": {
+      "description": "Names that turned up and that the scope does not allow.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "unresolved": {
+      "description": "Names from the operator that DNS does not know.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "incomplete": {
+      "description": "Why something may be missing.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "tool",
+    "tool_version",
+    "started_at",
+    "finished_at",
+    "scope",
+    "hosts",
+    "services",
+    "not_covered",
+    "unresolved",
+    "incomplete"
+  ],
+  "type": "object"
+}

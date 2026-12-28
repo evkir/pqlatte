@@ -7,11 +7,12 @@ FAILED piece of evidence, so a report cannot claim a bug it did not see.
 
 import re
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from pqlatte.evidence import Evidence, Outcome
+from pqlatte.formats import contains
 
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
 _CVE = re.compile(r"^CVE-\d{4}-\d{4,}$")
@@ -26,15 +27,26 @@ class Severity(StrEnum):
 
 
 class Vulnerability(BaseModel):
+    """A weakness that at least one failed check proves."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    id: str = Field(description="Stable slug for the weakness class, e.g. mlkem-implicit-rejection")
+    id: str = Field(
+        description="Stable slug for the weakness class, e.g. mlkem-implicit-rejection",
+        json_schema_extra={"pattern": _SLUG.pattern},
+    )
     title: str = Field(min_length=1)
     target: str = Field(min_length=1)
     severity: Severity
-    evidence: tuple[Evidence, ...] = Field(min_length=1)
-    cves: tuple[str, ...] = ()
-    references: tuple[str, ...] = ()
+    evidence: tuple[Evidence, ...] = Field(
+        min_length=1,
+        description="At least one failed check.",
+        json_schema_extra=contains(outcome={"const": Outcome.FAILED.value}),
+    )
+    cves: tuple[Annotated[str, Field(json_schema_extra={"pattern": _CVE.pattern})], ...] = Field(
+        default=(), description="CVE ids, if the weakness has any."
+    )
+    references: tuple[str, ...] = Field(default=(), description="Links to read more.")
 
     @field_validator("id")
     @classmethod

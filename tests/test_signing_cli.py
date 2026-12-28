@@ -11,7 +11,7 @@ from pqlatte import __version__
 from pqlatte.cli import EXIT_BAD_SIGNATURE, EXIT_PACK_ERROR, EXIT_UNASSESSED, app
 from pqlatte.html_report import to_html
 from pqlatte.report import Report
-from tests.test_recheck import checked, flip_claim, scope
+from tests.test_recheck import checked, claim_more_than_shown, flip_claim, scope
 
 __all__ = ["checked", "scope"]
 runner = CliRunner()
@@ -66,6 +66,21 @@ def test_a_signer_who_changed_a_verdict(
     assert result.exit_code == code
     assert "\tsigned\t" in result.output
     assert "INCONSISTENT\tclaim good" in result.output
+
+
+@pytest.mark.parametrize(
+    ("version", "code"), [(__version__, EXIT_BAD_SIGNATURE), ("0.4.0a1", EXIT_UNASSESSED)]
+)
+def test_a_signer_whose_verdict_has_no_evidence(
+    tmp_path: Path, key: Path, checked: dict[str, Any], version: str, code: int
+) -> None:
+    claim_more_than_shown(checked["scan"])
+    checked["scan"]["tool_version"] = version
+    report = saved(tmp_path, checked["scan"])
+    runner.invoke(app, ["sign", report, "-k", str(key)])
+    result = runner.invoke(app, ["verify", report, "-k", f"{key}.pub"])
+    assert result.exit_code == code
+    assert "INCONSISTENT\tnot a valid report: " in result.output
 
 
 def test_other_formats_and_a_second_signer(

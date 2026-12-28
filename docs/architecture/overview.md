@@ -35,6 +35,7 @@ targets ─► scope ─► packs ─► engines ─► evidence ─► findings
 | Documents | `src/pqlatte/documents.py`, `src/pqlatte/drafts.py` | the text of a vendor's documents with its place, and the rules that draft claims from it |
 | Claims | `src/pqlatte/claims.py`, `src/pqlatte/claim_checks.py` | the claims file, and the rules that judge it from what the packs saw |
 | Signatures | `src/pqlatte/signing.py`, `src/pqlatte/recheck.py` | sign a report, and derive its verdicts again when it is verified |
+| File formats | `src/pqlatte/formats.py`, `src/pqlatte/schemas.py`, `src/pqlatte/evidence_data.py` | the version of the JSON files, their published schemas, and what the packs put into their evidence; see [Report format](../methodology/report-format.md) |
 | Evidence model | `src/pqlatte/evidence.py`, `src/pqlatte/verdict.py`, `src/pqlatte/vuln.py` | what may be claimed; see [Evidence and verdicts](evidence-and-verdicts.md) |
 | Protocol logic | `src/pqlatte/tls.py`, `src/pqlatte/ssh.py`, `src/pqlatte/pki.py`, `src/pqlatte/keyshare.py` | reads results; no input or output of its own |
 | Library checks | `src/pqlatte/rejection.py`, `src/pqlatte/wycheproof.py`, `src/pqlatte/mldsa.py`, `src/pqlatte/slhdsa.py` | the checks behind the library packs |

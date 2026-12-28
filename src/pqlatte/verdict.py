@@ -15,6 +15,11 @@ from enum import StrEnum
 
 
 class Verdict(StrEnum):
+    """absent: post-quantum was offered and never accepted. supported: accepted if it is the
+    only offer. negotiated: selected for a realistic client. verified: negotiated, and the
+    implementation passed its tests. inconclusive: no claim is possible.
+    """
+
     ABSENT = "absent"
     SUPPORTED = "supported"
     NEGOTIATED = "negotiated"

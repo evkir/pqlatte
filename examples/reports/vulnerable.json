@@ -1,0 +1,136 @@
+{
+  "schema_version": "1",
+  "tool": "pqlatte",
+  "tool_version": "0.7.1",
+  "started_at": "2026-12-28T17:24:21.360454Z",
+  "finished_at": "2026-12-28T17:24:22.664510Z",
+  "scope": null,
+  "reproduction": {
+    "targets": [
+      "harness:docker run --rm -i --network none pqlatte-lab/wolfssl:5.9.1-avx2"
+    ],
+    "packs": [
+      "mlkem-implicit-rejection"
+    ],
+    "peers": [
+      "1024"
+    ],
+    "timeout_s": 10.0,
+    "python": "3.12.3",
+    "platform": "Linux x86_64"
+  },
+  "runs": [
+    {
+      "pack": "mlkem-implicit-rejection",
+      "pack_version": "0.2.0",
+      "target": "harness:docker run --rm -i --network none pqlatte-lab/wolfssl:5.9.1-avx2",
+      "findings": [],
+      "verdict": null,
+      "checks": [
+        {
+          "kind": "rejection",
+          "engine": "harness:wolfssl-5.9.1",
+          "summary": "ML-KEM-1024: original key returned for 23 (bytes 1537..1567); implicit rejection broken",
+          "outcome": "failed",
+          "data": {
+            "scheme": "ml-kem",
+            "level": 1024,
+            "ciphertext_bytes": 1568,
+            "roundtrip": true,
+            "checked": 1568,
+            "accepted": [
+              1537,
+              1538,
+              1540,
+              1542,
+              1543,
+              1544,
+              1545,
+              1547,
+              1548,
+              1549,
+              1550,
+              1552,
+              1553,
+              1554,
+              1555,
+              1557,
+              1558,
+              1559,
+              1560,
+              1562,
+              1563,
+              1565,
+              1567
+            ],
+            "wrong": [],
+            "refused": []
+          },
+          "artifact_sha256": null,
+          "observed_at": "2026-12-28T17:24:22.600375Z"
+        }
+      ],
+      "vulnerabilities": [
+        {
+          "id": "mlkem-implicit-rejection",
+          "title": "ML-KEM implicit rejection bypass (ML-KEM-1024)",
+          "target": "harness:docker run --rm -i --network none pqlatte-lab/wolfssl:5.9.1-avx2",
+          "severity": "high",
+          "evidence": [
+            {
+              "kind": "rejection",
+              "engine": "harness:wolfssl-5.9.1",
+              "summary": "ML-KEM-1024: original key returned for 23 (bytes 1537..1567); implicit rejection broken",
+              "outcome": "failed",
+              "data": {
+                "scheme": "ml-kem",
+                "level": 1024,
+                "ciphertext_bytes": 1568,
+                "roundtrip": true,
+                "checked": 1568,
+                "accepted": [
+                  1537,
+                  1538,
+                  1540,
+                  1542,
+                  1543,
+                  1544,
+                  1545,
+                  1547,
+                  1548,
+                  1549,
+                  1550,
+                  1552,
+                  1553,
+                  1554,
+                  1555,
+                  1557,
+                  1558,
+                  1559,
+                  1560,
+                  1562,
+                  1563,
+                  1565,
+                  1567
+                ],
+                "wrong": [],
+                "refused": []
+              },
+              "artifact_sha256": null,
+              "observed_at": "2026-12-28T17:24:22.600375Z"
+            }
+          ],
+          "cves": [],
+          "references": [
+            "https://csrc.nist.gov/pubs/fips/203/final",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-10097",
+            "https://rustsec.org/advisories/RUSTSEC-2026-0290.html"
+          ]
+        }
+      ],
+      "error": null
+    }
+  ],
+  "skipped": [],
+  "classical": []
+}

@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/evkir/pqlatte/main/src/pqlatte/data/schema/bench-1.schema.json",
+  "title": "PQLatte benchmark",
+  "description": "What `pqlatte bench --format json` writes.",
+  "$defs": {
+    "Operation": {
+      "additionalProperties": false,
+      "description": "One operation of one parameter set.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "stats": {
+          "$ref": "#/$defs/Stats"
+        },
+        "batches": {
+          "type": "integer"
+        },
+        "batch_size": {
+          "type": "integer"
+        },
+        "cpu_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null: too short to tell."
+        }
+      },
+      "required": [
+        "name",
+        "stats",
+        "batches",
+        "batch_size",
+        "cpu_percent"
+      ],
+      "type": "object"
+    },
+    "SetResult": {
+      "additionalProperties": false,
+      "description": "One parameter set of one library.",
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "impl": {
+          "description": "What the harness calls its library.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The parameter set, such as ML-KEM-768.",
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "type": "array"
+        },
+        "sizes": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "In bytes.",
+          "type": "object"
+        },
+        "peak_kib": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Resident memory of the whole harness process."
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why something was not measured."
+        }
+      },
+      "required": [
+        "target",
+        "impl",
+        "name",
+        "operations",
+        "sizes",
+        "peak_kib",
+        "note"
+      ],
+      "type": "object"
+    },
+    "Stats": {
+      "additionalProperties": false,
+      "description": "Nanoseconds per operation.",
+      "properties": {
+        "mean": {
+          "description": "Of every single operation.",
+          "type": "number"
+        },
+        "median": {
+          "type": "number"
+        },
+        "low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lower end of the median's 95% confidence interval."
+        },
+        "high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Upper end of it. Null: too few batches."
+        },
+        "p95": {
+          "type": "number"
+        },
+        "minimum": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mean",
+        "median",
+        "low",
+        "high",
+        "p95",
+        "minimum"
+      ],
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1",
+      "description": "Version of this format. Do not read a file whose version you do not know.",
+      "type": "string"
+    },
+    "tool_version": {
+      "description": "Release that wrote the file.",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "seconds": {
+      "description": "Spent on each operation.",
+      "type": "number"
+    },
+    "cpu": {
+      "type": "string"
+    },
+    "system": {
+      "type": "string"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/SetResult"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "tool_version",
+    "started_at",
+    "seconds",
+    "cpu",
+    "system",
+    "results"
+  ],
+  "type": "object"
+}

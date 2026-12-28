@@ -37,16 +37,24 @@ class Kem(Protocol):
 
 
 class RejectionScan(BaseModel):
+    """One bit changed at each position of a ciphertext, and what decapsulation gave."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     scheme: Scheme
     level: int
     ciphertext_bytes: int = Field(gt=0)
-    roundtrip: bool
-    checked: int = Field(ge=0)
-    accepted: tuple[int, ...] = ()
-    wrong: tuple[int, ...] = ()
-    refused: tuple[int, ...] = ()
+    roundtrip: bool = Field(description="The honest ciphertext gave the honest key.")
+    checked: int = Field(ge=0, description="Positions that were changed in turn.")
+    accepted: tuple[int, ...] = Field(
+        default=(), description="Positions whose change was not noticed: the honest key came back."
+    )
+    wrong: tuple[int, ...] = Field(
+        default=(), description="Positions that gave a key other than the rejection key."
+    )
+    refused: tuple[int, ...] = Field(
+        default=(), description="Positions that gave an error, which FIPS 203 does not allow."
+    )
 
     @property
     def passed(self) -> bool:

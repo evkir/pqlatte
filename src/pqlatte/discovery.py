@@ -32,11 +32,11 @@ from pqlatte.audit import AuditLog
 from pqlatte.builtin_packs import tls_x509
 from pqlatte.engines import StartTlsUnavailable, TargetBlocked
 from pqlatte.engines.openssl import CertificateEngine, OpenSSLEngine
+from pqlatte.formats import Document
 from pqlatte.limits import RateLimiter
 from pqlatte.report import ScopeRef
 from pqlatte.scope import Activity, LoadedScope, Lookup, Resolver, Scope, ScopeError, resolve
 
-SCHEMA_VERSION = "1"
 MAX_HOSTS = 256
 # How long to wait for a server that speaks first. A server that waits for the client costs
 # this much time, so ports that usually have TLS are asked for TLS first. Mail servers make
@@ -72,31 +72,33 @@ class Kind(StrEnum):
 
 
 class Service(BaseModel):
+    """Something that accepts connections."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    target: str  # as `pqlatte scan` takes it
-    kind: Kind
-    source: str  # where the name came from
-    detail: str = ""
+    target: str = Field(description="As `pqlatte scan` takes it.")
+    kind: Kind = Field(description="plain: a known protocol that does not offer TLS.")
+    source: str = Field(description="Where the name came from.")
+    detail: str = Field(default="", description="What the service said about itself.")
 
 
-class Discovery(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+class Discovery(Document):
+    """What `pqlatte discover --format json` writes."""
 
-    schema_version: str = SCHEMA_VERSION
-    tool: str = "pqlatte"
-    tool_version: str = __version__
+    tool: str = Field(default="pqlatte", description="Always pqlatte.")
+    tool_version: str = Field(default=__version__, description="Release that wrote the file.")
     started_at: datetime
     finished_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     scope: ScopeRef
-    hosts: tuple[str, ...]  # that were connected to, or tried
+    hosts: tuple[str, ...] = Field(description="Those that were connected to, or tried.")
     services: tuple[Service, ...] = ()
-    not_covered: tuple[str, ...] = ()  # names that turned up and that the scope does not allow
-    unresolved: tuple[str, ...] = ()  # names from the operator that DNS does not know
-    incomplete: tuple[str, ...] = ()  # why something may be missing
-
-    def to_json(self) -> str:
-        return self.model_dump_json(indent=2) + "\n"
+    not_covered: tuple[str, ...] = Field(
+        default=(), description="Names that turned up and that the scope does not allow."
+    )
+    unresolved: tuple[str, ...] = Field(
+        default=(), description="Names from the operator that DNS does not know."
+    )
+    incomplete: tuple[str, ...] = Field(default=(), description="Why something may be missing.")
 
 
 # --- names: nothing here connects to a target ------------------------------------

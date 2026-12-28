@@ -70,6 +70,10 @@ For TLS and SSH negotiation, `pqlatte.tls.classify` turns what one client saw in
 finding with the right verdict. See [Evidence and verdicts](evidence-and-verdicts.md)
 for what each verdict needs.
 
+Put what a program may want to know into the `data` of the evidence, under keys that stay
+the same, and raise the version of your pack when you change them. The `summary` is for
+people. See [Report format](../methodology/report-format.md#evidence-data).
+
 If something could not be tested, say so: evidence with outcome `OBSERVED` and "not
 checked" in the summary. Never skip it silently.
 

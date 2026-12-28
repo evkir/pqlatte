@@ -16,6 +16,7 @@ from enum import StrEnum
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic.config import JsonDict
 
 from pqlatte import __version__, classical
 from pqlatte.builtin_packs import (
@@ -29,6 +30,7 @@ from pqlatte.builtin_packs import (
 from pqlatte.claims import Check, Claim, LoadedClaims
 from pqlatte.clients import CLIENTS
 from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
+from pqlatte.formats import Document, when
 from pqlatte.packs import AttackPack
 from pqlatte.report import PackRun, Report, Reproduction
 from pqlatte.scan import run_scan
@@ -37,26 +39,51 @@ from pqlatte.ssh import PQ_KEX
 from pqlatte.tls_suites import Version
 from pqlatte.verdict import Verdict
 
-SCHEMA_VERSION = "1"
-
 
 class ClaimVerdict(StrEnum):
+    """confirmed: all that the claim says was seen. refuted: a counterexample was seen.
+    inconclusive: neither, see the reason. not-testable: the claim names no check.
+    """
+
     CONFIRMED = "confirmed"
     REFUTED = "refuted"
     INCONCLUSIVE = "inconclusive"
     NOT_TESTABLE = "not-testable"
 
 
+# The rules of ClaimResult._backed.
+_BACKED: JsonDict = {
+    "allOf": [
+        when(
+            "verdict",
+            {"enum": [ClaimVerdict.CONFIRMED.value, ClaimVerdict.REFUTED.value]},
+            then={"evidence": {"minItems": 1}},
+        ),
+        when(
+            "verdict",
+            {"const": ClaimVerdict.NOT_TESTABLE.value},
+            then={"claim": {"properties": {"check": {"type": "null"}}}},
+            otherwise={"claim": {"properties": {"check": {"type": "string"}}}},
+        ),
+    ]
+}
+
+
 class ClaimResult(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    """One claim and what the evidence says about it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_BACKED)
 
     claim: Claim
     verdict: ClaimVerdict
     reason: str = Field(min_length=1)
-    evidence: tuple[Evidence, ...] = ()
-    # What a confirmation does not cover.
-    limits: str | None = None
-    repeat: str | None = None  # the scan behind it, as a shell command
+    evidence: tuple[Evidence, ...] = Field(
+        default=(), description="Needed for confirmed and refuted."
+    )
+    limits: str | None = Field(default=None, description="What a confirmation does not cover.")
+    repeat: str | None = Field(
+        default=None, description="The scan behind the verdict, as a shell command."
+    )
 
     @model_validator(mode="after")
     def _backed(self) -> Self:
@@ -68,24 +95,22 @@ class ClaimResult(BaseModel):
         return self
 
 
-class ClaimsReport(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+class ClaimsReport(Document):
+    """What `pqlatte claims check --format json` writes."""
 
-    schema_version: str = SCHEMA_VERSION
-    tool: str = "pqlatte"
-    tool_version: str = __version__
-    name: str
-    claims_sha256: str  # of the claims file
+    tool: str = Field(default="pqlatte", description="Always pqlatte.")
+    tool_version: str = Field(default=__version__, description="Release that wrote the file.")
+    name: str = Field(description="The name in the claims file.")
+    claims_sha256: str = Field(description="Of the claims file.")
     started_at: datetime
     finished_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     results: tuple[ClaimResult, ...] = Field(min_length=1)
-    scan: Report | None = None  # everything the packs saw; None: no claim was testable
+    scan: Report | None = Field(
+        default=None, description="Everything the packs saw. Null: no claim could be tested."
+    )
 
     def count(self, verdict: ClaimVerdict) -> int:
         return sum(r.verdict is verdict for r in self.results)
-
-    def to_json(self) -> str:
-        return self.model_dump_json(indent=2) + "\n"
 
 
 @dataclass(frozen=True)

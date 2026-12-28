@@ -5,16 +5,21 @@ minimum evidence each level needs, so a report cannot claim more than
 its artifacts show.
 """
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, JsonValue, model_validator
+from pydantic.config import JsonDict
 
+from pqlatte.formats import contains, when
 from pqlatte.verdict import Verdict
 
 
 class EvidenceKind(StrEnum):
+    """What sort of observation or test this is."""
+
     HANDSHAKE_TRANSCRIPT = "handshake_transcript"
     SELECTED_GROUP = "selected_group"
     HELLO_RETRY = "hello_retry"
@@ -52,29 +57,80 @@ def _aware(ts: datetime) -> datetime:
 
 
 class Evidence(BaseModel):
+    """One thing that was seen, or one test with its outcome."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     kind: EvidenceKind
     engine: str = Field(min_length=1, description="Engine that produced it, e.g. openssl-3.5")
-    summary: str = Field(min_length=1)
-    outcome: Outcome = Outcome.OBSERVED
-    data: dict[str, JsonValue] = Field(default_factory=dict)
-    artifact_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
-    observed_at: Annotated[datetime, AfterValidator(_aware)] = Field(
-        default_factory=lambda: datetime.now(UTC)
+    summary: str = Field(
+        min_length=1, description="For people. The wording can change in any release."
     )
+    outcome: Outcome = Field(
+        default=Outcome.OBSERVED, description="observed: a fact, not a test that can fail."
+    )
+    data: dict[str, JsonValue] = Field(
+        default_factory=dict, description="For programs. The pack decides what is in it."
+    )
+    artifact_sha256: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", description="Of the file that was tested, if any."
+    )
+    observed_at: Annotated[datetime, AfterValidator(_aware)] = Field(
+        default_factory=lambda: datetime.now(UTC), description="With a time zone."
+    )
+
+
+def _any_of(values: Iterable[str]) -> JsonDict:
+    return {"enum": [*sorted(values)]}
+
+
+_FAILED = contains(outcome={"const": Outcome.FAILED.value})
+# The rules of Finding._evidence_matches_claim.
+_VERDICT_NEEDS: JsonDict = {
+    "allOf": [
+        when(
+            "verdict",
+            {"const": Verdict.INCONCLUSIVE.value},
+            then={"reason": {"type": "string", "minLength": 1}},
+            otherwise={"evidence": {"minItems": 1}},
+        ),
+        when(
+            "verdict",
+            _any_of((Verdict.NEGOTIATED, Verdict.VERIFIED)),
+            then={
+                "evidence": contains(
+                    kind=_any_of(WIRE_PROOF), outcome=_any_of((Outcome.OBSERVED, Outcome.PASSED))
+                )
+            },
+        ),
+        when(
+            "verdict",
+            {"const": Verdict.VERIFIED.value},
+            then={
+                "evidence": {
+                    **contains(kind=_any_of(IMPL_PROOF), outcome={"const": Outcome.PASSED.value}),
+                    "not": _FAILED,
+                }
+            },
+        ),
+    ]
+}
 
 
 class Finding(BaseModel):
     """One verdict for one target, as seen by one peer profile."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_VERDICT_NEEDS)
 
     target: str = Field(min_length=1)
-    peer_profile: str = Field(min_length=1)
+    peer_profile: str = Field(min_length=1, description="The client that was imitated.")
     verdict: Verdict
-    evidence: tuple[Evidence, ...] = ()
-    reason: str | None = None
+    evidence: tuple[Evidence, ...] = Field(
+        default=(), description="What the verdict rests on. Each verdict needs its own kinds."
+    )
+    reason: str | None = Field(
+        default=None, description="Why the verdict is not better. Needed if it is inconclusive."
+    )
 
     @model_validator(mode="after")
     def _evidence_matches_claim(self) -> Self:
