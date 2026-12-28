@@ -11,20 +11,24 @@ complete False if any peer was inconclusive, so the range may be wider in realit
 
 from collections.abc import Iterable, Mapping
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from pqlatte.evidence import Finding
 from pqlatte.verdict import Verdict
 
 
 class TargetVerdict(BaseModel):
+    """What the observed clients got from one target, as a range."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     target: str
-    floor: Verdict
-    ceiling: Verdict
-    complete: bool
-    per_peer: Mapping[str, Verdict]
+    floor: Verdict = Field(description="The weakest conclusive verdict of any client.")
+    ceiling: Verdict = Field(description="The strongest conclusive verdict of any client.")
+    complete: bool = Field(
+        description="False if a client was inconclusive: the range may be wider in reality."
+    )
+    per_peer: Mapping[str, Verdict] = Field(description="Peer profile to its verdict.")
 
 
 def _rank(v: Verdict) -> int:

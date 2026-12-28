@@ -27,16 +27,29 @@ from pqlatte.vuln import Severity, Vulnerability
 
 
 class PackRun(BaseModel):
+    """One pack on one target: findings and checks, or an error."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    pack: str = Field(min_length=1)
-    pack_version: str = Field(min_length=1)
-    target: str = Field(min_length=1)
-    findings: tuple[Finding, ...] = ()
-    verdict: TargetVerdict | None = None
-    checks: tuple[Evidence, ...] = ()
-    vulnerabilities: tuple[Vulnerability, ...] = ()
-    error: str | None = None
+    pack: str = Field(min_length=1, description="Name of the pack.")
+    pack_version: str = Field(
+        min_length=1, description="With the name, it says what the evidence data means."
+    )
+    target: str = Field(min_length=1, description="As given to the scan.")
+    findings: tuple[Finding, ...] = Field(default=(), description="At most one per peer profile.")
+    verdict: TargetVerdict | None = Field(
+        default=None, description="The range over the findings; null if there are none."
+    )
+    checks: tuple[Evidence, ...] = Field(
+        default=(), description="Tests of the target that are not about one client."
+    )
+    vulnerabilities: tuple[Vulnerability, ...] = Field(
+        default=(), description="What the failed checks mean."
+    )
+    error: str | None = Field(
+        default=None,
+        description="Why the pack has no result. It then says nothing about the target.",
+    )
 
     @model_validator(mode="after")
     def _result_or_error(self) -> Self:
@@ -147,9 +160,9 @@ class Skipped(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    pack: str
-    target: str
-    reason: str
+    pack: str = Field(description="Name of the pack.")
+    target: str = Field(description="As given to the scan.")
+    reason: str = Field(description="What the scope does not allow.")
 
 
 class ScopeRef(BaseModel):
@@ -157,8 +170,8 @@ class ScopeRef(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    name: str
-    sha256: str  # of the scope file
+    name: str = Field(description="The name in the scope file.")
+    sha256: str = Field(description="Of the scope file.")
 
 
 class Reproduction(BaseModel):
@@ -166,12 +179,19 @@ class Reproduction(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    targets: tuple[str, ...]
-    packs: tuple[str, ...] = ()  # as named by the caller; empty: every default pack
-    peers: tuple[str, ...] = ()  # empty: each pack's own set
-    timeout_s: float
-    python: str = Field(default_factory=platform.python_version)
-    platform: str = Field(default_factory=lambda: f"{platform.system()} {platform.machine()}")
+    targets: tuple[str, ...] = Field(description="Every target that was asked for.")
+    packs: tuple[str, ...] = Field(
+        default=(), description="As named by the caller. Empty: every default pack."
+    )
+    peers: tuple[str, ...] = Field(
+        default=(), description="Peer profiles named by the caller. Empty: each pack's own set."
+    )
+    timeout_s: float = Field(description="Seconds to wait for one answer.")
+    python: str = Field(default_factory=platform.python_version, description="Python version.")
+    platform: str = Field(
+        default_factory=lambda: f"{platform.system()} {platform.machine()}",
+        description="Operating system and machine that ran the scan.",
+    )
 
     def command(self, scoped: bool) -> str:
         """The scan again, for a shell. The report has the hash of the scope file."""
@@ -183,16 +203,27 @@ class Reproduction(BaseModel):
 
 
 class Report(Document):
-    tool: str = "pqlatte"
-    tool_version: str = __version__
+    """What `pqlatte scan --format json` writes."""
+
+    tool: str = Field(default="pqlatte", description="Always pqlatte.")
+    tool_version: str = Field(default=__version__, description="Release that wrote the file.")
     started_at: datetime
     finished_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    scope: ScopeRef | None = None  # None: only local library targets
-    reproduction: Reproduction | None = None  # None: a report that predates it
-    runs: tuple[PackRun, ...] = ()
-    skipped: tuple[Skipped, ...] = ()
-    # RSA, ECC and finite-field cryptography the targets used, accepted or listed.
-    classical: tuple[ClassicalUse, ...] = ()
+    scope: ScopeRef | None = Field(
+        default=None, description="The authorization. Null: only libraries on this machine."
+    )
+    reproduction: Reproduction | None = Field(
+        default=None, description="How to run the scan again. Null: not recorded."
+    )
+    runs: tuple[PackRun, ...] = Field(default=(), description="One pack on one target each.")
+    skipped: tuple[Skipped, ...] = Field(
+        default=(), description="Packs that the scope does not allow on a target."
+    )
+    classical: tuple[ClassicalUse, ...] = Field(
+        default=(),
+        description="RSA, ECC and finite-field cryptography that the targets used, accepted or"
+        " listed. Follows from the evidence in `runs`.",
+    )
 
     @property
     def errors(self) -> list[PackRun]:

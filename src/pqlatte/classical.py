@@ -9,7 +9,7 @@ are left out: their classical half is not what they rest on.
 from collections.abc import Iterable, Iterator
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from pqlatte.evidence import Evidence
 from pqlatte.pki import Certificate
@@ -37,8 +37,8 @@ class ClassicalUse(BaseModel):
 
     target: str
     family: Family
-    role: Role
-    algorithm: str
+    role: Role = Field(description="What the target uses it for.")
+    algorithm: str = Field(description="Name of the group, key exchange or key.")
 
 
 _PQ = ("mlkem", "kyber", "sntrup", "mldsa", "ml-dsa", "slh-dsa", "frodo", "bike", "hqc")

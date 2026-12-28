@@ -40,6 +40,10 @@ from pqlatte.verdict import Verdict
 
 
 class ClaimVerdict(StrEnum):
+    """confirmed: all that the claim says was seen. refuted: a counterexample was seen.
+    inconclusive: neither, see the reason. not-testable: the claim names no check.
+    """
+
     CONFIRMED = "confirmed"
     REFUTED = "refuted"
     INCONCLUSIVE = "inconclusive"
@@ -47,15 +51,20 @@ class ClaimVerdict(StrEnum):
 
 
 class ClaimResult(BaseModel):
+    """One claim and what the evidence says about it."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     claim: Claim
     verdict: ClaimVerdict
     reason: str = Field(min_length=1)
-    evidence: tuple[Evidence, ...] = ()
-    # What a confirmation does not cover.
-    limits: str | None = None
-    repeat: str | None = None  # the scan behind it, as a shell command
+    evidence: tuple[Evidence, ...] = Field(
+        default=(), description="Needed for confirmed and refuted."
+    )
+    limits: str | None = Field(default=None, description="What a confirmation does not cover.")
+    repeat: str | None = Field(
+        default=None, description="The scan behind the verdict, as a shell command."
+    )
 
     @model_validator(mode="after")
     def _backed(self) -> Self:
@@ -68,14 +77,18 @@ class ClaimResult(BaseModel):
 
 
 class ClaimsReport(Document):
-    tool: str = "pqlatte"
-    tool_version: str = __version__
-    name: str
-    claims_sha256: str  # of the claims file
+    """What `pqlatte claims check --format json` writes."""
+
+    tool: str = Field(default="pqlatte", description="Always pqlatte.")
+    tool_version: str = Field(default=__version__, description="Release that wrote the file.")
+    name: str = Field(description="The name in the claims file.")
+    claims_sha256: str = Field(description="Of the claims file.")
     started_at: datetime
     finished_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     results: tuple[ClaimResult, ...] = Field(min_length=1)
-    scan: Report | None = None  # everything the packs saw; None: no claim was testable
+    scan: Report | None = Field(
+        default=None, description="Everything the packs saw. Null: no claim could be tested."
+    )
 
     def count(self, verdict: ClaimVerdict) -> int:
         return sum(r.verdict is verdict for r in self.results)

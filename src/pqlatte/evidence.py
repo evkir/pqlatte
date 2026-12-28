@@ -15,6 +15,8 @@ from pqlatte.verdict import Verdict
 
 
 class EvidenceKind(StrEnum):
+    """What sort of observation or test this is."""
+
     HANDSHAKE_TRANSCRIPT = "handshake_transcript"
     SELECTED_GROUP = "selected_group"
     HELLO_RETRY = "hello_retry"
@@ -52,16 +54,26 @@ def _aware(ts: datetime) -> datetime:
 
 
 class Evidence(BaseModel):
+    """One thing that was seen, or one test with its outcome."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     kind: EvidenceKind
     engine: str = Field(min_length=1, description="Engine that produced it, e.g. openssl-3.5")
-    summary: str = Field(min_length=1)
-    outcome: Outcome = Outcome.OBSERVED
-    data: dict[str, JsonValue] = Field(default_factory=dict)
-    artifact_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    summary: str = Field(
+        min_length=1, description="For people. The wording can change in any release."
+    )
+    outcome: Outcome = Field(
+        default=Outcome.OBSERVED, description="observed: a fact, not a test that can fail."
+    )
+    data: dict[str, JsonValue] = Field(
+        default_factory=dict, description="For programs. The pack decides what is in it."
+    )
+    artifact_sha256: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", description="Of the file that was tested, if any."
+    )
     observed_at: Annotated[datetime, AfterValidator(_aware)] = Field(
-        default_factory=lambda: datetime.now(UTC)
+        default_factory=lambda: datetime.now(UTC), description="With a time zone."
     )
 
 
@@ -71,10 +83,14 @@ class Finding(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     target: str = Field(min_length=1)
-    peer_profile: str = Field(min_length=1)
+    peer_profile: str = Field(min_length=1, description="The client that was imitated.")
     verdict: Verdict
-    evidence: tuple[Evidence, ...] = ()
-    reason: str | None = None
+    evidence: tuple[Evidence, ...] = Field(
+        default=(), description="What the verdict rests on. Each verdict needs its own kinds."
+    )
+    reason: str | None = Field(
+        default=None, description="Why the verdict is not better. Needed if it is inconclusive."
+    )
 
     @model_validator(mode="after")
     def _evidence_matches_claim(self) -> Self:

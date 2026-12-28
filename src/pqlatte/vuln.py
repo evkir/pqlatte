@@ -26,6 +26,8 @@ class Severity(StrEnum):
 
 
 class Vulnerability(BaseModel):
+    """A weakness that at least one failed check proves."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: str = Field(description="Stable slug for the weakness class, e.g. mlkem-implicit-rejection")
@@ -33,8 +35,8 @@ class Vulnerability(BaseModel):
     target: str = Field(min_length=1)
     severity: Severity
     evidence: tuple[Evidence, ...] = Field(min_length=1)
-    cves: tuple[str, ...] = ()
-    references: tuple[str, ...] = ()
+    cves: tuple[str, ...] = Field(default=(), description="CVE ids, if the weakness has any.")
+    references: tuple[str, ...] = Field(default=(), description="Links to read more.")
 
     @field_validator("id")
     @classmethod

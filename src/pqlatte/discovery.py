@@ -72,25 +72,33 @@ class Kind(StrEnum):
 
 
 class Service(BaseModel):
+    """Something that accepts connections."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    target: str  # as `pqlatte scan` takes it
-    kind: Kind
-    source: str  # where the name came from
-    detail: str = ""
+    target: str = Field(description="As `pqlatte scan` takes it.")
+    kind: Kind = Field(description="plain: a known protocol that does not offer TLS.")
+    source: str = Field(description="Where the name came from.")
+    detail: str = Field(default="", description="What the service said about itself.")
 
 
 class Discovery(Document):
-    tool: str = "pqlatte"
-    tool_version: str = __version__
+    """What `pqlatte discover --format json` writes."""
+
+    tool: str = Field(default="pqlatte", description="Always pqlatte.")
+    tool_version: str = Field(default=__version__, description="Release that wrote the file.")
     started_at: datetime
     finished_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     scope: ScopeRef
-    hosts: tuple[str, ...]  # that were connected to, or tried
+    hosts: tuple[str, ...] = Field(description="Those that were connected to, or tried.")
     services: tuple[Service, ...] = ()
-    not_covered: tuple[str, ...] = ()  # names that turned up and that the scope does not allow
-    unresolved: tuple[str, ...] = ()  # names from the operator that DNS does not know
-    incomplete: tuple[str, ...] = ()  # why something may be missing
+    not_covered: tuple[str, ...] = Field(
+        default=(), description="Names that turned up and that the scope does not allow."
+    )
+    unresolved: tuple[str, ...] = Field(
+        default=(), description="Names from the operator that DNS does not know."
+    )
+    incomplete: tuple[str, ...] = Field(default=(), description="Why something may be missing.")
 
 
 # --- names: nothing here connects to a target ------------------------------------
