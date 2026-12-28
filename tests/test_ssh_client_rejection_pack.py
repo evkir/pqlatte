@@ -51,6 +51,17 @@ def test_a_client_that_accepts_one_fails_and_says_where() -> None:
     assert str(client_fo.probes(768, 2)[1][0]) in evidence.summary
 
 
+def test_a_client_that_stops_answering_does_not_pass() -> None:
+    silent = pack_module._evidence(_scan(Reaction.FINISHED, *[Reaction.UNCLEAR] * 8))
+    assert (silent.outcome, silent.kind) == (Outcome.OBSERVED, EvidenceKind.ERROR)
+    assert "not checked, no clear answer to 8 changed ciphertexts" in silent.summary
+    partly = pack_module._evidence(_scan(Reaction.FINISHED, Reaction.ABORTED, Reaction.UNCLEAR))
+    assert (partly.outcome, partly.kind) == (Outcome.OBSERVED, EvidenceKind.REJECTION)
+    assert "1 of 2 changed ciphertexts rejected, no clear answer to 1" in partly.summary
+    broken = pack_module._evidence(_scan(Reaction.FINISHED, Reaction.FINISHED, Reaction.UNCLEAR))
+    assert broken.outcome is Outcome.FAILED
+
+
 def test_without_a_control_exchange_nothing_is_claimed() -> None:
     evidence = pack_module._evidence(_scan(Reaction.UNCLEAR))
     assert evidence.outcome is Outcome.OBSERVED

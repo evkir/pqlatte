@@ -33,6 +33,7 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field
 
 from pqlatte import fo
+from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 
 # Compression widths per level: (du, dv) of FIPS 203, Table 2. c1 is
 # 32*du*k bytes and c2 is 32*dv bytes, with k the module rank.
@@ -158,7 +159,15 @@ class ClientScan(BaseModel):
 
     @property
     def passed(self) -> bool:
-        return self.usable and self.checked > 0 and not self.accepted
+        """Every probe got a clear answer, and it was the right one."""
+        return self.usable and self.checked > 0 and not self.accepted and not self.unclear
+
+    @property
+    def outcome(self) -> Outcome:
+        """One accepted ciphertext is enough to fail. An open question is not a pass."""
+        if self.usable and self.accepted:
+            return Outcome.FAILED
+        return Outcome.PASSED if self.passed else Outcome.OBSERVED
 
     @property
     def name(self) -> str:
@@ -181,6 +190,33 @@ def digest(scan: ClientScan) -> str:
     """One stable line per scan, for ground truth: state, counts and spans."""
     if not scan.usable:
         return f"inconclusive control={scan.control}"
-    state = "passed" if scan.passed else "failed"
+    state = "unclear" if scan.outcome is Outcome.OBSERVED else scan.outcome.value
     line = f"{state} control={scan.control} checked={scan.checked} accepted={_span(scan.accepted)}"
     return line + (f" unclear={_span(scan.unclear)}" if scan.unclear else "")
+
+
+def to_evidence(scan: ClientScan, engine: str, control: str) -> Evidence:
+    """``control`` is what the protocol calls an honest exchange."""
+    if not scan.usable:
+        said = f"not checked, the control {control} did not finish ({scan.control})"
+    elif scan.accepted:
+        where = ", ".join(str(p) for p in scan.accepted)
+        said = (
+            f"the client accepted a changed ciphertext at byte {where}; implicit rejection broken"
+        )
+    elif scan.checked == 0:
+        said = f"not checked, no clear answer to {len(scan.results)} changed ciphertexts"
+    elif scan.unclear:
+        said = (
+            f"{scan.checked} of {len(scan.results)} changed ciphertexts rejected,"
+            f" no clear answer to {len(scan.unclear)}"
+        )
+    else:
+        said = f"{scan.checked} changed ciphertexts, all rejected"
+    return Evidence(
+        kind=EvidenceKind.REJECTION if scan.usable and scan.checked else EvidenceKind.ERROR,
+        engine=engine,
+        outcome=scan.outcome,
+        summary=f"{scan.group}: {said}",
+        data=scan.model_dump(mode="json"),
+    )

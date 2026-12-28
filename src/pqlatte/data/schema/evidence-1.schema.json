@@ -1782,7 +1782,7 @@
       ]
     },
     "ssh-client-rejection": {
-      "description": "ssh-client-rejection 0.1.0",
+      "description": "ssh-client-rejection 0.1.1",
       "anyOf": [
         {
           "$ref": "#/$defs/ClientScan"
@@ -1812,7 +1812,7 @@
       ]
     },
     "tls-client-rejection": {
-      "description": "tls-client-rejection 0.1.0",
+      "description": "tls-client-rejection 0.1.1",
       "anyOf": [
         {
           "$ref": "#/$defs/ClientScan"
