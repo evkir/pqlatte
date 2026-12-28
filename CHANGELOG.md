@@ -2,7 +2,7 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
-## Unreleased
+## 0.8.0 - 2026-12-28
 
 The JSON files have published schemas. Four mistakes were found on the way, and two of them
 could call something good that was not.
