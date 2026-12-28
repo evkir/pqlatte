@@ -97,6 +97,7 @@ keys and dates differ on every start and the ground truth lists only algorithms.
 | `tls-classical` | 14434 | TLS 1.3 only, X25519 and P-256 | 3 suites, 2 groups, the other versions refused |
 | `tls-pq-p384` | 14438 | TLS 1.3 only, SecP384r1MLKEM1024 and P-384 | 3 suites, 2 groups, the other versions refused |
 | `tls-pq-1024-only` | 14439 | TLS 1.3 only, SecP384r1MLKEM1024 and MLKEM1024 | 3 suites, 2 groups, although Chrome or OpenSSL cannot connect by default |
+| `tls-java` | 14476 | TLS 1.2 and 1.3, defaults of Tomcat 9 on Java 17, ECDSA key | 7 + 3 suites, 10 groups, no vulnerability; `tls-pq-negotiation` says **absent..absent** |
 | `ssh-legacy` | 12225 | RSA-1024 and Ed25519 keys, `ssh-rsa`, group1, 3des-cbc, hmac-md5 | **four vulnerabilities** |
 | `ssh-openssh-9.6`, `ssh-openssh-10.6` | 12221, 12222 | release defaults | no vulnerability |
 
@@ -104,6 +105,10 @@ The OpenSSL images are built with SSL 3.0, RC4 and 3DES, which a default build
 leaves out: `tls-legacy` has to accept them and the client has to offer them. The
 other targets do not accept them. OpenSSH 10.6 is linked with OpenSSL for RSA and
 ECDSA keys; 9.6 is not, because its configure script refuses OpenSSL 3.5.
+
+`tls-java` is a server of its own kind: Java answers a client without a common group with the
+alert `unexpected_message`. Before `tls-pq-negotiation` 0.3.1 its verdict was inconclusive for
+every client. The image is Tomcat's official one, pinned by digest, and makes its key at start.
 
 ## STARTTLS targets
 

@@ -76,6 +76,15 @@ def test_a_server_that_refuses_most_clients_is_still_judged() -> None:
     assert chrome.reason == "the server refused this client (handshake_failure)"
 
 
+@pytest.mark.lab
+@needs_lab
+def test_java_without_ml_kem_is_absent_for_every_client() -> None:
+    ctx = RunContext(target="127.0.0.1:14476", peer_profiles=tuple(PROFILES))
+    verdict = aggregate(list(TlsPqNegotiationPack().run(ctx)))
+    assert verdict.complete
+    assert (verdict.floor, verdict.ceiling) == (Verdict.ABSENT, Verdict.ABSENT)
+
+
 SCOPE = str(Path(__file__).parents[1] / "lab" / "scope.toml")
 LEVEL = {"absent": "error", "supported": "warning", "negotiated": "none"}
 

@@ -692,6 +692,18 @@
             "tls1.3-groups": "groups MLKEM1024 SecP384r1MLKEM1024"
           },
           "vulnerabilities": []
+        },
+        "tls-java": {
+          "port": 14476,
+          "expect": {
+            "ssl3": "refused",
+            "tls1.0": "refused",
+            "tls1.1": "refused",
+            "tls1.2": "passed ECDHE-ECDSA-AES128-GCM-SHA256 ECDHE-ECDSA-AES128-SHA ECDHE-ECDSA-AES128-SHA256 ECDHE-ECDSA-AES256-GCM-SHA384 ECDHE-ECDSA-AES256-SHA ECDHE-ECDSA-AES256-SHA384 ECDHE-ECDSA-CHACHA20-POLY1305",
+            "tls1.3": "passed TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384 TLS_CHACHA20_POLY1305_SHA256",
+            "tls1.3-groups": "groups X25519 X448 ffdhe2048 ffdhe3072 ffdhe4096 ffdhe6144 ffdhe8192 secp256r1 secp384r1 secp521r1"
+          },
+          "vulnerabilities": []
         }
       }
     },
