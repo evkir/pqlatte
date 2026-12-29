@@ -8,6 +8,7 @@ Python distributions:
     fo-tail = "my_pkg.fo_tail:FoTailPack"
 """
 
+import inspect
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
@@ -147,6 +148,17 @@ class Registry:
     errors: dict[str, str] = field(default_factory=dict)
 
 
+def _not_creatable(cls: type[AttackPack]) -> str | None:
+    """Why a scan, which calls the class without arguments, could not create the pack."""
+    if missing := sorted(cls.__abstractmethods__):
+        return f"does not define {', '.join(missing)}"
+    try:
+        inspect.signature(cls).bind()
+    except TypeError as exc:
+        return f"the constructor has to work without arguments: {exc}"
+    return None
+
+
 def load_packs(eps: Iterable[EntryPoint] | None = None) -> Registry:
     """Discover packs. A broken third-party pack is recorded, not raised."""
     reg = Registry()
@@ -165,6 +177,9 @@ def load_packs(eps: Iterable[EntryPoint] | None = None) -> Registry:
             continue
         if info.name != ep.name:
             reg.errors[ep.name] = f"entry point name != info.name ({info.name!r})"
+            continue
+        if why := _not_creatable(obj):
+            reg.errors[ep.name] = why
             continue
         if info.name in reg.packs:
             reg.errors[ep.name] = "duplicate pack name"

@@ -29,6 +29,17 @@ class NoInfoPack(AttackPack):
         return []
 
 
+class NoRunPack(AttackPack):
+    info = PackInfo(name="no-run", version="1", summary="x", surfaces=frozenset({Surface.TLS}))
+
+
+class NeedyPack(GoodPack):
+    info = PackInfo(name="needy", version="1", summary="x", surfaces=frozenset({Surface.TLS}))
+
+    def __init__(self, engine: str) -> None:
+        self.engine = engine
+
+
 class NotAPack:
     pass
 
