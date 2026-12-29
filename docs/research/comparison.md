@@ -137,6 +137,19 @@ and Qertain describe names, types and lists of values. Ours also holds the rules
 `verified` without a passed test does not fit it. We did not look for sets of
 [forged reports](../../examples/README.md#reports) in other projects.
 
+## Tests of your own
+
+Read on 2026-12-29, from the READMEs and the pages linked here. We looked for a way to add a
+test without changing the tool, and for a promise that it will still work with the next version.
+
+| | A test of your own | What is promised |
+|---|---|---|
+| **PQLatte** | a Python package of its own, found once it is installed | [the names it may use](../architecture/pack-api.md), from 1.0 on; nothing before |
+| [pqaudit](https://github.com/techwithshadab/pqaudit/blob/main/docs/API.md) on PyPI, 1.1.0 | rules for unknown libraries as JSON files, contributed to its repository; Python API to call it | **semantic versioning for the Python API, in force today** |
+| [pqscan](https://github.com/NFH26/pqscan/blob/main/CONTRIBUTING.md) 0.10.3 | a new protocol is added in its repository | nothing said about it |
+| [crypto-condor](https://github.com/quarkslab/crypto-condor#changelog-and-versioning) | a harness or Python function for your implementation, not a new test | versions are dates |
+| [QU.I.R.K.](https://github.com/0xD1g5/QU.I.R.K) 5.34.1, [pqprobe](https://github.com/admiralhr99/pqprobe) | not mentioned | not mentioned |
+
 ## Where PQLatte is behind
 
 - **Depth of library tests**: pq-verify runs all of NIST's ACVP vectors, covers LMS and
