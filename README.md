@@ -5,7 +5,7 @@ A framework for security researchers and auditors: test packs, engines and
 evidence-backed verdicts, so that "we support ML-KEM" becomes a claim you can
 prove or disprove on the wire and in the code.
 
-> Status: **beta (0.8)**. Its verdicts are checked against a [lab with known answers](https://github.com/evkir/pqlatte/blob/main/lab/README.md)
+> Status: **beta (0.9)**. Its verdicts are checked against a [lab with known answers](https://github.com/evkir/pqlatte/blob/main/lab/README.md)
 > on every change, and the [Limitations](https://github.com/evkir/pqlatte/blob/main/docs/methodology/limitations.md) say
 > what a result does not mean. Interfaces may still change between 0.x releases, see the
 > [Changelog](https://github.com/evkir/pqlatte/blob/main/CHANGELOG.md).
@@ -14,7 +14,9 @@ prove or disprove on the wire and in the code.
 [Writing a pack](https://github.com/evkir/pqlatte/blob/main/docs/architecture/writing-a-pack.md) ·
 [Comparison with other tools](https://github.com/evkir/pqlatte/blob/main/docs/research/comparison.md) · [Examples](https://github.com/evkir/pqlatte/blob/main/examples/README.md)
 
-Background research: [Supported, Not Negotiated](https://maseclab.com/research/supported-not-negotiated/).
+Background research: [Supported, Not Negotiated](https://maseclab.com/research/supported-not-negotiated/) and
+[One Flipped Bit](https://maseclab.com/research/mlkem-client-rejection/), where thirteen client families get a
+changed ML-KEM ciphertext.
 
 ## Why
 
