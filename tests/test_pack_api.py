@@ -1,5 +1,6 @@
 """The pack API that docs/architecture/pack-api.md promises, and what would break it."""
 
+import ast
 import copy
 import json
 import re
@@ -134,3 +135,38 @@ def test_the_tool_does_not_write_a_break_unless_told(
     monkeypatch.setattr("sys.argv", ["pack_api.py", "--break"])
     assert main() == 0
     assert json.loads(file.read_text()) == SAVED
+
+
+def used(source: Path) -> set[str]:
+    """Every name of PQLatte that a file imports, also as ``tls.offer`` after an import of tls."""
+    tree = ast.parse(source.read_text())
+    imports = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module]
+    ours = [n for n in imports if str(n.module).partition(".")[0] == "pqlatte"]
+    names = {f"{n.module}.{a.name}": a.asname or a.name for n in ours for a in n.names}
+    modules = {called: full for full, called in names.items() if full in API}
+    whole = [n for n in ast.walk(tree) if isinstance(n, ast.Import)]
+    assert not [a for n in whole for a in n.names if a.name.startswith("pqlatte")]
+    return (names.keys() - API.keys()) | {
+        f"{modules[n.value.id]}.{n.attr}"
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in modules
+    }
+
+
+FROZEN = sorted((ROOT / "tests" / "fixtures" / "frozen_packs").glob("v*/*.py"))
+EXAMPLE = ROOT / "examples" / "custom-pack" / "own_clients.py"
+
+
+@pytest.mark.parametrize("pack", [EXAMPLE, *FROZEN], ids=lambda p: f"{p.parent.name}/{p.name}")
+def test_our_packs_use_only_the_api(pack: Path) -> None:
+    assert used(pack) <= SAVED.keys()
+
+
+def test_a_pack_that_uses_more_is_noticed() -> None:
+    lab = ROOT / "examples" / "securagen-lab" / "securagen_clients.py"
+    extra = "pqlatte.builtin_packs.tls_negotiation.TlsPqNegotiationPack"
+    assert used(lab) - SAVED.keys() == {extra}
+
+
+def test_the_frozen_packs_use_every_name() -> None:
+    assert set().union(*map(used, FROZEN)) == SAVED.keys()
