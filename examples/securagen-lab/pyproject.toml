@@ -7,7 +7,9 @@ name = "pqlatte-securagen-clients"
 version = "0.1.0"
 description = "PQLatte pack: the two mixed client offers of the securagen PQC TLS lab."
 requires-python = ">=3.12"
-dependencies = ["pqlatte"]
+# This pack extends a built-in one, which any release may change. Yours should not:
+# see docs/architecture/writing-a-pack.md.
+dependencies = ["pqlatte>=0.8.1,<1"]
 
 [project.entry-points."pqlatte.packs"]
 securagen-clients = "securagen_clients:SecuragenClientsPack"
