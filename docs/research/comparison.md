@@ -38,19 +38,30 @@ that of sslscan 2.2.4 and SSLyze 7.0.0 on the questions they were scored on.
 ## Clients
 
 A client decides as much as a server: which groups it offers, whether it falls back to
-classical, and whether it checks what it is sent. We found one other tool that tests clients.
+classical, and whether it checks what it is sent. We found two others that test clients. The
+suite of PQ Crypta was read on 2026-12-29; we had missed it before.
 
 | | How the client is reached | What is sent that is not honest | Falls back, retries, middleboxes |
 |---|---|---|---|
 | **PQLatte** | `client:<address>:<port>`, TLS 1.3 or SSH 2.0 server of our own | an ML-KEM ciphertext of the right length whose `c2` has one bit flipped: it still decrypts, so only the re-encryption check of FIPS 203 can catch it | no |
 | [pqassay](https://github.com/roei10101/pqproof) 0.4.0 | your client is built from a Dockerfile and connects to its reference servers | a ciphertext one byte short, and an all-zero X25519 key | yes: classical fallback, no classical retry after a failed handshake, two middlebox personas, QUIC and gRPC |
+| [PQ Crypta conformance suite](https://conformance.pqcrypta.com/) | your client connects to its public server over QUIC; 13 clients have [published results](https://pqcrypta.com/conformance/test/t-corrupt-hybrid-share/) | an ML-KEM-768 ciphertext of the right length with one bit flipped "early in the ciphertext" and an intact X25519 key | many other QUIC and HTTP/3 cases, a classical-only and a hybrid-only server |
 
-The two ask different questions. A short ciphertext is refused for its length, an all-zero
+pqassay and PQLatte ask different questions. A short ciphertext is refused for its length, an all-zero
 X25519 key by the classical half of the exchange. Ours parses, decrypts and passes the
 decoder, so a client only catches it by re-encrypting and comparing. pqassay's own
 documentation says that an honest handshake never carries "a modified ciphertext that needs
 implicit rejection" and offers it as a known-answer test against the code instead, which
-needs the library. Over the wire, we did not find this question anywhere else.
+needs the library.
+
+PQ Crypta asks nearly the same question as PQLatte, so **the idea is not ours alone**, though an
+earlier version of this page suggested it. The differences we can see: its test runs over QUIC, ours over
+TLS on TCP and over SSH. It flips one bit near the start; we flip eight bits of `c2`, one per
+handshake, up to the last bytes. The place matters: the wolfSSL build with
+[CVE-2026-10097](https://osv.dev/vulnerability/CVE-2026-10097) compared all of an ML-KEM-1024
+ciphertext but its last 32 bytes, and accepted 2 of our 8. A client that times out passes its test, and
+its page shows no honest handshake beside it; PQLatte calls a silent client `unclear`. In
+return, it covers QUIC clients, which PQLatte cannot test.
 
 ## Libraries
 
@@ -194,9 +205,9 @@ In the pages we read, no other tool has these:
 - a verdict **range over the offers of real clients on both TLS and SSH** (seven clients on
   TLS, two OpenSSH generations on SSH), where each result is a handshake of its own and not
   derived from what the server lists,
-- asking a **TLS or SSH client** for the **implicit rejection of FIPS 203** with a ciphertext
-  of the right length that still decrypts, which needs no access to the client's code and no
-  certificate it trusts,
+- asking an **SSH client**, or a **TLS client over TCP**, for the **implicit rejection of
+  FIPS 203** at **several places of the ciphertext, its last bytes included**. For QUIC clients
+  and one place near the start, [PQ Crypta has such a test](#clients),
 - a verdict on **one running server** that joins its handshakes with a test of **the very
   library file its process has loaded**,
 - the **exact rejection key** demanded at **every byte** of an ML-KEM ciphertext,
