@@ -2,7 +2,10 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
-## Unreleased
+## 0.9.0 - 2026-12-29
+
+For people who write packs: what they may rely on is written down, and a mistake that could hide
+a result of their packs is corrected.
 
 - **Fixed: a scan dropped what a pack yielded if it was not a `Finding`, `Evidence` or
   `Vulnerability`**, in all versions so far. A failed check that a pack yielded as a dict was
