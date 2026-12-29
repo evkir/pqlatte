@@ -2,6 +2,15 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
+## Unreleased
+
+- The [client page](https://github.com/evkir/pqlatte/blob/main/docs/research/client-families.md) has
+  Firefox, NSS, GnuTLS, PuTTY, libssh and OpenSSL 4.0 now, thirteen families in all. Every one of the
+  new clients rejects a changed ML-KEM ciphertext. All TLS clients were measured again after the
+  correction in 0.8.1, with the same results.
+- New `tools/client_control.py` in the repository: it puts an honest handshake before every changed
+  one, so that a client that breaks off for another reason is not taken for one that refuses.
+
 ## 0.8.1 - 2026-12-29
 
 The inventory packs were compared with 61 servers, by a prober that uses neither OpenSSL nor
