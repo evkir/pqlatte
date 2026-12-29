@@ -1,6 +1,6 @@
 # The inventory packs against real servers
 
-**Measured on 2026-12-28** with PQLatte after 0.8.0, on x86-64: 36 TLS and 25 SSH
+**Measured on 2026-12-28** with the packs of PQLatte 0.8.1, on x86-64: 36 TLS and 25 SSH
 servers from Docker Hub images and Ubuntu packages of 2016 to 2026, some with their defaults,
 some with everything switched on. The question: do `tls-inventory` and `ssh-inventory` list
 exactly what a server accepts?

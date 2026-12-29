@@ -2,7 +2,7 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
-## Unreleased
+## 0.8.1 - 2026-12-29
 
 The inventory packs were compared with 61 servers, by a prober that uses neither OpenSSL nor
 ssh. See [The inventory packs against real servers](https://github.com/evkir/pqlatte/blob/main/docs/research/inventory-servers.md).
