@@ -161,7 +161,8 @@ ML-KEM-1024 ciphertext bytes, so probes run to the last coefficient of `c2`.
 group being tested, and only the accepted case: a client that answers a changed ciphertext
 with a key of its own aborts exactly like a correct one, which only
 [mlkem-implicit-rejection](#mlkem-implicit-rejection) separates. Nothing is retried, so a
-client that stops connecting leaves the check unclear rather than passed. The scope file has
+client that stops connecting, or stays connected and says nothing until the timeout, leaves
+the check unclear rather than passed. The scope file has
 to allow the address the pack binds; it cannot name the client in advance.
 
 ## tls-x509

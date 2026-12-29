@@ -15,7 +15,9 @@ question without any certificate having to be trusted:
   alert about our throwaway certificate, which is just as good an answer as
   a Finished;
 * the record does not decrypt, or the client closes, so it derived
-  ``J(z || c')`` as FIPS 203 requires.
+  ``J(z || c')`` as FIPS 203 requires;
+* the client keeps the connection open and says nothing until the timeout: no
+  answer, so the probe is unclear.
 
 Only one handshake happens per connection, and nothing is ever retried: a
 probe that leaves the state unclear is reported as unclear rather than
@@ -429,6 +431,9 @@ def _read_reaction(sock: socket.socket, opener: _Sealer) -> Outcome:
     while True:
         try:
             kind, header, body = _read_record(sock)
+        except TimeoutError:
+            # Still connected and silent: that is no answer, and so no rejection.
+            return Outcome(Reaction.UNCLEAR, "the client said nothing in time")
         except (ProtocolError, OSError) as exc:
             return Outcome(Reaction.ABORTED, f"the client stopped: {exc}")
         if kind == _RECORD_CHANGE_CIPHER_SPEC:

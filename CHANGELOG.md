@@ -2,11 +2,16 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
-## Unreleased
+## 0.8.1 - 2026-12-29
 
 The inventory packs were compared with 61 servers, by a prober that uses neither OpenSSL nor
 ssh. See [The inventory packs against real servers](https://github.com/evkir/pqlatte/blob/main/docs/research/inventory-servers.md).
 
+- **Fixed: `tls-client-rejection` said `passed` for a client that kept the connection open and
+  stayed silent after a changed ciphertext**, in 0.6.0 to 0.8.0. The correction in 0.8.0 covered
+  only clients that no longer connect or send no ClientHello. Such a probe is `unclear` now.
+  The report of an older version does not tell a silent client from one that refused, so run
+  the pack again. `ssh-client-rejection` did this right.
 - **Fixed: `tls-pq-negotiation` was `inconclusive` instead of `absent` for Java servers without
   ML-KEM.** Java refuses with the alert `unexpected_message`, which did not count as a refusal.
   Measured with Tomcat 9 on Java 17. For the same servers `tls-inventory` said that its list of
@@ -20,8 +25,8 @@ ssh. See [The inventory packs against real servers](https://github.com/evkir/pql
 - `tls-inventory` says in its evidence which kinds of suites it never offers. Static ECDH is one
   of them, and `rabbitmq:4` accepts it by default.
 - The lab has a Java server without ML-KEM.
-- `tls-pq-negotiation` is 0.3.1, `tls-inventory` 0.2.1, `tls-server-library` 0.2.1 and
-  `ssh-inventory` 0.1.1.
+- `tls-pq-negotiation` is 0.3.1, `tls-inventory` 0.2.1, `tls-server-library` 0.2.1,
+  `ssh-inventory` 0.1.1 and `tls-client-rejection` 0.1.2.
 
 ## 0.8.0 - 2026-12-28
 
