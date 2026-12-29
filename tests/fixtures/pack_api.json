@@ -1,0 +1,704 @@
+{
+ "pqlatte.packs.AttackPack": {
+  "parameters": [],
+  "attributes": {
+   "activity": {
+    "type": "ClassVar[Activity]",
+    "default": "<Activity.ACTIVE: 'active'>"
+   },
+   "default_port": {
+    "type": "ClassVar[int | None]",
+    "default": "None"
+   },
+   "default_profiles": {
+    "type": "ClassVar[tuple[str, ...]]",
+    "default": "('default',)"
+   },
+   "info": {
+    "type": "ClassVar[PackInfo]"
+   },
+   "opt_in": {
+    "type": "ClassVar[bool]",
+    "default": "False"
+   },
+   "starttls": {
+    "type": "ClassVar[bool]",
+    "default": "False"
+   }
+  },
+  "methods": {
+   "run": {
+    "parameters": [
+     {
+      "name": "self",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": ""
+     },
+     {
+      "name": "ctx",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "RunContext"
+     }
+    ],
+    "returns": "Iterable[Finding | Evidence | Vulnerability]"
+   }
+  },
+  "bases": [
+   "ABC"
+  ],
+  "to_implement": [
+   "run"
+  ]
+ },
+ "pqlatte.packs.PackInfo": {
+  "parameters": [
+   {
+    "name": "name",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "version",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "summary",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "surfaces",
+    "kind": "KEYWORD_ONLY",
+    "type": "frozenset[Surface]"
+   },
+   {
+    "name": "references",
+    "kind": "KEYWORD_ONLY",
+    "type": "tuple[str, ...]",
+    "default": "()"
+   }
+  ],
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "BaseModel"
+  ],
+  "to_implement": []
+ },
+ "pqlatte.packs.Result": {
+  "type": "Finding | Evidence | Vulnerability"
+ },
+ "pqlatte.packs.RunContext": {
+  "parameters": [
+   {
+    "name": "target",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "peer_profiles",
+    "kind": "KEYWORD_ONLY",
+    "type": "tuple[str, ...]"
+   },
+   {
+    "name": "timeout_s",
+    "kind": "KEYWORD_ONLY",
+    "type": "float",
+    "default": "10.0"
+   }
+  ],
+  "attributes": {},
+  "methods": {
+   "before_connection": {
+    "parameters": [
+     {
+      "name": "self",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": ""
+     }
+    ],
+    "returns": "None"
+   },
+   "engine": {
+    "parameters": [
+     {
+      "name": "self",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": ""
+     },
+     {
+      "name": "factory",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "Callable[[], E]"
+     }
+    ],
+    "returns": "E"
+   }
+  },
+  "bases": [
+   "BaseModel"
+  ],
+  "to_implement": []
+ },
+ "pqlatte.packs.Surface": {
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "StrEnum"
+  ],
+  "values": {
+   "TLS": "tls",
+   "SSH": "ssh",
+   "KEM": "kem",
+   "SIGNATURE": "signature",
+   "TLS_CLIENT": "tls-client",
+   "SSH_CLIENT": "ssh-client"
+  }
+ },
+ "pqlatte.evidence.Evidence": {
+  "parameters": [
+   {
+    "name": "kind",
+    "kind": "KEYWORD_ONLY",
+    "type": "EvidenceKind"
+   },
+   {
+    "name": "engine",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "summary",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "outcome",
+    "kind": "KEYWORD_ONLY",
+    "type": "Outcome",
+    "default": "<Outcome.OBSERVED: 'observed'>"
+   },
+   {
+    "name": "data",
+    "kind": "KEYWORD_ONLY",
+    "type": "dict[str, JsonValue]",
+    "default": "<made for each object>"
+   },
+   {
+    "name": "artifact_sha256",
+    "kind": "KEYWORD_ONLY",
+    "type": "str | None",
+    "default": "None"
+   },
+   {
+    "name": "observed_at",
+    "kind": "KEYWORD_ONLY",
+    "type": "datetime.datetime",
+    "default": "<made for each object>"
+   }
+  ],
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "BaseModel"
+  ],
+  "to_implement": []
+ },
+ "pqlatte.evidence.EvidenceKind": {
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "StrEnum"
+  ],
+  "values": {
+   "HANDSHAKE_TRANSCRIPT": "handshake_transcript",
+   "SELECTED_GROUP": "selected_group",
+   "HELLO_RETRY": "hello_retry",
+   "KAT": "kat",
+   "DIFFERENTIAL": "differential",
+   "REJECTION": "rejection",
+   "INPUT_VALIDATION": "input_validation",
+   "CERTIFICATE": "certificate",
+   "INVENTORY": "inventory",
+   "LIBRARY": "library",
+   "TIMING": "timing",
+   "ENGINE_LOG": "engine_log",
+   "ERROR": "error"
+  }
+ },
+ "pqlatte.evidence.Finding": {
+  "parameters": [
+   {
+    "name": "target",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "peer_profile",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "verdict",
+    "kind": "KEYWORD_ONLY",
+    "type": "Verdict"
+   },
+   {
+    "name": "evidence",
+    "kind": "KEYWORD_ONLY",
+    "type": "tuple[Evidence, ...]",
+    "default": "()"
+   },
+   {
+    "name": "reason",
+    "kind": "KEYWORD_ONLY",
+    "type": "str | None",
+    "default": "None"
+   }
+  ],
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "BaseModel"
+  ],
+  "to_implement": []
+ },
+ "pqlatte.evidence.Outcome": {
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "StrEnum"
+  ],
+  "values": {
+   "OBSERVED": "observed",
+   "PASSED": "passed",
+   "FAILED": "failed"
+  }
+ },
+ "pqlatte.verdict.Verdict": {
+  "attributes": {
+   "is_conclusive": {
+    "type": "bool"
+   },
+   "rank": {
+    "type": "int | None"
+   }
+  },
+  "methods": {
+   "at_least": {
+    "parameters": [
+     {
+      "name": "self",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": ""
+     },
+     {
+      "name": "other",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "Verdict"
+     }
+    ],
+    "returns": "bool"
+   }
+  },
+  "bases": [
+   "StrEnum"
+  ],
+  "values": {
+   "ABSENT": "absent",
+   "SUPPORTED": "supported",
+   "NEGOTIATED": "negotiated",
+   "VERIFIED": "verified",
+   "INCONCLUSIVE": "inconclusive"
+  }
+ },
+ "pqlatte.vuln.Severity": {
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "StrEnum"
+  ],
+  "values": {
+   "INFO": "info",
+   "LOW": "low",
+   "MEDIUM": "medium",
+   "HIGH": "high",
+   "CRITICAL": "critical"
+  }
+ },
+ "pqlatte.vuln.Vulnerability": {
+  "parameters": [
+   {
+    "name": "id",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "title",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "target",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "severity",
+    "kind": "KEYWORD_ONLY",
+    "type": "Severity"
+   },
+   {
+    "name": "evidence",
+    "kind": "KEYWORD_ONLY",
+    "type": "tuple[Evidence, ...]"
+   },
+   {
+    "name": "cves",
+    "kind": "KEYWORD_ONLY",
+    "type": "tuple[str, ...]",
+    "default": "()"
+   },
+   {
+    "name": "references",
+    "kind": "KEYWORD_ONLY",
+    "type": "tuple[str, ...]",
+    "default": "()"
+   }
+  ],
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "BaseModel"
+  ],
+  "to_implement": []
+ },
+ "pqlatte.scope.Activity": {
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "StrEnum"
+  ],
+  "values": {
+   "DISCOVERY": "discovery",
+   "ACTIVE": "active"
+  }
+ },
+ "pqlatte.targets.client_bind": {
+  "parameters": [
+   {
+    "name": "target",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "str"
+   },
+   {
+    "name": "default_port",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "int"
+   }
+  ],
+  "returns": "tuple[str, int]"
+ },
+ "pqlatte.targets.harness_argv": {
+  "parameters": [
+   {
+    "name": "target",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "str"
+   }
+  ],
+  "returns": "list[str]"
+ },
+ "pqlatte.targets.parse_target": {
+  "parameters": [
+   {
+    "name": "target",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "str"
+   },
+   {
+    "name": "default_port",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "int"
+   }
+  ],
+  "returns": "tuple[str, int]"
+ },
+ "pqlatte.engines.NetworkEngine": {
+  "parameters": [],
+  "attributes": {
+   "addresses": {
+    "type": "tuple[str, ...]"
+   },
+   "name": {
+    "type": "str"
+   },
+   "starttls": {
+    "type": "str | None"
+   }
+  },
+  "methods": {},
+  "bases": [
+   "Protocol"
+  ],
+  "to_implement": [
+   "addresses",
+   "name",
+   "starttls"
+  ]
+ },
+ "pqlatte.engines.openssl.Handshake": {
+  "parameters": [
+   {
+    "name": "ok",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "bool"
+   },
+   {
+    "name": "group",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "str | None"
+   },
+   {
+    "name": "hrr",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "bool"
+   },
+   {
+    "name": "peer_alert",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "str | None"
+   },
+   {
+    "name": "transcript",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "str"
+   },
+   {
+    "name": "closed",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "bool",
+    "default": "False"
+   }
+  ],
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "object"
+  ],
+  "to_implement": []
+ },
+ "pqlatte.engines.openssl.OpenSSLEngine": {
+  "parameters": [],
+  "attributes": {},
+  "methods": {
+   "handshake": {
+    "parameters": [
+     {
+      "name": "self",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": ""
+     },
+     {
+      "name": "host",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "str"
+     },
+     {
+      "name": "port",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "int"
+     },
+     {
+      "name": "offer",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "Offer"
+     },
+     {
+      "name": "timeout_s",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "float"
+     }
+    ],
+    "returns": "Handshake"
+   }
+  },
+  "bases": [
+   "object"
+  ],
+  "to_implement": []
+ },
+ "pqlatte.engines.openssl.TlsEngine": {
+  "parameters": [],
+  "attributes": {},
+  "methods": {
+   "handshake": {
+    "parameters": [
+     {
+      "name": "self",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": ""
+     },
+     {
+      "name": "host",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "str"
+     },
+     {
+      "name": "port",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "int"
+     },
+     {
+      "name": "offer",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "Offer"
+     },
+     {
+      "name": "timeout_s",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "type": "float"
+     }
+    ],
+    "returns": "Handshake"
+   }
+  },
+  "bases": [
+   "NetworkEngine",
+   "Protocol"
+  ],
+  "to_implement": [
+   "handshake"
+  ]
+ },
+ "pqlatte.tls.Observation": {
+  "parameters": [
+   {
+    "name": "peer_profile",
+    "kind": "KEYWORD_ONLY",
+    "type": "str"
+   },
+   {
+    "name": "offered",
+    "kind": "KEYWORD_ONLY",
+    "type": "tuple[str, ...]"
+   },
+   {
+    "name": "key_shares",
+    "kind": "KEYWORD_ONLY",
+    "type": "tuple[str, ...]",
+    "default": "()"
+   },
+   {
+    "name": "ok",
+    "kind": "KEYWORD_ONLY",
+    "type": "bool"
+   },
+   {
+    "name": "group",
+    "kind": "KEYWORD_ONLY",
+    "type": "str | None",
+    "default": "None"
+   },
+   {
+    "name": "hrr",
+    "kind": "KEYWORD_ONLY",
+    "type": "bool",
+    "default": "False"
+   },
+   {
+    "name": "alert",
+    "kind": "KEYWORD_ONLY",
+    "type": "str | None",
+    "default": "None"
+   },
+   {
+    "name": "engine",
+    "kind": "KEYWORD_ONLY",
+    "type": "str",
+    "default": "'openssl-s_client'"
+   }
+  ],
+  "attributes": {
+   "offers_pq": {
+    "type": "bool"
+   },
+   "pq_selected": {
+    "type": "bool"
+   },
+   "refused": {
+    "type": "bool"
+   }
+  },
+  "methods": {},
+  "bases": [
+   "BaseModel"
+  ],
+  "to_implement": []
+ },
+ "pqlatte.tls.Offer": {
+  "parameters": [
+   {
+    "name": "groups",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "tuple[str, ...]"
+   },
+   {
+    "name": "key_shares",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "tuple[str, ...]"
+   }
+  ],
+  "attributes": {},
+  "methods": {},
+  "bases": [
+   "object"
+  ],
+  "to_implement": []
+ },
+ "pqlatte.tls.REFUSALS": {
+  "values": {
+   "handshake_failure": "handshake_failure",
+   "insufficient_security": "insufficient_security",
+   "protocol_version": "protocol_version",
+   "unexpected_message": "unexpected_message"
+  }
+ },
+ "pqlatte.tls.classify": {
+  "parameters": [
+   {
+    "name": "target",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "str"
+   },
+   {
+    "name": "obs",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "Observation"
+   },
+   {
+    "name": "pq_capable",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "bool | None"
+   },
+   {
+    "name": "capability_evidence",
+    "kind": "POSITIONAL_OR_KEYWORD",
+    "type": "Evidence | None",
+    "default": "None"
+   }
+  ],
+  "returns": "Finding"
+ },
+ "pqlatte.tls.offer": {
+  "parameters": [
+   {
+    "name": "groups",
+    "kind": "VAR_POSITIONAL",
+    "type": "str"
+   }
+  ],
+  "returns": "Offer"
+ }
+}
