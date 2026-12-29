@@ -29,8 +29,6 @@ CLIENTS: dict[str, tls.Offer] = {
 # Post-quantum groups only: tells SUPPORTED (server can, client did not get it)
 # from ABSENT (server cannot).
 PQ_ONLY = tls.offer("X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024")
-# The alerts that mean "no common group". Anything else proves nothing.
-REFUSALS = frozenset({"handshake_failure", "insufficient_security"})
 
 
 class OwnClientsPack(AttackPack):
@@ -57,7 +55,8 @@ class OwnClientsPack(AttackPack):
 
         ctx.before_connection()
         probe = engine.handshake(host, port, PQ_ONLY, ctx.timeout_s)
-        capable = True if probe.ok else False if probe.peer_alert in REFUSALS else None
+        # An alert outside tls.REFUSALS does not mean "no common group", so it proves nothing.
+        capable = True if probe.ok else False if probe.peer_alert in tls.REFUSALS else None
         proof = Evidence(
             kind=EvidenceKind.SELECTED_GROUP if probe.ok else EvidenceKind.ERROR,
             engine=engine.name,

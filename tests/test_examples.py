@@ -105,6 +105,8 @@ def test_example_pack_loads(installed: Registry) -> None:
         (FakeServer("SecP256r1MLKEM768", "X25519MLKEM768"), "negotiated", "negotiated"),
         (FakeServer("X25519MLKEM768", "secp256r1"), "supported", "negotiated"),
         (FakeServer("secp256r1", "X25519"), "absent", "absent"),
+        # Java without ML-KEM.
+        (FakeServer("secp256r1", "X25519", alert="unexpected_message"), "absent", "absent"),
         (FakeServer("secp256r1", "X25519", alert="internal_error"), "inconclusive", "inconclusive"),
     ],
 )
