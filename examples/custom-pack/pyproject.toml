@@ -7,7 +7,8 @@ name = "pqlatte-example-pack"
 version = "0.1.0"
 description = "Example pack for PQLatte: the TLS offers of your own clients."
 requires-python = ">=3.12"
-dependencies = ["pqlatte"]
+# From the oldest version you test with to the next major one, which may change the pack API.
+dependencies = ["pqlatte>=0.8.1,<2"]
 
 # The name on the left must be the pack's own name (PackInfo.name).
 [project.entry-points."pqlatte.packs"]

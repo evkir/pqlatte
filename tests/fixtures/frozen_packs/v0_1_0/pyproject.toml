@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pqlatte-example-pack"
+version = "0.1.0"
+description = "Example pack for PQLatte: the TLS offers of your own clients."
+requires-python = ">=3.12"
+dependencies = ["pqlatte"]
+
+# The name on the left must be the pack's own name (PackInfo.name).
+[project.entry-points."pqlatte.packs"]
+example-own-clients = "own_clients:OwnClientsPack"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["own_clients.py"]

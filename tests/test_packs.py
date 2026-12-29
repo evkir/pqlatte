@@ -42,6 +42,8 @@ def test_loads_valid_pack_and_runs_it() -> None:
         (ep("missing", "Nope"), "import failed"),
         (ep("nomod", "X", "tests.fixtures.does_not_exist"), "import failed"),
         (ep("other-name", "GoodPack"), "info.name"),
+        (ep("no-run", "NoRunPack"), "does not define run"),
+        (ep("needy", "NeedyPack"), "without arguments: missing a required argument: 'engine'"),
     ],
 )
 def test_bad_packs_are_isolated(entry: EntryPoint, expected: str) -> None:

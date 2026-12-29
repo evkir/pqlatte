@@ -3,7 +3,9 @@
 The lab asks what these exact offers end up with. They are close to built-in
 profiles but not equal, and on some servers the difference decides: Chrome also
 offers P-384, P1 does not. A pack with other clients needs no code of its own,
-only their offers. Definitions: profiles/profiles.json in
+only their offers. The price: the built-in packs are no part of the pack API, so this
+one is tested with the PQLatte next to it and may not work with another.
+Definitions: profiles/profiles.json in
 https://github.com/securagenai/pqc-tls-benchmark-dataset
 """
 

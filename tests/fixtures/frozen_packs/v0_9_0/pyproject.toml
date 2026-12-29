@@ -1,0 +1,10 @@
+[project]
+name = "frozen-packs"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["pqlatte"]
+
+[project.entry-points."pqlatte.packs"]
+frozen-server = "frozen_packs_v0_9:ServerPack"
+frozen-library = "frozen_packs_v0_9:LibraryPack"
+frozen-client = "frozen_packs_v0_9:ClientPack"

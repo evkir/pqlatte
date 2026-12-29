@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from packaging.requirements import Requirement
 
+from pqlatte import __version__
 from pqlatte.engines.openssl import Handshake
 from pqlatte.packs import AttackPack, Registry, RunContext, load_packs
 from pqlatte.report import PackRun
@@ -105,6 +107,8 @@ def test_example_pack_loads(installed: Registry) -> None:
         (FakeServer("SecP256r1MLKEM768", "X25519MLKEM768"), "negotiated", "negotiated"),
         (FakeServer("X25519MLKEM768", "secp256r1"), "supported", "negotiated"),
         (FakeServer("secp256r1", "X25519"), "absent", "absent"),
+        # Java without ML-KEM.
+        (FakeServer("secp256r1", "X25519", alert="unexpected_message"), "absent", "absent"),
         (FakeServer("secp256r1", "X25519", alert="internal_error"), "inconclusive", "inconclusive"),
     ],
 )
@@ -131,3 +135,12 @@ def test_example_pack_on_the_lab(installed: Registry) -> None:
         "terminal": "supported",
         "agent": "supported",
     }
+
+
+@pytest.mark.parametrize("folder", ["custom-pack", "securagen-lab"])
+def test_example_packs_take_this_version_and_not_every_later_one(folder: str) -> None:
+    project = tomllib.loads((EXAMPLES / folder / "pyproject.toml").read_text())["project"]
+    (needed,) = map(Requirement, project["dependencies"])
+    assert needed.name == "pqlatte"
+    assert needed.specifier.contains(__version__, prereleases=True)
+    assert not needed.specifier.contains("2.0.0")

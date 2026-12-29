@@ -9,7 +9,7 @@ from pqlatte.packs import RunContext
 from pqlatte.scan import plan_scan, run_pack, run_scan
 from pqlatte.scope import Activity, LoadedScope, Scope, ScopeError
 from pqlatte.verdict import Verdict
-from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack, KemPack
+from tests.fixtures.fake_packs import AbsentPack, CrashPack, GoodPack, KemPack, StrayPack
 
 
 def loaded(tmp_path: Path, *hosts: str) -> LoadedScope:
@@ -36,6 +36,15 @@ def test_crash_becomes_an_error_not_an_exception() -> None:
     r = run_pack(CrashPack, "h", None, 1.0)
     assert r.error == "RuntimeError: engine exploded"
     assert (r.pack, r.pack_version) == ("crash", "0.1.0")
+
+
+@pytest.mark.parametrize("stray", ["dict", "str", "NoneType"])
+def test_a_result_of_a_wrong_type_is_an_error_not_dropped(stray: str) -> None:
+    # The pack yields a good check first, so without the error the run would look clean.
+    run = run_pack(StrayPack, "h", [stray], 1)
+    assert run.checks == ()
+    assert run.error is not None
+    assert f"the pack yielded a {stray}, not a Finding" in run.error
 
 
 def test_bad_context_becomes_an_error() -> None:

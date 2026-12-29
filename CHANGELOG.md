@@ -4,6 +4,19 @@ Interfaces may change in any 0.x release; what changed is listed here.
 
 ## Unreleased
 
+- **Fixed: a scan dropped what a pack yielded if it was not a `Finding`, `Evidence` or
+  `Vulnerability`**, in all versions so far. A failed check that a pack yielded as a dict was
+  missing from the report, and the run looked clean. It ends with an error now. The built-in packs
+  were never affected.
+- New: [the pack API](https://github.com/evkir/pqlatte/blob/main/docs/architecture/pack-api.md),
+  the names that a pack of yours may rely on and what stays the same for them in 1.x. It is in
+  force from 1.0. A snapshot of these names and packs written for older versions guard it.
+- `pqlatte packs list` names a pack without a `run` method, or with a constructor that needs an
+  argument. Until now it failed only in the scan.
+- Fixed: the example pack was `inconclusive` instead of `absent` for Java servers without ML-KEM.
+  0.8.1 corrected that in `tls-pq-negotiation` only. If your pack began as a copy, use
+  `pqlatte.tls.REFUSALS` in place of its own list. The example packs state the versions of
+  PQLatte they work with.
 - The [client page](https://github.com/evkir/pqlatte/blob/main/docs/research/client-families.md) has
   Firefox, NSS, GnuTLS, PuTTY, libssh and OpenSSL 4.0 now, thirteen families in all. Every one of the
   new clients rejects a changed ML-KEM ciphertext. All TLS clients were measured again after the
