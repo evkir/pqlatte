@@ -15,6 +15,7 @@ from pqlatte.packs import AttackPack, Registry, load_packs
 from pqlatte.report import PackRun
 from pqlatte.scan import run_pack
 from pqlatte.tls import Offer
+from pqlatte.verdict import Verdict
 
 FOLDER = Path(__file__).parent / "fixtures" / "frozen_packs"
 VERSIONS = sorted(p.name for p in FOLDER.iterdir() if p.is_dir() and p.name.startswith("v"))
@@ -97,3 +98,41 @@ def test_example_pack_of_0_1_0(
     pack = load("v0_1_0", monkeypatch).packs["example-own-clients"]
     run = run_pack(with_engine(pack, lambda: Server(*groups)), "h", None, 1)
     assert verdicts(run) == {"terminal": terminal, "agent": agent}
+
+
+@pytest.mark.parametrize(
+    ("groups", "eager", "late"),
+    [
+        ((HYBRID,), "negotiated", "negotiated"),
+        ((HYBRID, "X25519"), "negotiated", "supported"),
+        (("X25519",), "absent", "absent"),
+    ],
+)
+def test_server_pack(
+    groups: tuple[str, ...], eager: str, late: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = load("v0_9_0", monkeypatch).packs["frozen-server"]
+    assert pack.accepts("smtp://h")
+    run = run_pack(with_engine(pack, lambda: Server(*groups)), "smtp://h", None, 1)
+    assert verdicts(run) == {"eager": eager, "late": late}
+
+
+def test_library_pack(monkeypatch: pytest.MonkeyPatch) -> None:
+    pack = load("v0_9_0", monkeypatch).packs["frozen-library"]
+    assert pack.accepts("harness:prog kem")
+    run = run_pack(pack, "harness:prog kem", None, 1)
+    assert run.error is None
+    assert [(c.engine, c.summary, c.outcome.value) for c in run.checks] == [
+        ("prog", "good", "passed"),
+        ("prog", "bad", "failed"),
+        ("prog", "unknown", "observed"),
+    ]
+    assert [v.id for v in run.vulnerabilities] == ["frozen-bug"]
+
+
+def test_client_pack(monkeypatch: pytest.MonkeyPatch) -> None:
+    pack = load("v0_9_0", monkeypatch).packs["frozen-client"]
+    assert pack.accepts("client:127.0.0.1")
+    run = run_pack(pack, "client:127.0.0.1", None, 1)
+    assert verdicts(run) == {v.value: v.value for v in Verdict}
+    assert run.findings[0].evidence[0].summary == "127.0.0.1 port 4433"
