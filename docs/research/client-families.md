@@ -8,6 +8,8 @@ ciphertext has one bit of `c2` flipped. FIPS 203 says a client must notice that 
 ciphertext cannot re-encrypt to itself and derive `J(z‖c)` instead of the honest key, which
 means the handshake cannot finish.
 
+The short version is on the web: [One Flipped Bit](https://maseclab.com/research/mlkem-client-rejection/).
+
 **Result.** Every current client rejected all eight. The only one that accepts a changed
 ciphertext is the build already known to be affected by
 [CVE-2026-10097](https://osv.dev/vulnerability/CVE-2026-10097): wolfSSL 5.9.1 compiled with

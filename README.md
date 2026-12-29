@@ -14,7 +14,9 @@ prove or disprove on the wire and in the code.
 [Writing a pack](https://github.com/evkir/pqlatte/blob/main/docs/architecture/writing-a-pack.md) ·
 [Comparison with other tools](https://github.com/evkir/pqlatte/blob/main/docs/research/comparison.md) · [Examples](https://github.com/evkir/pqlatte/blob/main/examples/README.md)
 
-Background research: [Supported, Not Negotiated](https://maseclab.com/research/supported-not-negotiated/).
+Background research: [Supported, Not Negotiated](https://maseclab.com/research/supported-not-negotiated/) and
+[One Flipped Bit](https://maseclab.com/research/mlkem-client-rejection/), where thirteen client families get a
+changed ML-KEM ciphertext.
 
 ## Why
 
