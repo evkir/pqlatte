@@ -24,8 +24,8 @@ New here? Read [Scanning](methodology/scanning.md), then
 **Research**
 
 - [Reproduced bugs](research/reproduced-bugs.md): published bugs that PQLatte finds
-- [Do real clients reject a changed ciphertext?](research/client-families.md): Chromium, Go,
-  Node, Java, rustls, OpenSSH, Dropbear and others, asked over the wire
+- [Do real clients reject a changed ciphertext?](research/client-families.md): Chromium,
+  Firefox, GnuTLS, Go, Java, OpenSSH, PuTTY, libssh and others, asked over the wire
 - [ML-KEM in server images](research/server-images.md): nginx, HAProxy, Redis and others, tested
 - [The inventory packs against real servers](research/inventory-servers.md): 61 servers, compared
   with a prober that uses neither OpenSSL nor ssh
