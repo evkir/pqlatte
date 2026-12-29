@@ -52,7 +52,7 @@ def digests(checks: Iterable[Evidence]) -> dict[str, str]:
 class TlsClientRejectionPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="tls-client-rejection",
-        version="0.1.1",
+        version="0.1.2",
         summary="TLS client: a changed ML-KEM ciphertext must break the handshake",
         surfaces=frozenset({Surface.TLS_CLIENT}),
         references=(

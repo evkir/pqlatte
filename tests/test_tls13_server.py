@@ -198,7 +198,7 @@ def test_a_client_that_will_not_take_our_signature_is_unclear() -> None:
     assert "ecdsa_secp256r1_sha256" in outcome.detail
 
 
-def test_a_client_that_goes_quiet_after_our_flight_counts_as_aborted() -> None:
+def test_a_client_that_closes_after_our_flight_counts_as_aborted() -> None:
     level = client_fo.level_of("X25519MLKEM768")
     ek = PRIVATE[level].generate().public_key().public_bytes_raw()
     hello = client_hello(share=client_share("X25519MLKEM768", ek))
@@ -208,6 +208,19 @@ def test_a_client_that_goes_quiet_after_our_flight_counts_as_aborted() -> None:
         theirs.shutdown(socket.SHUT_WR)
         outcome = server.handshake(ours, "X25519MLKEM768", None)
     assert outcome.reaction is Reaction.ABORTED
+
+
+def test_a_client_that_stays_connected_and_silent_is_unclear() -> None:
+    level = client_fo.level_of("X25519MLKEM768")
+    ek = PRIVATE[level].generate().public_key().public_bytes_raw()
+    hello = client_hello(share=client_share("X25519MLKEM768", ek))
+    ours, theirs = _pair()
+    with ours, theirs:
+        ours.settimeout(0.2)
+        theirs.sendall(bytes([22]) + b"\x03\x03" + _u16(hello))
+        outcome = server.handshake(ours, "X25519MLKEM768", (1000, 1))
+    assert outcome.reaction is Reaction.UNCLEAR
+    assert "in time" in outcome.detail
 
 
 def test_a_plaintext_alert_counts_as_aborted() -> None:
