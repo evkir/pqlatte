@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from pqlatte.evidence import Evidence, EvidenceKind, Finding, Outcome
 from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
@@ -128,3 +128,13 @@ class MutePack(AttackPack):
                 evidence=(Evidence(kind=EvidenceKind.ERROR, engine="fake", summary="timeout"),),
                 reason="timeout" if unclear else None,
             )
+
+
+class StrayPack(AttackPack):
+    """Yields something that is no result after a good check. Not type-checked, as many packs."""
+
+    info = PackInfo(name="stray", version="0.1.0", summary="x", surfaces=frozenset({Surface.TLS}))
+
+    def run(self, ctx: RunContext) -> Iterable[Any]:
+        yield Evidence(kind=EvidenceKind.KAT, engine="fake", summary="ok", outcome=Outcome.PASSED)
+        yield {"dict": {"outcome": "failed"}, "str": "failed"}.get(ctx.peer_profiles[0])

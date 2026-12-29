@@ -108,10 +108,19 @@ class PackRun(BaseModel):
         pack: str,
         pack_version: str,
         target: str,
-        results: Iterable[Finding | Evidence | Vulnerability],
+        results: Iterable[object],
     ) -> "PackRun":
-        """Split what a pack yielded into findings, checks and vulnerabilities."""
+        """Split what a pack yielded into findings, checks and vulnerabilities.
+
+        Raises TypeError for anything else: dropped, it could be a failed check nobody sees.
+        """
         items = tuple(results)
+        for r in items:
+            if not isinstance(r, Finding | Evidence | Vulnerability):
+                raise TypeError(
+                    f"the pack yielded a {type(r).__name__},"
+                    " not a Finding, Evidence or Vulnerability"
+                )
         findings = tuple(r for r in items if isinstance(r, Finding))
         checks = tuple(r for r in items if isinstance(r, Evidence))
         vulns = tuple(r for r in items if isinstance(r, Vulnerability))
