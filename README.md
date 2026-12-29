@@ -67,7 +67,7 @@ Ubuntu 24.04, for example, has older ones. The
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
-  ghcr.io/evkir/pqlatte:0.8.1 scan example.com -s scope.toml
+  ghcr.io/evkir/pqlatte:0.9.0 scan example.com -s scope.toml
 ```
 
 ## Use
