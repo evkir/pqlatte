@@ -2,6 +2,7 @@
 
 import copy
 import json
+import re
 import runpy
 from collections.abc import Callable
 from pathlib import Path
@@ -23,6 +24,22 @@ def test_no_change_goes_unseen() -> None:
     now = TOOL["current"]()
     assert breaking(SAVED, now) == [], "packs would break, see docs/architecture/pack-api.md"
     assert now == SAVED, "run python tools/pack_api.py"
+
+
+def tables_of_the_page() -> tuple[dict[str, tuple[str, ...]], dict[str, frozenset[str]]]:
+    page = (ROOT / "docs" / "architecture" / "pack-api.md").read_text()
+    rows = {
+        name: tuple(re.findall(r"`(\w+)`", rest))
+        for name, rest in re.findall(r"^\| `([\w.]+)` \| (.+) \|$", page, re.M)
+    }
+    names = {k: v for k, v in rows.items() if k.startswith("pqlatte.")}
+    return names, {k: frozenset(v) for k, v in rows.items() if k not in names}
+
+
+def test_the_page_promises_what_the_tool_checks() -> None:
+    names, internal = tables_of_the_page()
+    assert names == API
+    assert internal == TOOL["INTERNAL"]
 
 
 def test_attack_pack_leaves_names_with_an_underscore_to_the_packs() -> None:

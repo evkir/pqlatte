@@ -19,6 +19,7 @@ New here? Read [Scanning](methodology/scanning.md), then
 - [Overview](architecture/overview.md): how a scan works, the parts, the decisions
 - [Evidence and verdicts](architecture/evidence-and-verdicts.md): what may be claimed, and when
 - [Writing a pack](architecture/writing-a-pack.md): add a test
+- [The pack API](architecture/pack-api.md): what a pack may rely on, and what may change
 - [Writing a harness](architecture/writing-a-harness.md): connect a library
 
 **Research**

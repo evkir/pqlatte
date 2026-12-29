@@ -29,7 +29,7 @@ targets ─► scope ─► packs ─► engines ─► evidence ─► findings
 |---|---|---|
 | Scope, limits, audit | `src/pqlatte/scope.py`, `src/pqlatte/limits.py`, `src/pqlatte/audit.py` | who may be tested, how fast, and a record of it |
 | Discovery | `src/pqlatte/discovery.py` | which TLS and SSH servers the scope covers |
-| Pack API | `src/pqlatte/packs.py` | what a pack is and how it is found |
+| Pack API | `src/pqlatte/packs.py` | what a pack is and how it is found; see [The pack API](pack-api.md) for what it promises |
 | Built-in packs | `src/pqlatte/builtin_packs/` | the tests; see [Packs](../methodology/packs.md) |
 | Engines | `src/pqlatte/engines/` | external programs that do the protocol work: OpenSSL, OpenSSH, tlsfuzzer, harnesses |
 | Documents | `src/pqlatte/documents.py`, `src/pqlatte/drafts.py` | the text of a vendor's documents with its place, and the rules that draft claims from it |

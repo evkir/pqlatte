@@ -47,6 +47,8 @@ targets.
 
 `ctx` has `target`, `peer_profiles` and `timeout_s`. The rules:
 
+- **The class has to work without arguments**, because PQLatte calls it so. Give every
+  argument of the constructor a default.
 - **Call `ctx.before_connection()` before every connection.** It waits for the rate
   limit of the scope and counts the connection for the audit log. PQLatte cannot do
   this for you.
@@ -56,7 +58,8 @@ targets.
 - **Raise an exception if the pack cannot do its job**, for example for an unknown
   profile. It becomes the run's error, exit code 2.
 - **Yield results as they come.** At least one finding or piece of evidence is needed;
-  a pack that yields nothing is an error.
+  a pack that yields nothing is an error, and so is one that yields anything but the
+  objects below.
 
 What to yield:
 
@@ -104,5 +107,6 @@ over a real connection.
 
 ## Stability
 
-The version is still 0.x: these classes can change in any release. Pin the version of
+[The pack API](pack-api.md) lists the names a pack may rely on and what stays the same in 1.x.
+The version is still 0.x: these classes can change in any release. State the versions of
 PQLatte your pack was tested with.
