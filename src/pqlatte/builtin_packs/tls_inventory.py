@@ -4,6 +4,10 @@ A server picks one suite per handshake. So for each version the pack offers
 everything the client knows, notes the choice, offers the rest, and goes on
 until the server refuses: one connection per accepted suite, plus one. The groups
 of TLS 1.3 are found the same way.
+
+Some servers refuse by hanging up without an alert, as one that is overloaded would. That
+ends a list only if it happens again and the server still takes an offer that it took
+before.
 """
 
 from collections import Counter
@@ -18,7 +22,7 @@ from pqlatte.engines.openssl import Handshake, OpenSSLEngine, Selection, SuiteEn
 from pqlatte.evidence import Evidence, EvidenceKind, Outcome
 from pqlatte.packs import AttackPack, PackInfo, Result, RunContext, Surface
 from pqlatte.scope import Activity
-from pqlatte.tls_suites import PROBED_CIPHERS, Suite, Version, Weakness
+from pqlatte.tls_suites import NEVER_OFFERED, PROBED_CIPHERS, Suite, Version, Weakness
 from pqlatte.vuln import Severity, Vulnerability
 
 DEFAULT_PORT = 443
@@ -31,6 +35,8 @@ RFC_7435 = "https://www.rfc-editor.org/rfc/rfc7435"
 # The peer profile that asks for groups, next to one profile per version.
 GROUPS = "tls1.3-groups"
 PROFILES = (*Version, GROUPS)
+
+HUNG_UP = "closed twice without an alert"
 
 DEPRECATED = "deprecated-version"
 RFC_9325 = "https://www.rfc-editor.org/rfc/rfc9325"
@@ -82,6 +88,7 @@ def _remarks(version: Version, accepted: list[Suite], offered: tuple[Suite, ...]
         missing = [c for c in PROBED_CIPHERS if c not in {s.cipher for s in offered}]
         if missing:
             notes.append(f"not checked, this OpenSSL cannot offer {', '.join(missing)}")
+        notes.append(f"never checked: {NEVER_OFFERED}")
     return notes
 
 
@@ -97,7 +104,10 @@ def _not_accepted(engine: str, version: Version, why: str, refused: bool) -> Evi
     )
 
 
-def _why_none(version: Version, last: Selection) -> tuple[str, bool]:
+def _why_none(version: Version, last: Selection, hangs_up: bool) -> tuple[str, bool]:
+    """``hangs_up``: a connection closed without an alert is known to be a refusal here."""
+    if last.closed and hangs_up:
+        return HUNG_UP, True
     if last.version is not None and last.version is not version:
         return f"answered with {last.version.label}", True
     if last.peer_alert in REFUSALS:
@@ -110,10 +120,10 @@ def version_evidence(
     version: Version,
     offered: tuple[Suite, ...],
     accepted: list[Suite],
-    last: Selection,
+    end: tuple[str, bool],
 ) -> Evidence:
-    """One version's result. ``last`` is the answer that ended the enumeration."""
-    why, refused = _why_none(version, last)
+    """One version's result. ``end`` says why the enumeration ended, and if by a refusal."""
+    why, refused = end
     if not accepted:
         return _not_accepted(engine, version, why, refused)
     complete = refused or len(accepted) == len(offered)
@@ -154,10 +164,14 @@ class InventoryEngine(SuiteEngine, TlsEngine, Protocol):
     """Suites by version and handshakes by group."""
 
 
-def group_evidence(engine: str, accepted: list[str], last: Handshake | None) -> Evidence:
+def group_evidence(
+    engine: str, accepted: list[str], last: Handshake | None, hangs_up: bool = False
+) -> Evidence:
     """The TLS 1.3 groups. ``last`` ended the list; None if nothing was left to offer."""
     why = "" if last is None else last.peer_alert or "no answer"
-    complete = last is None or why in REFUSALS
+    if last is not None and last.closed and hangs_up:
+        why = HUNG_UP
+    complete = last is None or why in REFUSALS or why == HUNG_UP
     data: dict[str, JsonValue] = {"profile": GROUPS, "ok": bool(accepted)}
     if not accepted:
         return Evidence(
@@ -207,7 +221,7 @@ def digests(checks: tuple[Evidence, ...]) -> dict[str, str]:
 class TlsInventoryPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="tls-inventory",
-        version="0.2.0",
+        version="0.2.1",
         summary="TLS: which protocol versions, cipher suites and key-exchange groups are accepted",
         surfaces=frozenset({Surface.TLS}),
         references=(
@@ -230,20 +244,23 @@ class TlsInventoryPack(AttackPack):
             raise ValueError(f"unknown peer profiles: {', '.join(unknown)} (use {use})")
         host, port = targets.parse_target(ctx.target, DEFAULT_PORT)
         engine = ctx.engine(self._engine_factory)
-        checks = []
+        lists: dict[str, _SuiteList | _GroupList | None] = {}
         for profile in ctx.peer_profiles:
             if profile == GROUPS:
-                accepted_groups, end = _enumerate_groups(ctx, engine, (host, port))
-                checks.append(group_evidence(engine.name, accepted_groups, end))
-                continue
-            version = Version(profile)
-            offered = engine.suites(version)
-            if not offered:
+                lists[profile] = _GroupList(ctx, engine, (host, port))
+            elif offered := engine.suites(Version(profile)):
+                lists[profile] = _SuiteList(ctx, engine, (host, port), Version(profile), offered)
+            else:
+                lists[profile] = None
+        works = next((x for x in lists.values() if x and x.accepted), None)
+        checks = []
+        for profile, found in lists.items():
+            if found is None:
                 why = "this OpenSSL cannot offer it"
-                checks.append(_not_accepted(engine.name, version, why, refused=False))
-                continue
-            accepted, last = _enumerate(ctx, engine, (host, port), version, offered)
-            checks.append(version_evidence(engine.name, version, offered, accepted, last))
+                checks.append(_not_accepted(engine.name, Version(profile), why, refused=False))
+            else:
+                hangs_up = works is not None and found.closes_again() and works.still_accepted()
+                checks.append(found.evidence(hangs_up))
         yield from checks
         known = dict(_VULNERABILITIES)
         if targets.starttls(ctx.target) == "smtp" and port != SUBMISSION_PORT:
@@ -262,38 +279,75 @@ class TlsInventoryPack(AttackPack):
                 )
 
 
-def _enumerate(
-    ctx: RunContext,
-    engine: SuiteEngine,
-    address: tuple[str, int],
-    version: Version,
-    offered: tuple[Suite, ...],
-) -> tuple[list[Suite], Selection]:
-    """The accepted suites in the order the server chose them, and its last answer."""
-    left = {s.id: s for s in offered}
-    accepted: list[Suite] = []
-    while True:
-        ctx.before_connection()
-        seen = engine.select(*address, version, tuple(left.values()), ctx.timeout_s)
-        if seen.version is not version or seen.suite_id not in left:
-            return accepted, seen
-        accepted.append(left.pop(seen.suite_id))
-        if not left:
-            return accepted, seen
+class _SuiteList:
+    """The suites the server takes in one version, in the order it chose them."""
+
+    def __init__(
+        self,
+        ctx: RunContext,
+        engine: SuiteEngine,
+        address: tuple[str, int],
+        version: Version,
+        offered: tuple[Suite, ...],
+    ) -> None:
+        self._ctx = ctx
+        self._engine = engine
+        self._address = address
+        self._version = version
+        self._offered = offered
+        self._left = {s.id: s for s in offered}
+        self.accepted: list[Suite] = []
+        while True:
+            self._last = seen = self._offer(tuple(self._left.values()))
+            if seen.version is not version or seen.suite_id not in self._left:
+                return
+            self.accepted.append(self._left.pop(seen.suite_id))
+            if not self._left:
+                return
+
+    def _offer(self, suites: tuple[Suite, ...]) -> Selection:
+        self._ctx.before_connection()
+        return self._engine.select(*self._address, self._version, suites, self._ctx.timeout_s)
+
+    def closes_again(self) -> bool:
+        return self._last.closed and self._offer(tuple(self._left.values())).closed
+
+    def still_accepted(self) -> bool:
+        return self._offer((self.accepted[0],)).suite_id == self.accepted[0].id
+
+    def evidence(self, hangs_up: bool) -> Evidence:
+        end = _why_none(self._version, self._last, hangs_up)
+        return version_evidence(self._engine.name, self._version, self._offered, self.accepted, end)
 
 
-def _enumerate_groups(
-    ctx: RunContext, engine: TlsEngine, address: tuple[str, int]
-) -> tuple[list[str], Handshake | None]:
-    """The accepted groups in the order the server chose them, and the answer that ended it."""
-    left = list(tls.GROUPS)
-    accepted: list[str] = []
-    while left:
-        ctx.before_connection()
-        seen = engine.handshake(*address, tls.offer(*left), ctx.timeout_s)
-        group = tls.canonical(seen.group or "")
-        if group not in left:
-            return accepted, seen
-        accepted.append(group)
-        left.remove(group)
-    return accepted, None
+class _GroupList:
+    """The TLS 1.3 groups the server takes, in the order it chose them."""
+
+    def __init__(self, ctx: RunContext, engine: TlsEngine, address: tuple[str, int]) -> None:
+        self._ctx = ctx
+        self._engine = engine
+        self._address = address
+        self._left = list(tls.GROUPS)
+        self._last: Handshake | None = None  # the answer that ended the list, if one did
+        self.accepted: list[str] = []
+        while self._left:
+            seen = self._offer(self._left)
+            group = tls.canonical(seen.group or "")
+            if group not in self._left:
+                self._last = seen
+                return
+            self.accepted.append(group)
+            self._left.remove(group)
+
+    def _offer(self, groups: list[str]) -> Handshake:
+        self._ctx.before_connection()
+        return self._engine.handshake(*self._address, tls.offer(*groups), self._ctx.timeout_s)
+
+    def closes_again(self) -> bool:
+        return self._last is not None and self._last.closed and self._offer(self._left).closed
+
+    def still_accepted(self) -> bool:
+        return self._offer(self.accepted[:1]).ok
+
+    def evidence(self, hangs_up: bool) -> Evidence:
+        return group_evidence(self._engine.name, self.accepted, self._last, hangs_up)

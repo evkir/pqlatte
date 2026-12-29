@@ -150,6 +150,17 @@ def test_lists_are_the_servers_even_without_agreement() -> None:
     assert parse_algorithms(transcript("connect_refused")) is None
 
 
+def test_what_dropbear_puts_between_its_key_exchanges_is_none() -> None:
+    text = transcript("dropbear")
+    assert "kexguess2@matt.ucc.asn.au" in text
+    seen = parse_algorithms(text)
+    assert seen is not None
+    assert seen.software == "dropbear_2025.89"
+    assert seen.kex[0] == "sntrup761x25519-sha512"
+    assert seen.kex[-1] == "diffie-hellman-group14-sha256"
+    assert parse_ssh(text).server_kex == seen.kex
+
+
 def known_host(key_type: str, *fields: bytes) -> str:
     blob = b"".join(len(f).to_bytes(4) + f for f in (key_type.encode(), *fields))
     return f"[127.0.0.1]:22 {key_type} {base64.b64encode(blob).decode()}"
@@ -186,6 +197,8 @@ def test_host_key_offers_everything_and_reads_the_file(tmp_path: Path) -> None:
         assert opt in argv
     assert "PubkeyAuthentication=no" in argv
     assert engine.host_key("h", 22, ("ssh-new",), 5) is None
+    assert engine.can_ask_for(("ssh-ed25519", "ssh-new"))
+    assert not engine.can_ask_for(("ssh-new",))
 
 
 def test_no_host_key_without_a_key_exchange(tmp_path: Path) -> None:

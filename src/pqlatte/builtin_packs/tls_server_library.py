@@ -114,7 +114,7 @@ def _only_unchecked_keys(ev: Evidence) -> bool:
 class TlsServerLibraryPack(AttackPack):
     info: ClassVar[PackInfo] = PackInfo(
         name="tls-server-library",
-        version="0.2.0",
+        version="0.2.1",
         summary="TLS 1.3 on this machine: test the ML-KEM of the very libcrypto the server runs",
         surfaces=frozenset({Surface.TLS}),
         references=(

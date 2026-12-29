@@ -26,11 +26,14 @@ _MACS = (
     ("hmac-md5", "MD5"),
     ("none", "no integrity"),
     *((m, "") for m in ("hmac-sha1", "hmac-sha2-", "hmac-sha256", "hmac-ripemd160", "umac-")),
+    # SHA-2 with the names of SSH Communications Security, as AsyncSSH also lists them.
+    *((f"hmac-sha{n}@ssh.com", "") for n in (224, 384, 512)),
     ("AEAD_AES", ""),
 )
 _HOST_KEYS = (
     ("ssh-dss", "1024-bit DSA"),
     ("rsa-sha2-", ""),
+    *((f"ssh-rsa-sha{n}@ssh.com", "") for n in (224, 256, 384, 512)),
     ("ecdsa-sha2-", ""),
     ("ssh-ed25519", ""),
     ("ssh-ed448", ""),

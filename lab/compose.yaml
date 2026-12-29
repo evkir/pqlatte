@@ -480,6 +480,27 @@ services:
       retries: 30
     ports: ["127.0.0.1:14474:31143", "127.0.0.1:14475:31110"]
 
+  # Java 17 has no ML-KEM, and refuses a client without a common group with the alert
+  # unexpected_message, not handshake_failure.
+  tls-java:
+    <<: *hardening
+    image: tomcat:9-jre17@sha256:f2519be348d84b1e0a685a8b1bb8ae689bfe927292cdb792ca45abb306a35ce9
+    user: "10001"
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        keytool -genkeypair -alias lab -keyalg EC -groupname secp256r1 -dname CN=lab \
+          -validity 365 -keystore /tmp/lab.p12 -storepass laboratory
+        exec catalina.sh run
+    tmpfs: ["/tmp:mode=1777", "/usr/local/tomcat/work:mode=1777", "/usr/local/tomcat/temp:mode=1777", "/usr/local/tomcat/logs:mode=1777"]
+    volumes: ["./tls-java/server.xml:/usr/local/tomcat/conf/server.xml:ro"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8443"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    ports: ["127.0.0.1:14476:8443"]
+
   # --- Signature implementations, for the mldsa-wycheproof pack. The release
   # candidate has two published verification bugs: CVE-2026-24850 (repeated
   # hint indices accepted) and GHSA-h37v-hp6w-2pp8 (valid signatures refused).
