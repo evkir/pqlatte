@@ -2,6 +2,12 @@
 
 Interfaces may change in any 0.x release; what changed is listed here.
 
+## Unreleased
+
+- Corrected: the [comparison](https://github.com/evkir/pqlatte/blob/main/docs/research/comparison.md)
+  said that no other tool sends a client a changed ML-KEM ciphertext over the wire. The
+  conformance suite of PQ Crypta does, for QUIC clients.
+
 ## 0.9.0 - 2026-12-29
 
 For people who write packs: what they may rely on is written down, and a mistake that could hide
